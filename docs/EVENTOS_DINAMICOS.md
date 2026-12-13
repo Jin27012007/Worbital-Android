@@ -607,3 +607,8 @@ A prototipagem precisa determinar:
 - [Sistema de Combate](SISTEMA_DE_COMBATE.md)
 
 Este documento define a estrutura e o comportamento dos eventos. A Física Planetária e a Dinâmica Orbital definem os efeitos físicos válidos; Economia e Progressão define os efeitos sobre recursos e logística; Diplomacia define consequências políticas; Condições de Vitória define como os eventos podem alterar objetivos; IA e Facções define como cada adversário reage.
+
+
+## Documento complementar: campanha e missões
+
+A integração de eventos dinâmicos com briefings, objetivos, complicações e consequências persistentes da campanha está definida em [CAMPANHA_MISSOES_E_NARRATIVA.md](CAMPANHA_MISSOES_E_NARRATIVA.md). Este documento continua definindo a estrutura geral dos eventos.
