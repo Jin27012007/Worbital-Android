@@ -534,3 +534,19 @@ A participação das facções em missões, seus objetivos persistentes, limites
 ## Documento complementar: geração procedural e simulação
 
 A criação de perfis de facção, distribuição territorial, relações iniciais, autonomia estratégica e simulação fora de cena está integrada em [GERACAO_PROCEDURAL_E_SIMULACAO.md](GERACAO_PROCEDURAL_E_SIMULACAO.md). Este documento continua definindo a lógica de decisão, personalidade e doutrinas da IA.
+
+## 12. Contrato operacional aprovado da IA
+
+A IA utiliza arquitetura baseada em regras e avaliação de utilidade, sem serviço externo. Em cada turno, atualiza sua percepção, avalia ameaças e objetivos, gera ações legais, estima custo/benefício/risco, pontua as alternativas e escolhe a melhor ação viável. Empates de pontuação são resolvidos deterministicamente.
+
+A IA usa apenas informações públicas, detectadas ou recebidas por aliados. Não consulta recursos ocultos, ordens do jogador, posições não detectadas nem resultados futuros. Jogador e IA passam pelo mesmo validador de ações e obedecem aos mesmos custos, pré-requisitos, limites e tempos.
+
+Para atacar, a IA elimina armas inválidas, avalia alvos conhecidos, estima dano e custo, e busca um conjunto limitado de ângulos e potências com o mesmo simulador de trajetória e colisão utilizado pela prévia do jogador. Não recebe acerto garantido; pode errar, defender ou escolher uma ação econômica se isso tiver maior utilidade estratégica.
+
+A construção é orientada por gargalos e objetivos: Reator para déficit de Energia, Mina para escassez de Metal, Laboratório quando houver recursos e tempo para retorno tecnológico, defesa diante de ameaça conhecida e estruturas ofensivas quando houver oportunidade real de emprego. A IA reserva recursos para emergências e respeita capacidade operacional.
+
+A pesquisa considera ameaça observada, fraquezas próprias, doutrina, condição de vitória, custo, tempo, pré-requisitos e investimento já realizado. Pode mudar de projeto diante de emergência, mas não conhece tecnologia secreta do adversário.
+
+A dificuldade melhora horizonte de planejamento, quantidade de opções avaliadas, estimativas e coordenação. Não concede bônus ocultos de recursos, dano, precisão ou visão. Doutrina e personalidade alteram prioridades e tolerância a risco, sem obrigar decisões irracionais.
+
+As decisões devem produzir registros de diagnóstico com objetivo, alternativas, custo, risco, pontuação e razão da escolha. O contrato técnico e os testes estão em `ESPECIFICACOES_TECNICAS_CENTRAIS.md`.
