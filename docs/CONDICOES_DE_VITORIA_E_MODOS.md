@@ -560,3 +560,8 @@ Este documento define os objetivos e os critérios de encerramento. O Sistema de
 ## Documento complementar: diplomacia e política
 
 As regras de alianças, coalizões, influência, tratados, sanções e operações clandestinas estão detalhadas em [DIPLOMACIA_ESPIONAGEM_E_POLITICA.md](DIPLOMACIA_ESPIONAGEM_E_POLITICA.md). Este documento define quando a diplomacia pode contribuir para uma condição de vitória.
+
+
+## Documento complementar: eventos dinâmicos
+
+A estrutura de crises, ameaças progressivas, eventos de sobrevivência, evacuação e impactos sobre objetivos está detalhada em [EVENTOS_DINAMICOS.md](EVENTOS_DINAMICOS.md). As condições de vitória continuam sendo definidas por este documento.
