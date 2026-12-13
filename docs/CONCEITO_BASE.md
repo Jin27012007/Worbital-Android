@@ -489,3 +489,8 @@ As doutrinas, personalidades, estratégias econômicas e militares, diplomacia, 
 ## Documento complementar: economia e progressão
 
 A economia planetária, produção e consumo de recursos, armazenamento, manutenção, comércio, logística, pesquisa, especialização de planetas e progressão entre partidas estão detalhados em [ECONOMIA_E_PROGRESSAO.md](ECONOMIA_E_PROGRESSAO.md). Os valores econômicos permanecem provisórios até serem validados em protótipos.
+
+
+## Documento complementar: condições de vitória e modos de jogo
+
+As rotas de vitória, regras de derrota, pontuação, desempates e modos de jogo estão especificados em [CONDICOES_DE_VITORIA_E_MODOS.md](CONDICOES_DE_VITORIA_E_MODOS.md). O documento define como cada partida termina e quais objetivos orientam jogadores e facções.
