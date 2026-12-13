@@ -363,3 +363,8 @@ Precisam de protótipo ou decisão antes da implementação ampla: duração do 
 ## Documento complementar: naves, frotas e guerra orbital
 
 As classes de naves, movimentação, formação, resolução de batalhas entre frotas, logística, captura e IA de frota estão detalhadas em [NAVES_FROTAS_E_GUERRA_ORBITAL.md](NAVES_FROTAS_E_GUERRA_ORBITAL.md). O documento complementa as regras gerais de combate aqui descritas e estabelece uma implementação progressiva para Android.
+
+
+## Documento complementar: inteligência artificial e facções
+
+A tomada de decisão estratégica, a seleção de objetivos, a composição de frotas, a diplomacia e a adaptação das facções estão detalhadas em [IA_E_FACOES.md](IA_E_FACOES.md). Este documento define como a IA escolhe agir; as regras de combate aqui descritas definem o que ela pode efetivamente fazer.
