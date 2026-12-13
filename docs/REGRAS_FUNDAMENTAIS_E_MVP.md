@@ -35,14 +35,14 @@ A rodada é a unidade autoritativa para produção, recargas e movimento orbital
 
 ## 3. Sequência proposta de rodada
 
-1. **Início da rodada:** atualizar recursos básicos, recargas e efeitos cuja duração começa ou termina nesta rodada.
-2. **Turno do lado ativo:** executar uma ação principal válida.
-3. **Resolução da ação:** concluir imediatamente o disparo, reparo ou ação escolhida.
-4. **Avanço orbital:** avançar as posições dos planetas em um intervalo fixo de um turno.
-5. **Verificação de fim:** verificar vitória, derrota, empate ou limite de rodada.
-6. **Próximo lado:** entregar o turno ao adversário. Após os dois lados agirem, a rodada termina e uma nova rodada começa, com atualização de recursos.
+1. **Turno do lado ativo:** executar uma ação principal válida.
+2. **Resolução da ação:** concluir imediatamente o disparo, reparo ou ação escolhida.
+3. **Avanço orbital:** avançar as posições dos planetas em um intervalo fixo de um turno.
+4. **Verificação de fim:** verificar vitória, derrota, empate ou limite de rodada.
+5. **Próximo lado:** entregar o turno ao adversário.
+6. **Fechamento da rodada:** depois que os dois lados agirem, atualizar recursos, recargas e efeitos periódicos; então iniciar a rodada seguinte.
 
-**Regra importante:** os planetas avançam depois de cada ação de jogador, não depois da rodada completa. Portanto, cada lado toma sua decisão diante de uma configuração orbital diferente: o segundo jogador recebe o turno após o avanço provocado pela ação do primeiro. Recursos, por outro lado, são atualizados apenas uma vez no início de cada rodada, antes do primeiro jogador agir.
+**Regra importante:** os planetas avançam depois de cada ação de jogador, não depois da rodada completa. Portanto, cada lado toma sua decisão diante de uma configuração orbital diferente: o segundo jogador recebe o turno após o avanço provocado pela ação do primeiro. A produção de recursos e as atualizações periódicas acontecem apenas depois que ambos concluírem seus turnos, preparando a economia para a rodada seguinte.
 
 ## 4. Ações e disparos
 
@@ -113,6 +113,7 @@ Proposta:
 - começar apenas com **Energia** e **Metal**;
 - Energia sustenta ações ou estruturas econômicas futuras; Metal paga reparos e futuras construções;
 - no primeiro protótipo, a economia pode ser reduzida a saldo inicial, produção fixa por rodada e custo de reparo;
+- a produção periódica é creditada no fechamento da rodada, depois que ambos os jogadores agirem, e fica disponível no início da rodada seguinte;
 - não introduzir Cristal ou Dados científicos até existir uma mecânica do MVP que realmente os consuma;
 - nenhum recurso pode ser debitado se a ação falhar na validação;
 - custos e rendimentos devem existir em uma única configuração de dados.
@@ -180,7 +181,7 @@ As escolhas abaixo são propostas de trabalho e devem ser confirmadas antes de s
 | Tema | Proposta deste documento | Situação |
 |---|---|---|
 | Avanço orbital | Depois da ação de cada jogador | Aprovado pelo usuário |
-| Produção de recursos | No início da rodada | Pendente |
+| Produção de recursos | Depois que os dois jogadores agirem, no fechamento da rodada | Aprovado pelo usuário |
 | Disparo | Resolve imediatamente; órbitas congeladas durante o voo | Pendente |
 | Ações | Disparar, reparar ou passar; construir/pesquisar fora do MVP | Pendente |
 | Corpos do MVP | Uma estrela e dois planetas; sem luas/asteroides | Pendente |
