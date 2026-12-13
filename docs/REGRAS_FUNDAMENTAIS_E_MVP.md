@@ -104,6 +104,8 @@ A trajetória deve ter limite máximo de tempo e região de validade. Se o proj�
 No MVP:
 - cada planeta possui um escudo e um núcleo com integridade;
 - estruturas construídas no MVP não são alvos individuais e não recebem dano localizado;
+- os impactos não reduzem a produção nem desativam diretamente Reatores, Minas ou Laboratórios; as estruturas permanecem operacionais enquanto o planeta estiver em condições de funcionar;
+- dano individual a estruturas, módulos, superfície e slots de construção fica reservado para uma expansão posterior;
 - o dano reduz primeiro o escudo;
 - dano excedente, ou dano após o escudo acabar, atinge o núcleo;
 - o núcleo chegar a zero encerra a partida imediatamente;
@@ -196,7 +198,7 @@ As escolhas abaixo são propostas de trabalho e devem ser confirmadas antes de s
 | Disparo | Projétil persiste e avança durante os turnos de ambos os lados | Aprovado pelo usuário |
 | Ações | Disparar, reparar, construir, pesquisar ou passar; uma ação principal por turno | Aprovado pelo usuário |
 | Corpos do MVP | Uma estrela e dois planetas; sem luas/asteroides | Pendente |
-| Dano | Escudo e núcleo; sem dano estrutural localizado | Pendente |
+| Dano | Apenas escudo e núcleo; estruturas não recebem dano individual no MVP | Definido por delegação do usuário |
 | Gravidade do projétil | Apenas estrela no MVP | Pendente |
 | Partida inicial | Um jogador contra IA local; sem online | Pendente |
 | Save | Um slot local com seed e estado completo | Pendente |
