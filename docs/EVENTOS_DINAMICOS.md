@@ -612,3 +612,8 @@ Este documento define a estrutura e o comportamento dos eventos. A Física Plane
 ## Documento complementar: campanha e missões
 
 A integração de eventos dinâmicos com briefings, objetivos, complicações e consequências persistentes da campanha está definida em [CAMPANHA_MISSOES_E_NARRATIVA.md](CAMPANHA_MISSOES_E_NARRATIVA.md). Este documento continua definindo a estrutura geral dos eventos.
+
+
+## Documento complementar: geração procedural e simulação
+
+A seleção contextual de eventos, o diretor de crises, as regras de elegibilidade e a integração com a simulação do universo estão especificados em [GERACAO_PROCEDURAL_E_SIMULACAO.md](GERACAO_PROCEDURAL_E_SIMULACAO.md). Este documento continua definindo os eventos, alertas, respostas e consequências.
