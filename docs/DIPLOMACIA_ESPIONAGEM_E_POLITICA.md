@@ -515,3 +515,8 @@ A prototipagem deve determinar:
 - [Naves, Frotas e Guerra Orbital](NAVES_FROTAS_E_GUERRA_ORBITAL.md)
 
 Este documento define relações políticas, tratados e operações clandestinas. Economia e Progressão determina como os recursos são produzidos e transportados; Condições de Vitória define como alianças e objetivos políticos podem encerrar uma partida; IA e Facções define como cada adversário toma decisões diplomáticas.
+
+
+## Documento complementar: eventos dinâmicos
+
+Crises de fronteira, quebra de tratados, escândalos de espionagem, coalizões e conferências de paz como eventos de partida estão especificados em [EVENTOS_DINAMICOS.md](EVENTOS_DINAMICOS.md). As regras de relações, acordos e operações permanecem neste documento.
