@@ -1,6 +1,6 @@
 # ASTRAL FRONT — Especificações Técnicas Centrais
 
-> Documento de planejamento transversal. Consolida propostas para escala física, simulação de projéteis e colisões, defesa e reparo, encerramento de partidas e comportamento da IA. **Status: proposta para aprovação; nenhum parâmetro numérico aqui é balanceamento definitivo.**
+> Documento de planejamento transversal. Consolida propostas para escala física, simulação de projéteis e colisões, defesa e reparo, encerramento de partidas e comportamento da IA. **Status: regras técnicas aprovadas para orientar a implementação.** Os valores de escala e balanceamento permanecem sujeitos a calibração e testes; isso não reabre as decisões estruturais registradas aqui.
 >
 > Este documento define contratos comuns. Os documentos especializados continuam responsáveis pelos catálogos completos de armas, propriedades planetárias, economia, facções e modos.
 
@@ -323,18 +323,18 @@ Cada ação importante da IA deve poder gerar um registro de diagnóstico: objet
 
 | Tema | Proposta | Situação |
 |---|---|---|
-| Unidades internas | UW, UM, segundo de simulação, UW/s e radianos | Pendente de aprovação |
-| Escala de referência | Normalizada por planeta de referência; sem equivalência real obrigatória | Pendente de aprovação |
-| Integrador | RK4 com passo fixo de 1/60 s | Pendente de aprovação |
-| Colisão | Teste contínuo entre posições, com corpos móveis | Pendente de aprovação |
+| Unidades internas | UW, UM, segundo de simulação, UW/s e radianos | Aprovado pelo usuário |
+| Escala de referência | Normalizada por planeta de referência; sem equivalência real obrigatória | Aprovado pelo usuário |
+| Integrador | RK4 com passo fixo de 1/60 s | Aprovado pelo usuário |
+| Colisão | Teste contínuo entre posições, com corpos móveis | Aprovado pelo usuário |
 | Gravidade | Soma contínua da estrela e planetas; órbitas planetárias controladas | Definido anteriormente |
-| Escudo | Recarga após uma rodada completa sem dano, consumindo Energia | Pendente de aprovação |
-| Núcleo | Sem regeneração passiva; reparo manual limitado | Pendente de aprovação |
-| Reparo | Ação principal que custa Metal e Energia | Pendente de aprovação |
-| Vitória no duelo | Núcleo adversário em zero | Proposta existente; confirmar regra de empate simultâneo |
-| Empate por limite | Núcleo restante, depois escudo; igualdade resulta em empate | Pendente de aprovação |
-| IA | Regras + pontuação de utilidade + busca limitada de mira | Pendente de aprovação |
-| Dificuldade | Melhor planejamento, sem bônus ocultos de recursos/dano/visão | Pendente de aprovação |
+| Escudo | Recarga após uma rodada completa sem dano, consumindo Energia | Aprovado pelo usuário |
+| Núcleo | Sem regeneração passiva; reparo manual limitado | Aprovado pelo usuário |
+| Reparo | Ação principal que custa Metal e Energia | Aprovado pelo usuário |
+| Vitória no duelo | Núcleo adversário em zero | Aprovado pelo usuário |
+| Empate por limite | Núcleo restante, depois escudo; igualdade resulta em empate | Aprovado pelo usuário |
+| IA | Regras + pontuação de utilidade + busca limitada de mira | Aprovado pelo usuário |
+| Dificuldade | Melhor planejamento, sem bônus ocultos de recursos/dano/visão | Aprovado pelo usuário |
 
 ## 9. Próximo passo
 
@@ -346,3 +346,11 @@ Após aprovação, transferir as regras específicas para os documentos respons�
 - relógio e regras transversais: REGRAS_FUNDAMENTAIS_E_MVP.md.
 
 Não implementar os números de balanceamento antes dos testes de escala e trajetória. Primeiro validar consistência física, repetibilidade, custo computacional e legibilidade em tela.
+
+## 10. Consolidação e autoridade
+
+As regras técnicas deste documento foram aprovadas pelo usuário e passam a ser a referência transversal de implementação. Os documentos especializados devem refletir estas regras, sem criar uma segunda versão conflitante.
+
+A aprovação não transforma valores provisórios em constantes finais. Massas, raios, G interno, velocidades, danos, custos, taxas de recarga e limites devem ser calibrados por cenários de teste. Alterações nesses números não mudam o contrato técnico sem revisão explícita.
+
+O projeto será planejado como um jogo espacial complexo. O rótulo MVP usado em documentos antigos descreve apenas um recorte inicial de prototipagem e não representa cancelamento, corte definitivo ou abandono de frotas, exploração, colonização, economia sistêmica, diplomacia, campanha, geração procedural ou multiplayer futuro.
