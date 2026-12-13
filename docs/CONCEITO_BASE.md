@@ -504,3 +504,8 @@ Relações entre facções, tratados, comércio diplomático, alianças, coaliz�
 ## Documento complementar: eventos dinâmicos
 
 A estrutura de eventos naturais, astronômicos, planetários, econômicos, políticos, militares e de exploração está especificada em [EVENTOS_DINAMICOS.md](EVENTOS_DINAMICOS.md). O documento define causas, alertas, consequências, respostas, frequência e integração com os modos de jogo.
+
+
+## Documento complementar: campanha e missões
+
+A estrutura narrativa, os tipos de missão, as escolhas, as consequências persistentes, os finais e a continuidade entre operações estão detalhados em [CAMPANHA_MISSOES_E_NARRATIVA.md](CAMPANHA_MISSOES_E_NARRATIVA.md). O Conceito Base continua definindo a visão geral e o loop central do jogo.
