@@ -19,18 +19,18 @@ Jogo original de estratégia espacial e artilharia orbital 3D, planejado para An
 5. [Contratos Operacionais](docs/CONTRATOS_OPERACIONAIS.md) — ordem de turnos, fases, comandos, eventos, atomicidade, simultaneidade, saves e recuperação.
 6. [Modelo de Dados Canônico](docs/MODELO_DE_DADOS_CANONICO.md) — IDs, entidades, relações, unidades, definições, instâncias e organização dos dados.
 7. [Schemas Formais e Resources Godot](docs/SCHEMAS_E_RESOURCES.md) — tipos, campos obrigatórios, invariantes, Resources, classes de estado, validação e serialização.
-7. [Sistema de Combate](docs/SISTEMA_DE_COMBATE.md) — turnos, mira, trajetória, dano e resolução.
-8. [Física Planetária](docs/FISICA_PLANETARIA.md) — propriedades e efeitos dos planetas.
-9. [Dinâmica Orbital e Corpos Menores](docs/DINAMICA_ORBITAL_E_CORPOS_MENORES.md) — órbitas, luas, asteroides e navegação.
-10. [Economia e Progressão](docs/ECONOMIA_E_PROGRESSAO.md) — recursos, estruturas, pesquisa e logística.
-11. [Naves, Frotas e Guerra Orbital](docs/NAVES_FROTAS_E_GUERRA_ORBITAL.md) — unidades, frotas e operações.
-12. [IA e Facções](docs/IA_E_FACOES.md) — decisões estratégicas e personalidades.
-13. [Condições de Vitória e Modos](docs/CONDICOES_DE_VITORIA_E_MODOS.md) — objetivos e encerramento de partidas.
-14. [Diplomacia, Espionagem e Política](docs/DIPLOMACIA_ESPIONAGEM_E_POLITICA.md) — relações, tratados e operações clandestinas.
-15. [Eventos Dinâmicos](docs/EVENTOS_DINAMICOS.md) — crises e acontecimentos sistêmicos.
-16. [Campanha, Missões e Narrativa](docs/CAMPANHA_MISSOES_E_NARRATIVA.md) — estrutura narrativa e consequências.
-17. [Geração Procedural e Simulação](docs/GERACAO_PROCEDURAL_E_SIMULACAO.md) — criação e evolução do universo.
-18. [Regras Fundamentais e MVP](docs/REGRAS_FUNDAMENTAIS_E_MVP.md) — regras globais e esclarecimento de que MVP é apenas uma etapa de prototipagem, não corte definitivo de escopo.
+8. [Sistema de Combate](docs/SISTEMA_DE_COMBATE.md) — turnos, mira, trajetória, dano e resolução.
+9. [Física Planetária](docs/FISICA_PLANETARIA.md) — propriedades e efeitos dos planetas.
+10. [Dinâmica Orbital e Corpos Menores](docs/DINAMICA_ORBITAL_E_CORPOS_MENORES.md) — órbitas, luas, asteroides e navegação.
+11. [Economia e Progressão](docs/ECONOMIA_E_PROGRESSAO.md) — recursos, estruturas, pesquisa e logística.
+12. [Naves, Frotas e Guerra Orbital](docs/NAVES_FROTAS_E_GUERRA_ORBITAL.md) — unidades, frotas e operações.
+13. [IA e Facções](docs/IA_E_FACOES.md) — decisões estratégicas e personalidades.
+14. [Condições de Vitória e Modos](docs/CONDICOES_DE_VITORIA_E_MODOS.md) — objetivos e encerramento de partidas.
+15. [Diplomacia, Espionagem e Política](docs/DIPLOMACIA_ESPIONAGEM_E_POLITICA.md) — relações, tratados e operações clandestinas.
+16. [Eventos Dinâmicos](docs/EVENTOS_DINAMICOS.md) — crises e acontecimentos sistêmicos.
+17. [Campanha, Missões e Narrativa](docs/CAMPANHA_MISSOES_E_NARRATIVA.md) — estrutura narrativa e consequências.
+18. [Geração Procedural e Simulação](docs/GERACAO_PROCEDURAL_E_SIMULACAO.md) — criação e evolução do universo.
+19. [Regras Fundamentais e MVP](docs/REGRAS_FUNDAMENTAIS_E_MVP.md) — regras globais e esclarecimento de que MVP é apenas uma etapa de prototipagem, não corte definitivo de escopo.
 
 ## Direção técnica planejada
 
