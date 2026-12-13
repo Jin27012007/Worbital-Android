@@ -520,3 +520,8 @@ Este documento define relações políticas, tratados e operações clandestinas
 ## Documento complementar: eventos dinâmicos
 
 Crises de fronteira, quebra de tratados, escândalos de espionagem, coalizões e conferências de paz como eventos de partida estão especificados em [EVENTOS_DINAMICOS.md](EVENTOS_DINAMICOS.md). As regras de relações, acordos e operações permanecem neste documento.
+
+
+## Documento complementar: campanha e escolhas
+
+As escolhas narrativas, as consequências de tratados, as reações de facções e a persistência das relações entre missões estão integradas em [CAMPANHA_MISSOES_E_NARRATIVA.md](CAMPANHA_MISSOES_E_NARRATIVA.md). Este documento continua definindo as regras diplomáticas e de espionagem.
