@@ -509,3 +509,8 @@ A estrutura de eventos naturais, astronômicos, planetários, econômicos, polí
 ## Documento complementar: campanha e missões
 
 A estrutura narrativa, os tipos de missão, as escolhas, as consequências persistentes, os finais e a continuidade entre operações estão detalhados em [CAMPANHA_MISSOES_E_NARRATIVA.md](CAMPANHA_MISSOES_E_NARRATIVA.md). O Conceito Base continua definindo a visão geral e o loop central do jogo.
+
+
+## Documento complementar: geração procedural e simulação
+
+A geração de universos, sistemas estelares, facções, conflitos e missões emergentes está especificada em [GERACAO_PROCEDURAL_E_SIMULACAO.md](GERACAO_PROCEDURAL_E_SIMULACAO.md). Este documento define a arquitetura procedural geral; as regras específicas permanecem nos documentos especializados.
