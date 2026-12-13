@@ -567,3 +567,8 @@ A dinâmica do sistema estelar, incluindo órbitas, luas, planetoides, asteroide
 ## Documento complementar: eventos dinâmicos
 
 As regras gerais de ativação, aviso, duração e resposta a eventos planetários e estelares estão detalhadas em [EVENTOS_DINAMICOS.md](EVENTOS_DINAMICOS.md). Este documento continua definindo as propriedades físicas e os efeitos ambientais válidos dos corpos.
+
+
+## Documento complementar: geração procedural
+
+A geração de estrelas, planetas, luas, atributos físicos e validação de mundos está integrada à arquitetura de [GERACAO_PROCEDURAL_E_SIMULACAO.md](GERACAO_PROCEDURAL_E_SIMULACAO.md). Este documento continua sendo a referência para os modelos físicos e ambientais.
