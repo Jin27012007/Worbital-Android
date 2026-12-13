@@ -565,3 +565,8 @@ As regras de alianças, coalizões, influência, tratados, sanções e operaçõ
 ## Documento complementar: eventos dinâmicos
 
 A estrutura de crises, ameaças progressivas, eventos de sobrevivência, evacuação e impactos sobre objetivos está detalhada em [EVENTOS_DINAMICOS.md](EVENTOS_DINAMICOS.md). As condições de vitória continuam sendo definidas por este documento.
+
+
+## Documento complementar: campanha e missões
+
+A campanha utiliza objetivos de missão, sucesso parcial, retirada, derrota e consequências persistentes conforme [CAMPANHA_MISSOES_E_NARRATIVA.md](CAMPANHA_MISSOES_E_NARRATIVA.md). Este documento continua definindo as condições de vitória e encerramento de cada modo.
