@@ -524,3 +524,8 @@ As regras de tratados, comércio entre facções, coalizões, influência, espio
 ## Documento complementar: eventos dinâmicos
 
 A detecção, avaliação, preparação e resposta das facções a crises e oportunidades está detalhada em [EVENTOS_DINAMICOS.md](EVENTOS_DINAMICOS.md). Este documento define as prioridades e personalidades que orientam as decisões da IA.
+
+
+## Documento complementar: campanha e narrativa
+
+A participação das facções em missões, seus objetivos persistentes, limites de conhecimento e reações às escolhas do jogador estão integrados em [CAMPANHA_MISSOES_E_NARRATIVA.md](CAMPANHA_MISSOES_E_NARRATIVA.md). Este documento continua definindo a arquitetura de decisão e personalidade da IA.
