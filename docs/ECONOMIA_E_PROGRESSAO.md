@@ -485,3 +485,8 @@ Devem ser resolvidas com protótipos:
 - [IA e Facções](IA_E_FACOES.md)
 
 Este documento detalha a economia e a progressão. O Conceito Base continua sendo a visão geral e as fichas de estruturas, armas e naves continuam definindo seus atributos específicos.
+
+
+## Documento complementar: diplomacia e comércio entre facções
+
+As regras políticas de contratos, comércio externo, tratados, embargos, alianças e sanções estão detalhadas em [DIPLOMACIA_ESPIONAGEM_E_POLITICA.md](DIPLOMACIA_ESPIONAGEM_E_POLITICA.md). Este documento define os custos, recursos, produção e logística que essas relações precisam respeitar.
