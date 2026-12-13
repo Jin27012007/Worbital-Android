@@ -572,3 +572,13 @@ As regras gerais de ativação, aviso, duração e resposta a eventos planetári
 ## Documento complementar: geração procedural
 
 A geração de estrelas, planetas, luas, atributos físicos e validação de mundos está integrada à arquitetura de [GERACAO_PROCEDURAL_E_SIMULACAO.md](GERACAO_PROCEDURAL_E_SIMULACAO.md). Este documento continua sendo a referência para os modelos físicos e ambientais.
+
+## 10. Contrato numérico e escala de simulação
+
+A simulação física usa unidades internas consistentes e independentes da resolução visual: Unidade de Mundo (UW), Unidade de Massa (UM), segundo de simulação (s), UW/s, UW/s² e radianos. A conversão entre UW e pixels pertence exclusivamente à apresentação.
+
+Massa, raio, densidade e gravidade superficial devem ser coerentes. A gravidade superficial deriva de massa e raio; a densidade média deriva de massa e volume. O jogo não exige equivalência direta com quilômetros, quilogramas ou segundos astronômicos reais. A escala é normalizada por um planeta de referência e calibrada para produzir trajetórias legíveis e desempenho adequado.
+
+A constante gravitacional interna, massas, raios e distâncias são parâmetros centrais de cenário. Não repetir ou hardcodar valores em scripts. A escala e o modelo de integração seguem `ESPECIFICACOES_TECNICAS_CENTRAIS.md`, que define RK4 com passo fixo de 1/60 s para projéteis e a soma gravitacional contínua da estrela e dos planetas. A prévia e a resolução real compartilham o mesmo simulador.
+
+Aproximações físicas devem ser explícitas e determinísticas. Nenhum cálculo pode produzir valores não finitos ou singularidades; corpos sólidos encerram a trajetória antes que o projétil atravesse seu raio físico. Parâmetros numéricos continuam sujeitos a testes, mas as unidades e o contrato de simulação estão aprovados.
