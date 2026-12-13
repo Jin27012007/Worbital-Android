@@ -112,17 +112,84 @@ Os custos são referências para prototipagem e devem ser ajustados com partidas
 - **Reciclar estrutura:** desmonta uma estrutura própria e recupera parte do Metal; não devolve Cristal nem Dados científicos.
 - **Passar/Conservar:** encerra a ação principal e pode conceder pequena recuperação defensiva, conforme balanceamento.
 
-### 7.5 Pesquisa e progressão tecnológica
+### 7.5 Progressão tecnológica
 
-Árvore curta, dividida em quatro linhas:
-1. **Indústria:** minas, depósitos, refinaria e eficiência de produção.
-2. **Energia:** reatores, capacidade, escudos e armas energéticas.
-3. **Artilharia:** alcance, precisão, munições e armas balísticas.
-4. **Defesa e sensores:** radar, interceptação, blindagem e contramedidas.
+A pesquisa deve abrir novas decisões e combinações, não simplesmente aumentar todos os números. O jogador escolhe prioridades e não consegue pesquisar tudo no início de uma partida.
 
-Pesquisa exige Dados científicos e, em tecnologias superiores, Cristal. Cada tecnologia deve oferecer uma melhoria compreensível, não bônus invisíveis acumulados. No modo campanha, pesquisas podem persistir entre missões; no versus competitivo, todos começam com o mesmo conjunto ou usam desbloqueios normalizados.
+**Como funciona**
+- Laboratórios geram Dados científicos por rodada; objetivos de missão também podem conceder uma quantidade fixa.
+- Cada tecnologia tem custo em Dados científicos e, nas categorias avançadas, Cristal.
+- Pesquisas são organizadas em quatro ramos com pré-requisitos explícitos.
+- O jogador escolhe uma pesquisa ativa por planeta. Uma tecnologia em andamento não pode ser trocada sem perder uma pequena parte do progresso investido; esse custo deve ser mostrado antes da confirmação.
+- Tecnologias desbloqueiam estruturas, armas, módulos ou novas opções táticas. Melhorias numéricas são moderadas e possuem limites.
+- Em campanha, a pesquisa pode persistir entre missões. Em partidas competitivas, a progressão deve ser reiniciada por partida ou equalizada por regras de lobby.
 
-### 7.6 Regras para evitar snowball
+**Níveis tecnológicos**
+
+| Nível | Identidade | Acesso |
+|---|---|---|
+| I — Fundacional | infraestrutura básica, canhão cinético, mina, reator e escudo simples | disponível desde o início |
+| II — Especialização | estruturas eficientes, armas secundárias e defesas direcionais | exige laboratório e investimento inicial |
+| III — Avançado | plasma, interceptação, refinaria avançada e módulos especializados | exige tecnologias de nível II e Cristal |
+| IV — Experimental | armas gravitacionais, perfuradores e sistemas de grande impacto | exige várias pesquisas e recursos raros |
+
+**Ramos de pesquisa**
+
+| Ramo | Tecnologias exemplares | Desbloqueios |
+|---|---|---|
+| Indústria | mineração otimizada, metalurgia, refinamento, logística | minas melhoradas, refinaria, depósitos eficientes e reciclagem |
+| Energia | reatores de alta densidade, armazenamento, condução e contenção | reator avançado, escudo total, laser, plasma e sobrecarga controlada |
+| Artilharia | balística avançada, guiagem, fragmentação e munição especializada | canhão pesado, foguetes, mísseis, morteiro e perfurador |
+| Defesa e sensores | rastreamento, contramedidas, blindagem e interceptação | radar avançado, antiaéreo, iscas, escudo direcional e reparador automatizado |
+
+**Exemplos de pré-requisitos**
+- Míssil guiado: Artilharia II + Radar.
+- Laser de pulso: Energia II + Cristal.
+- Interceptor: Defesa e sensores II + Oficina.
+- Canhão de fragmentação: Artilharia II + Oficina.
+- Arma gravitacional: Energia IV + Defesa e sensores III + Cristal.
+- Carga nuclear: Artilharia IV + Indústria III; deve ser rara e ter aviso de lançamento.
+
+Esses requisitos são uma primeira proposta de progressão. Custos, duração e efeitos precisam de testes; não devem ser tratados como balanceamento definitivo.
+
+### 7.6 Especializações planetárias
+
+Cada planeta pode adotar uma doutrina econômica-militar que orienta sua função. A especialização não altera a física, o tamanho, a composição, o clima ou a órbita do planeta; esses assuntos serão definidos em um documento separado de física e características planetárias.
+
+**Regra central:** cada planeta escolhe uma especialização principal. A escolha pode ser alterada apenas entre missões na campanha, mediante custo e período de reorganização. No versus, a especialização é escolhida antes da partida ou definida pelo mapa, para evitar mudanças oportunistas durante o combate.
+
+| Especialização | Identidade | Bônus principal | Limitação |
+|---|---|---|---|
+| Industrial | produção e infraestrutura | minas, refinarias e reciclagem mais eficientes | menos eficiência em armas avançadas |
+| Energética | geração e sistemas de energia | reatores, armazenamento e armas energéticas melhores | maior dependência de Energia e risco de sobrecarga |
+| Bélica | artilharia e munições | fabricação de munição e armas balísticas mais eficiente | economia de Metal menos eficiente |
+| Fortificada | defesa e sobrevivência | escudos, blindagem e reparos mais eficientes | produção ofensiva mais lenta |
+| Científica | pesquisa e tecnologia | laboratório gera mais Dados científicos e pesquisas custam menos | infraestrutura inicial mais cara |
+| Logística | flexibilidade e armazenamento | maior capacidade, reciclagem e custo menor para trocar módulos | bônus direto de combate reduzido |
+
+**Identidade mecânica de cada doutrina**
+
+- **Industrial:** favorece crescimento econômico. Pode recuperar parte do Metal ao desmontar estruturas e recebe bônus de produção limitado por rodada.
+- **Energética:** aumenta geração ou capacidade de Energia e reduz ligeiramente o custo operacional de armas energéticas. Não deve permitir disparos ilimitados.
+- **Bélica:** reduz custo de fabricação de munição e melhora uma característica de artilharia escolhida, como recarga ou dispersão. Não aumenta simultaneamente dano, alcance e precisão.
+- **Fortificada:** amplia a eficiência de escudos e reparos, mas não torna o planeta invulnerável. Ataques concentrados e armas de penetração continuam sendo respostas viáveis.
+- **Científica:** acelera pesquisa e pode revelar informações adicionais sobre tecnologias inimigas, sem conceder acesso gratuito a todas as armas.
+- **Logística:** aumenta armazenamento e oferece flexibilidade para reorganizar instalações. Sua vantagem é adaptação, não superioridade em um confronto direto.
+
+**Especialização e tecnologia**
+- A especialização concede uma vantagem em um ramo, mas não bloqueia os outros três.
+- Tecnologias específicas podem ter uma versão aprimorada para a doutrina correspondente.
+- Um planeta Industrial ainda pode pesquisar armas nucleares; apenas não terá a mesma eficiência de fabricação de um planeta Bélico.
+- Bônus devem ser percentuais pequenos, com limites e valores apresentados no HUD.
+- Não criar especializações obrigatórias para vencer. Todas precisam ter estratégias viáveis e contrajogo.
+
+**Especialização por planeta e império**
+- Cada planeta tem sua própria doutrina, permitindo que colônias cumpram funções diferentes.
+- A campanha pode premiar o jogador por criar uma rede complementar: um mundo Industrial fornece Metal, um Científico acelera pesquisa e um Bélico concentra produção militar.
+- No protótipo e no primeiro modo versus, haverá apenas um planeta controlável por jogador; a escolha de doutrina será simplificada para três opções iniciais: Industrial, Bélica ou Fortificada.
+- As seis doutrinas completas entram quando houver partidas com múltiplos planetas ou campanha.
+
+### 7.7 Regras para evitar snowball
 
 - Custos e produção devem ser visíveis antes de construir.
 - Estruturas econômicas são vulneráveis e ocupam espaço que poderia ser defensivo.
@@ -130,6 +197,8 @@ Pesquisa exige Dados científicos e, em tecnologias superiores, Cristal. Cada te
 - Cristal raro deve abrir opções, não garantir vitória automática.
 - Um jogador em desvantagem pode receber oportunidades táticas do mapa, nunca recursos gratuitos arbitrários no versus ranqueado.
 - O tempo de partida deve limitar acúmulo passivo; economia serve ao combate, não o substitui.
+- Bônus de especialização e pesquisa devem ter limites e não se multiplicar sem controle.
+- Em partidas competitivas, ambos os lados devem ter acesso às mesmas doutrinas e custos de pesquisa equivalentes.
 
 ## 8. Catálogo geral de armas
 
@@ -258,9 +327,9 @@ O catálogo define a variedade pretendida para o jogo completo. Não significa q
 **Fase 1 — Combate:** trajetória, prévia, colisões, dano e turnos.  
 **Fase 2 — Economia:** Energia, Metal, slots, Reator, Mina, Depósito e Escudo.  
 **Fase 3 — Arsenal:** adicionar armas guiadas, explosivas e de energia com contrajogo e balanceamento.  
-**Fase 3.5 — Progressão:** Cristal, Dados científicos e pesquisa; só depois que a economia básica estiver estável.  
+**Fase 3.5 — Progressão:** Cristal, Dados científicos, quatro ramos tecnológicos e especializações planetárias iniciais; só depois que a economia básica estiver estável.  
 **Fase 4 — Oponente:** IA simples que escolhe ações e calcula tiros.  
-**Fase 5 — Conteúdo:** arenas, planetas, campanha e progressão.  
+**Fase 5 — Conteúdo:** arenas, campanha, doutrinas planetárias completas e progressão entre missões.  
 **Fase 6 — Online (opcional):** sincronização por turnos e validação autoritativa; não iniciar antes de o loop offline estar estável.
 
 ## 13. Tecnologia
