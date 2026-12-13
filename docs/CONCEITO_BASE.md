@@ -484,3 +484,8 @@ As regras completas de turnos, ações, mira, trajetória, dano, arsenal, defesa
 ## Documento complementar: IA e facções
 
 As doutrinas, personalidades, estratégias econômicas e militares, diplomacia, adaptação e critérios de dificuldade da inteligência artificial estão especificados em [IA_E_FACOES.md](IA_E_FACOES.md). O objetivo é permitir estilos de jogo distintos sem trapaças ou conhecimento de informações ocultas.
+
+
+## Documento complementar: economia e progressão
+
+A economia planetária, produção e consumo de recursos, armazenamento, manutenção, comércio, logística, pesquisa, especialização de planetas e progressão entre partidas estão detalhados em [ECONOMIA_E_PROGRESSAO.md](ECONOMIA_E_PROGRESSAO.md). Os valores econômicos permanecem provisórios até serem validados em protótipos.
