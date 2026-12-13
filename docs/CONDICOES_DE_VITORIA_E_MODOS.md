@@ -570,3 +570,8 @@ A estrutura de crises, ameaças progressivas, eventos de sobrevivência, evacua�
 ## Documento complementar: campanha e missões
 
 A campanha utiliza objetivos de missão, sucesso parcial, retirada, derrota e consequências persistentes conforme [CAMPANHA_MISSOES_E_NARRATIVA.md](CAMPANHA_MISSOES_E_NARRATIVA.md). Este documento continua definindo as condições de vitória e encerramento de cada modo.
+
+
+## Documento complementar: geração procedural e simulação
+
+Os modos de universo procedural, desafios com seed, validação de objetivos e garantias de alcançabilidade estão definidos em [GERACAO_PROCEDURAL_E_SIMULACAO.md](GERACAO_PROCEDURAL_E_SIMULACAO.md). Este documento continua definindo as condições de vitória e encerramento.
