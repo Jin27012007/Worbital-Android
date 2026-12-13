@@ -368,3 +368,8 @@ As classes de naves, movimentação, formação, resolução de batalhas entre f
 ## Documento complementar: inteligência artificial e facções
 
 A tomada de decisão estratégica, a seleção de objetivos, a composição de frotas, a diplomacia e a adaptação das facções estão detalhadas em [IA_E_FACOES.md](IA_E_FACOES.md). Este documento define como a IA escolhe agir; as regras de combate aqui descritas definem o que ela pode efetivamente fazer.
+
+
+## Documento complementar: condições de vitória e modos de jogo
+
+As condições de vitória, objetivos secundários, pontuação, desempates e regras de cada modo estão detalhados em [CONDICOES_DE_VITORIA_E_MODOS.md](CONDICOES_DE_VITORIA_E_MODOS.md). Este documento define os critérios de encerramento; aqui permanecem as regras de combate e execução tática.
