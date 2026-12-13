@@ -529,3 +529,8 @@ A detecção, avaliação, preparação e resposta das facções a crises e opor
 ## Documento complementar: campanha e narrativa
 
 A participação das facções em missões, seus objetivos persistentes, limites de conhecimento e reações às escolhas do jogador estão integrados em [CAMPANHA_MISSOES_E_NARRATIVA.md](CAMPANHA_MISSOES_E_NARRATIVA.md). Este documento continua definindo a arquitetura de decisão e personalidade da IA.
+
+
+## Documento complementar: geração procedural e simulação
+
+A criação de perfis de facção, distribuição territorial, relações iniciais, autonomia estratégica e simulação fora de cena está integrada em [GERACAO_PROCEDURAL_E_SIMULACAO.md](GERACAO_PROCEDURAL_E_SIMULACAO.md). Este documento continua definindo a lógica de decisão, personalidade e doutrinas da IA.
