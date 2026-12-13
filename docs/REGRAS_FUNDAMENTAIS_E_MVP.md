@@ -96,7 +96,7 @@ Proposta inicial:
 - aceleração em UW/s²;
 - ângulo em radianos internamente, graus na interface;
 - passo fixo inicial de 1/60 s para integração de projéteis e avanço temporal orbital durante a janela simulada de cada turno;
-- integrador inicial semi-implícito de Euler;
+- integrador RK4 (Runge–Kutta de quarta ordem), com passo fixo de 1/60 s, conforme o contrato técnico aprovado;
 - colisão do projétil com corpos representados por volumes esféricos/circulares simplificados, com teste contínuo entre posições consecutivas para reduzir tunneling.
 
 A constante gravitacional e as massas da estrela e dos planetas serão calibradas para a escala do cenário. A aceleração do projétil será calculada pela soma vetorial da gravidade de cada corpo, usando suas posições atualizadas em cada passo. Não copiar constantes astronômicas reais sem converter a escala: o objetivo é um modelo estável e legível, não uma simulação científica de precisão.
