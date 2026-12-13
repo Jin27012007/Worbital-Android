@@ -519,3 +519,8 @@ Este documento define o comportamento das facções e a tomada de decisão da IA
 ## Documento complementar: diplomacia e espionagem
 
 As regras de tratados, comércio entre facções, coalizões, influência, espionagem, contraespionagem e consequências políticas estão detalhadas em [DIPLOMACIA_ESPIONAGEM_E_POLITICA.md](DIPLOMACIA_ESPIONAGEM_E_POLITICA.md). Este documento continua definindo como cada personalidade e doutrina decide utilizar essas ferramentas.
+
+
+## Documento complementar: eventos dinâmicos
+
+A detecção, avaliação, preparação e resposta das facções a crises e oportunidades está detalhada em [EVENTOS_DINAMICOS.md](EVENTOS_DINAMICOS.md). Este documento define as prioridades e personalidades que orientam as decisões da IA.
