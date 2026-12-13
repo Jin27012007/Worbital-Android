@@ -206,7 +206,7 @@ As escolhas abaixo são propostas de trabalho e devem ser confirmadas antes de s
 | Corpos do MVP | Uma estrela e dois planetas; sem luas/asteroides | Pendente |
 | Dano | Apenas escudo e núcleo; estruturas não recebem dano individual no MVP | Definido por delegação do usuário |
 | Gravidade do projétil | Soma da gravidade da estrela e dos dois planetas; órbitas planetárias permanecem controladas | Definido por delegação do usuário |
-| Partida inicial | Um jogador contra IA local; sem online | Pendente |
+| Partida inicial | Um jogador contra IA local; sem online | Aprovado pelo usuário |
 | Save | Um slot local com seed e estado completo | Pendente |
 | Engine e versão | Godot 4; patch exato a fixar antes da implementação | Pendente |
 | Aparelho Android mínimo | Definir por teste de referência antes da otimização | Pendente |
