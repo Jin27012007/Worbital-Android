@@ -7,7 +7,7 @@ Jogo original de estratégia espacial e artilharia orbital 3D, planejado para An
 - Visão do jogo e escopo conceitual documentados.
 - Sistemas de física planetária, dinâmica orbital, combate, economia, frotas, IA, diplomacia, eventos, campanha e geração procedural especificados.
 - Contratos técnicos centrais consolidados para escala física, trajetórias, colisões, defesa, vitória e IA.
-- Arquitetura técnica, contratos operacionais e modelo de dados canônico documentados para todos os sistemas planejados.
+- Arquitetura técnica, contratos operacionais, modelo de dados canônico e schemas formais para Resources/validação Godot documentados.
 - Nenhum sistema descrito nos documentos deve ser entendido como já implementado.
 
 ## Por onde começar
@@ -18,6 +18,7 @@ Jogo original de estratégia espacial e artilharia orbital 3D, planejado para An
 4. [Arquitetura Técnica](docs/ARQUITETURA_TECNICA.md) — organização dos módulos, camadas, dependências, dados, relógios, IA e estrutura Godot.
 5. [Contratos Operacionais](docs/CONTRATOS_OPERACIONAIS.md) — ordem de turnos, fases, comandos, eventos, atomicidade, simultaneidade, saves e recuperação.
 6. [Modelo de Dados Canônico](docs/MODELO_DE_DADOS_CANONICO.md) — IDs, entidades, relações, unidades, definições, instâncias e organização dos dados.
+7. [Schemas Formais e Resources Godot](docs/SCHEMAS_E_RESOURCES.md) — tipos, campos obrigatórios, invariantes, Resources, classes de estado, validação e serialização.
 7. [Sistema de Combate](docs/SISTEMA_DE_COMBATE.md) — turnos, mira, trajetória, dano e resolução.
 8. [Física Planetária](docs/FISICA_PLANETARIA.md) — propriedades e efeitos dos planetas.
 9. [Dinâmica Orbital e Corpos Menores](docs/DINAMICA_ORBITAL_E_CORPOS_MENORES.md) — órbitas, luas, asteroides e navegação.
@@ -42,7 +43,7 @@ Jogo original de estratégia espacial e artilharia orbital 3D, planejado para An
 
 ## Próximo marco
 
-Converter os schemas lógicos em Resources tipados e validadores; em seguida, criar o projeto Godot executável para validar a primeira fatia integrada: sistema estelar, dois planetas, órbitas determinísticas, canhão cinético, prévia de trajetória, colisão, dano, turnos e condição de vitória.
+Criar o projeto Godot executável e implementar a fundação tipada definida em Schemas Formais e Resources Godot para validar a primeira fatia integrada: sistema estelar, dois planetas, órbitas determinísticas, canhão cinético, prévia de trajetória, colisão, dano, turnos e condição de vitória.
 
 ## Princípio de escopo
 
