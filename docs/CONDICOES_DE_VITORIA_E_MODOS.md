@@ -575,3 +575,15 @@ A campanha utiliza objetivos de missão, sucesso parcial, retirada, derrota e co
 ## Documento complementar: geração procedural e simulação
 
 Os modos de universo procedural, desafios com seed, validação de objetivos e garantias de alcançabilidade estão definidos em [GERACAO_PROCEDURAL_E_SIMULACAO.md](GERACAO_PROCEDURAL_E_SIMULACAO.md). Este documento continua definindo as condições de vitória e encerramento.
+
+## 7. Contrato de encerramento, empate e eliminação
+
+Cada modo declara no início uma condição principal e as rotas alternativas habilitadas. A verificação ocorre em momentos determinísticos após impactos, atualizações de objetivos, fechamento econômico/tecnológico e limite de rodada. Todos os participantes são avaliados na mesma atualização; a ordem interna de processamento não pode favorecer um lado.
+
+No duelo de aniquilação, o núcleo do planeta-alvo adversário chegar a zero concede vitória. Se os núcleos dos dois lados chegarem a zero no mesmo instante simulado, o resultado é empate. O escudo não é condição de eliminação e não é necessário destruir estruturas individuais.
+
+Em partidas sistêmicas, perder um planeta ou uma frota não elimina automaticamente uma facção. A eliminação ocorre quando não resta ativo nem capacidade válida de continuar competindo segundo as regras do modo.
+
+Quando o limite de rodadas for atingido no duelo clássico, comparar primeiro a porcentagem de integridade do núcleo restante e depois a porcentagem de escudo restante. Se ambos os critérios forem iguais, declarar empate. Recursos acumulados não desempatarão por padrão. Outros modos devem declarar seus próprios critérios antes da partida.
+
+Rendição, retirada e capitulação permanecem resultados distintos de derrota forçada. Rotas alternativas — conquista, economia, tecnologia, diplomacia, sobrevivência/evacuação, pontuação e missão — precisam de critérios verificáveis, contrajogo e regra de empate simultâneo. O contrato transversal está em `ESPECIFICACOES_TECNICAS_CENTRAIS.md`.
