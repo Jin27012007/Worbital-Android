@@ -555,3 +555,8 @@ A prototipagem deve determinar:
 - [Dinâmica Orbital e Corpos Menores](DINAMICA_ORBITAL_E_CORPOS_MENORES.md)
 
 Este documento define os objetivos e os critérios de encerramento. O Sistema de Combate descreve as ações táticas e a resolução de confrontos; Economia e Progressão descreve os recursos e o desenvolvimento; IA e Facções descreve como os adversários escolhem perseguir esses objetivos.
+
+
+## Documento complementar: diplomacia e política
+
+As regras de alianças, coalizões, influência, tratados, sanções e operações clandestinas estão detalhadas em [DIPLOMACIA_ESPIONAGEM_E_POLITICA.md](DIPLOMACIA_ESPIONAGEM_E_POLITICA.md). Este documento define quando a diplomacia pode contribuir para uma condição de vitória.
