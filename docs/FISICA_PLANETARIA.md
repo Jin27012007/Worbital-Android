@@ -562,3 +562,8 @@ As propriedades estelares e planetárias descritas aqui alimentam o sistema orbi
 ## 23. Documento complementar: dinâmica orbital e corpos menores
 
 A dinâmica do sistema estelar, incluindo órbitas, luas, planetoides, asteroides, cinturões, colisões e captura gravitacional, foi detalhada em [DINAMICA_ORBITAL_E_CORPOS_MENORES.md](DINAMICA_ORBITAL_E_CORPOS_MENORES.md). Este documento continua sendo a referência para as propriedades físicas locais dos planetas e estrelas; o documento complementar define como os corpos se movimentam e interagem em escala de sistema.
+
+
+## Documento complementar: eventos dinâmicos
+
+As regras gerais de ativação, aviso, duração e resposta a eventos planetários e estelares estão detalhadas em [EVENTOS_DINAMICOS.md](EVENTOS_DINAMICOS.md). Este documento continua definindo as propriedades físicas e os efeitos ambientais válidos dos corpos.
