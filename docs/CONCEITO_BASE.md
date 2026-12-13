@@ -479,3 +479,8 @@ A simulação detalhada de órbitas e a presença de luas, planetoides, asteroid
 ## Documento complementar: sistema de combate
 
 As regras completas de turnos, ações, mira, trajetória, dano, arsenal, defesas, unidades, frotas, objetivos e condições de vitória estão especificadas em [SISTEMA_DE_COMBATE.md](SISTEMA_DE_COMBATE.md). O documento define a progressão do combate planetário básico até operações orbitais e guerras de frotas.
+
+
+## Documento complementar: IA e facções
+
+As doutrinas, personalidades, estratégias econômicas e militares, diplomacia, adaptação e critérios de dificuldade da inteligência artificial estão especificados em [IA_E_FACOES.md](IA_E_FACOES.md). O objetivo é permitir estilos de jogo distintos sem trapaças ou conhecimento de informações ocultas.
