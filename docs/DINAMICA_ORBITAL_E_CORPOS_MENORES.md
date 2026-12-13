@@ -375,3 +375,8 @@ Não exigir que todas as fases estejam prontas para lançar o primeiro protótip
 ## Documento complementar: eventos dinâmicos
 
 A utilização de cometas, asteroides, perturbações orbitais, detritos, anomalias e eventos estelares como acontecimentos de partida está especificada em [EVENTOS_DINAMICOS.md](EVENTOS_DINAMICOS.md). Este documento define os corpos e as regras orbitais que esses eventos devem respeitar.
+
+
+## Documento complementar: geração procedural
+
+A distribuição de sistemas, órbitas, luas, asteroides, cometas, cinturões e conectividade espacial segue a arquitetura descrita em [GERACAO_PROCEDURAL_E_SIMULACAO.md](GERACAO_PROCEDURAL_E_SIMULACAO.md). Este documento continua definindo a dinâmica orbital e as regras dos corpos menores.
