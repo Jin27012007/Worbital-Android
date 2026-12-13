@@ -490,3 +490,8 @@ Este documento detalha a economia e a progressão. O Conceito Base continua send
 ## Documento complementar: diplomacia e comércio entre facções
 
 As regras políticas de contratos, comércio externo, tratados, embargos, alianças e sanções estão detalhadas em [DIPLOMACIA_ESPIONAGEM_E_POLITICA.md](DIPLOMACIA_ESPIONAGEM_E_POLITICA.md). Este documento define os custos, recursos, produção e logística que essas relações precisam respeitar.
+
+
+## Documento complementar: campanha e continuidade
+
+As regras de transferência de recursos, persistência de tecnologias, perdas de frota e recompensas entre operações estão detalhadas em [CAMPANHA_MISSOES_E_NARRATIVA.md](CAMPANHA_MISSOES_E_NARRATIVA.md). Este documento continua definindo produção, consumo, custos e progressão econômica.
