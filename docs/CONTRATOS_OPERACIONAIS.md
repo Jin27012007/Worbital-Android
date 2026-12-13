@@ -29,7 +29,7 @@
 
 O tempo real do aparelho, o FPS e o tempo que o jogador demora para escolher uma ação não alteram T_turn. O jogo pode pausar a apresentação enquanto aguarda entrada, mas o relógio simulado fica parado.
 
-T_turn permanece configurável e precisa ser calibrado em testes. Não inventar um valor universal em scripts. O cenário armazena o valor e o inclui no save.
+T_turn permanece configurável e precisa ser calibrado em testes. Para preservar o passo fixo, o cenário define `turn_physics_ticks` como inteiro positivo e calcula `T_turn = turn_physics_ticks / 60` segundos. Não usar passo fracionário no fechamento do turno. Não inventar um valor universal em scripts. O cenário armazena a quantidade de ticks e a inclui no save.
 
 ## 3. Máquina de estados da partida
 
@@ -244,7 +244,7 @@ Um evento criado durante uma fase não pode reentrar indefinidamente nessa mesma
 
 - IDs persistentes são únicos na partida e nunca reutilizados.
 - Entidades geradas proceduralmente recebem IDs derivados de namespace/índice estável ou de alocador determinístico.
-- Comandos aceitos incrementam `state_revision`; consultas e rejeições não.
+- Cada transação autoritativa concluída incrementa `state_revision` uma vez: commit de comando, conclusão do intervalo físico do turno, lote de eventos de fronteira e fechamento de rodada. Consultas e rejeições não incrementam. Passos internos de RK4 pertencem à mesma transação de avanço do turno; não incrementam a revisão individualmente.
 - Eventos recebem `sequence` crescente e nunca são renumerados dentro de uma partida.
 - Iterações que afetam estado usam ordenação explícita por prioridade e ID.
 - Fluxos RNG são separados por finalidade e seus estados são salvos.
