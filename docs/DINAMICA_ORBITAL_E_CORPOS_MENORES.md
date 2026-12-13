@@ -380,3 +380,11 @@ A utilização de cometas, asteroides, perturbações orbitais, detritos, anomal
 ## Documento complementar: geração procedural
 
 A distribuição de sistemas, órbitas, luas, asteroides, cometas, cinturões e conectividade espacial segue a arquitetura descrita em [GERACAO_PROCEDURAL_E_SIMULACAO.md](GERACAO_PROCEDURAL_E_SIMULACAO.md). Este documento continua definindo a dinâmica orbital e as regras dos corpos menores.
+
+## 11. Contrato de órbitas e interação gravitacional com projéteis
+
+As órbitas planetárias do modelo estratégico podem permanecer controladas e analíticas, com fase, raio orbital e velocidade angular definidos pelo estado do sistema. A simulação de projéteis é separada: durante o voo, a aceleração é a soma vetorial das contribuições gravitacionais da estrela e dos planetas existentes.
+
+A gravidade planetária influencia projéteis, mas não perturba gravitacionalmente as órbitas controladas dos planetas nesta camada do modelo. Não há integração N-body entre corpos celestes nesta regra. As posições dos corpos-fonte são avaliadas nos instantes necessários ao integrador do projétil, inclusive nos subinstantes do RK4.
+
+Colisões são contínuas e consideram o deslocamento do projétil e do corpo durante o passo. A primeira interseção temporal encerra o projétil. O passo fixo inicial é 1/60 s; a prévia e a execução usam o mesmo algoritmo e os mesmos parâmetros. O contrato detalhado de unidades, integrador, proteção numérica e colisões está em `ESPECIFICACOES_TECNICAS_CENTRAIS.md` e é normativo.
