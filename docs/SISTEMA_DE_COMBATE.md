@@ -358,3 +358,8 @@ No Godot, armas, unidades, tecnologias e cenários podem ser Resources ou arquiv
 Precisam de protótipo ou decisão antes da implementação ampla: duração do turno online; modo simultâneo; ações especiais por turno; valores de dano, alcance, recarga e custo; tamanho de frota; escala temporal de viagens; ataques durante movimento; captura de planetas e luas; condições de vitória de cada modo; limites de rodada e desempate; informações públicas/estimadas/ocultas; máximo de corpos e unidades com física ativa no Android.
 
 **Regra de escopo:** o combate planetário precisa ser divertido e estável com uma arma antes de receber o arsenal completo. Combate orbital e frotas são expansões do mesmo sistema, não requisitos do primeiro protótipo.
+
+
+## Documento complementar: naves, frotas e guerra orbital
+
+As classes de naves, movimentação, formação, resolução de batalhas entre frotas, logística, captura e IA de frota estão detalhadas em [NAVES_FROTAS_E_GUERRA_ORBITAL.md](NAVES_FROTAS_E_GUERRA_ORBITAL.md). O documento complementa as regras gerais de combate aqui descritas e estabelece uma implementação progressiva para Android.
