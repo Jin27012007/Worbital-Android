@@ -494,3 +494,8 @@ A economia planetária, produção e consumo de recursos, armazenamento, manuten
 ## Documento complementar: condições de vitória e modos de jogo
 
 As rotas de vitória, regras de derrota, pontuação, desempates e modos de jogo estão especificados em [CONDICOES_DE_VITORIA_E_MODOS.md](CONDICOES_DE_VITORIA_E_MODOS.md). O documento define como cada partida termina e quais objetivos orientam jogadores e facções.
+
+
+## Documento complementar: diplomacia, espionagem e política
+
+Relações entre facções, tratados, comércio diplomático, alianças, coalizões, influência, espionagem, contraespionagem e consequências políticas estão especificados em [DIPLOMACIA_ESPIONAGEM_E_POLITICA.md](DIPLOMACIA_ESPIONAGEM_E_POLITICA.md).
