@@ -59,7 +59,7 @@ Para cada participante ativo, executar exatamente esta sequência:
 3. **Validar comando:** conferir partida ativa, participante correto, fase, command_id, revisão do estado, entidade e propriedade, requisitos, alcance, custos, limites e orçamento.
 4. **Rejeitar ou aceitar:** se inválido, devolver erro tipado sem mutação e continuar aguardando. Se válido, reservar/verificar os custos e aplicar a transação integralmente.
 5. **Registrar ação:** consumir uma ação principal, incrementar a revisão autoritativa e registrar o comando aceito e seus eventos.
-6. **Avançar tempo:** avançar exatamente T_turn. Dividir o intervalo em passos de 1/60 s; o último passo pode ser fracionário apenas se T_turn não for múltiplo de 1/60, mantendo a mesma regra em todas as execuções. Preferencialmente calibrar T_turn como múltiplo do passo.
+6. **Avançar tempo:** avançar exatamente T_turn em `turn_physics_ticks` passos completos de 1/60 s. Não usar passo fracionário.
 7. **Atualizar corpos:** em cada subinstante RK4, calcular posições analíticas de todos os corpos orbitais relevantes.
 8. **Atualizar fenômenos ativos:** integrar todos os projéteis ativos no mesmo passo; processar movimento de naves e outros fenômenos temporizados conforme o contrato do respectivo módulo.
 9. **Resolver colisões:** detectar colisões contínuas; identificar o instante mais próximo. Colisões no mesmo instante simulado são agrupadas e resolvidas como lote simultâneo, sem vantagem pela ordem de iteração.
