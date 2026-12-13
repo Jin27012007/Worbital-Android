@@ -41,3 +41,5 @@ Fechar uma especificação única do MVP e construir uma fatia vertical: um sist
 ## Princípio de escopo
 
 Os documentos descrevem a visão de longo prazo. Roadmaps locais de módulos não significam que todos os sistemas devam ser implementados no primeiro protótipo. A [Auditoria Geral](docs/AUDITORIA_GERAL.md) define a ordem recomendada e as dependências.
+
+- [Especificações Técnicas Centrais](docs/ESPECIFICACOES_TECNICAS_CENTRAIS.md) — escala física, trajetórias, colisões, escudos, reparos, vitória/empate e IA.
