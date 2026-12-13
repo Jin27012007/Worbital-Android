@@ -304,3 +304,256 @@ Não implementar todos os fenômenos ao mesmo tempo. Cada etapa deve ser testada
 - Frequência e ativação de eventos planetários.
 
 Esses valores devem ser definidos com protótipos e testes de jogabilidade, não fixados apenas por estimativas teóricas.
+
+
+## 16. Superfície avançada e organização dos terrenos
+
+A superfície precisa ser mais do que uma lista de slots. Ela deve formar um mapa esférico legível, com regiões que tenham valor estratégico e limitações claras.
+
+### 16.1 Regiões e distribuição
+
+- Dividir a superfície em regiões identificáveis, distribuídas por latitude e longitude ou por uma malha geodésica.
+- Cada região armazena tipo de terreno, inclinação, estabilidade, recursos, condição ambiental e capacidade de construção.
+- Evitar regiões excessivamente pequenas: no celular, o jogador precisa conseguir selecionar uma área sem precisão frustrante.
+- Regiões podem atravessar a linha de visão da câmera, mas a interface deve permitir selecionar qualquer região por uma lista ou modo de inspeção.
+- Polos, equador, lado iluminado e lado noturno são atributos da região, não tipos de terreno por si só.
+
+### 16.2 Inclinação, altitude e fundações
+
+A altitude e a inclinação do terreno influenciam a construção sem exigir uma simulação geológica completa.
+
+- Planícies e platôs: fundação padrão.
+- Encostas: podem exigir terraplanagem e custo adicional.
+- Paredões e crateras profundas: bloqueiam estruturas grandes, mas podem abrigar instalações especiais.
+- Regiões instáveis: exigem reforço ou apresentam risco anunciado.
+- Terrenos oceânicos: precisam de plataformas, estruturas costeiras ou módulos submersíveis, conforme o tipo de instalação.
+
+A primeira versão deve usar categorias discretas de inclinação e estabilidade. Não calcular resistência de cada centímetro de terreno.
+
+### 16.3 Modificação do terreno
+
+O jogador poderá modificar regiões por ações específicas:
+- **Terraplanagem:** converte uma área inclinada em terreno construível, consumindo Metal e tempo.
+- **Reforço:** aumenta a resistência de uma região contra impactos e eventos sísmicos.
+- **Drenagem ou contenção:** prepara terrenos alagados ou instáveis para estruturas compatíveis.
+- **Resfriamento ou aquecimento:** adapta regiões extremas para módulos que não suportariam as condições originais.
+- **Plataforma:** cria uma fundação artificial em oceano, gelo frágil ou terreno irregular.
+
+Essas ações devem ter custo, duração e limite de área. Não devem transformar instantaneamente qualquer planeta em uma superfície uniforme.
+
+## 17. Construção, manutenção e destruição de estruturas
+
+As estruturas são objetos físicos ancorados a regiões da superfície. A sua sobrevivência depende do estado da região, da proteção disponível e do tipo de dano recebido.
+
+### 17.1 Ciclo de construção
+
+1. O jogador seleciona uma região.
+2. A interface mostra compatibilidade, custo, duração e riscos ambientais.
+3. Se necessário, o jogador executa uma preparação do terreno.
+4. A construção entra em estado de obra, com aparência visual própria.
+5. Ao terminar, a estrutura passa a operar e pode receber módulos ou melhorias.
+
+A construção pode ser interrompida por destruição, falta de recursos ou evento ambiental. Parte do custo pode ser recuperada por reciclagem, conforme as regras econômicas do documento principal.
+
+### 17.2 Integridade e estados
+
+Cada estrutura possui:
+- integridade;
+- resistência por classe de dano;
+- condição operacional;
+- exposição ambiental;
+- estado de manutenção.
+
+Estados visíveis sugeridos:
+- Operacional: funciona normalmente.
+- Danificada: ainda funciona, mas com eficiência reduzida ou falhas específicas.
+- Crítica: funções principais ficam limitadas; precisa de reparo.
+- Destruída: deixa de funcionar e pode deixar destroços.
+
+Não usar uma única barra de vida para esconder diferenças importantes. Um escudo pode perder capacidade de proteção, enquanto um reator danificado pode reduzir produção e apresentar risco de desligamento.
+
+### 17.3 Dano localizado e proteção
+
+- O dano deve considerar a região atingida e estruturas dentro da área de efeito.
+- Escudos planetários protegem conforme cobertura, orientação e energia disponível; não são uma garantia absoluta contra qualquer ataque.
+- Blindagem, abrigo e fundações reforçadas reduzem categorias específicas de dano.
+- Crateras e destroços podem bloquear um slot, reduzir estabilidade ou oferecer cobertura, conforme o tipo de impacto.
+- Uma estrutura destruída não deve desaparecer sem feedback: mostrar colapso, explosão ou destroços proporcionais à sua função.
+
+### 17.4 Reparação e recuperação
+
+- Reparos consomem recursos e exigem tempo ou uma ação de turno.
+- Reparação emergencial recupera uma parte da integridade, mas pode deixar a estrutura com eficiência reduzida até uma manutenção completa.
+- Destroços podem ser reciclados para recuperar uma fração dos materiais.
+- Regiões danificadas podem exigir limpeza, estabilização ou reconstrução antes de receber outra estrutura.
+- Não permitir reparo gratuito e instantâneo sob fogo contínuo sem contrajogo.
+
+## 18. Destruição planetária e consequências
+
+A destruição de um planeta é um evento de grande impacto, não apenas a remoção de uma barra de vida.
+
+### 18.1 Etapas de colapso
+
+1. **Dano superficial:** crateras, estruturas destruídas e regiões inutilizadas.
+2. **Fraturas críticas:** fissuras globais visíveis, atividade sísmica e perda de estabilidade.
+3. **Integridade terminal:** o planeta entra em estado de colapso anunciado; ações finais podem ocorrer conforme o modo de jogo.
+4. **Ruptura:** sequência de destruição, fragmentação ou colapso definido pelo tipo de planeta e pela arma causadora.
+
+A representação visual pode usar fragmentos e efeitos de detritos sem simular cada pedaço fisicamente.
+
+### 18.2 Resultados possíveis
+
+- **Ruptura explosiva:** o planeta se fragmenta e gera detritos orbitais.
+- **Colapso interno:** a superfície cede em direção ao interior, com grande liberação de energia visual.
+- **Desintegração gradual:** o planeta perde material por um evento ou arma específica.
+- **Planeta incapacitado:** em modos que não exigem destruição total, o mundo pode ser considerado perdido quando não consegue mais sustentar estruturas ou operações.
+
+O resultado deve ser determinado por regras explícitas do cenário e da arma. Não atribuir automaticamente o mesmo tipo de destruição a qualquer planeta.
+
+### 18.3 Consequências para o sistema
+
+A destruição pode:
+- remover a produção e os recursos ainda não evacuados;
+- criar detritos que representem perigo para rotas e estruturas orbitais;
+- alterar a visibilidade e a navegação local;
+- deixar recursos recuperáveis em fragmentos, se o modo de jogo permitir;
+- afetar objetivos de missão e condições de vitória.
+
+A gravidade do planeta destruído não deve continuar sendo aplicada como se o planeta intacto ainda existisse. A gravidade dos fragmentos pode ser ignorada no MVP ou tratada por um campo simplificado, evitando simulação de N corpos.
+
+## 19. Estrelas: propriedades, ciclo de vida e interação com o jogo
+
+As estrelas precisam ser entidades físicas centrais do sistema, e não apenas fontes de luz. Elas determinam iluminação, temperatura-base dos planetas e o campo gravitacional dominante do sistema.
+
+### 19.1 Ficha estelar
+
+Cada estrela terá dados próprios:
+- massa;
+- raio;
+- luminosidade;
+- temperatura superficial;
+- classe espectral simplificada;
+- idade ou estágio evolutivo de cenário;
+- estabilidade;
+- estado: estável, instável, em colapso, remanescente compacto ou buraco negro.
+
+A geração deve manter coerência entre massa, luminosidade, temperatura e estágio evolutivo em níveis adequados ao jogo. Não é necessário reproduzir modelos de evolução estelar completos.
+
+### 19.2 Classes para geração
+
+| Classe de jogo | Aparência e comportamento | Uso no jogo |
+|---|---|---|
+| Anã vermelha | pequena, fria e pouco luminosa | sistemas compactos, iluminação avermelhada |
+| Estrela semelhante ao Sol | luminosidade e temperatura intermediárias | cenário padrão e leitura visual familiar |
+| Estrela quente e massiva | azulada, muito luminosa e energética | sistemas perigosos, alta exigência ambiental |
+| Gigante ou supergigante | raio visual enorme e fase evolutiva avançada | cenário especial com risco de evolução estelar |
+| Remanescente compacto | anã branca ou estrela de nêutrons, conforme o cenário | gravidade intensa em escala próxima e luminosidade distinta |
+| Buraco negro | objeto compacto com disco de acreção opcional | cenário avançado, lente gravitacional visual e riscos orbitais |
+
+As classes são arquétipos de gameplay. Uma estrela de nêutrons não deve ser confundida com um buraco negro, e uma anã branca não deve ser tratada como uma estrela comum apenas menor.
+
+### 19.3 Influência da estrela nos planetas
+
+- A luminosidade e a distância orbital determinam a energia recebida pelo planeta e ajudam a definir sua temperatura-base.
+- A massa estelar participa do cálculo das órbitas no sistema.
+- A radiação pode afetar sensores, estruturas expostas e módulos sem proteção, desde que esses efeitos sejam comunicados antes da partida.
+- Estrelas mais ativas podem produzir eventos de radiação ou tempestades de partículas anunciados.
+- A zona habitável pode ser usada como referência de geração, mas não garante água líquida ou habitabilidade: atmosfera, composição e outras condições também importam.
+- O jogo deve evitar recalcular o clima completo a cada frame. Atualizações ambientais podem ocorrer em momentos definidos, como início da missão ou mudança de fase.
+
+### 19.4 Estabilidade e eventos estelares
+
+A estrela pode ter um indicador de estabilidade em missões especiais. Esse indicador não representa uma barra de vida convencional: ele representa o avanço de um evento ou condição de instabilidade definido pelo cenário.
+
+Eventos possíveis:
+- **Erupção estelar:** aumenta temporariamente a radiação e pode afetar sensores ou estruturas expostas.
+- **Tempestade de partículas:** reduz eficiência de sistemas eletrônicos desprotegidos.
+- **Expansão para gigante:** altera luminosidade e condições térmicas ao longo de uma missão ou campanha.
+- **Colapso estelar:** transição rara e anunciada para um remanescente compacto ou buraco negro, dependendo das condições definidas.
+- **Explosão de supernova:** evento extremo, reservado a cenários específicos e com consequências sistêmicas previamente comunicadas.
+
+Esses eventos não devem ocorrer aleatoriamente em partidas competitivas. Em campanha, precisam ter sinais, contagem de turnos ou objetivos que permitam reagir.
+
+## 20. Desestabilizar, destruir ou transformar uma estrela
+
+A ideia de permitir que o jogador destrua uma estrela ou provoque sua transformação em buraco negro pode ser uma mecânica especial de fim de campanha ou de modos avançados. Não deve ser tratada como uma arma comum capaz de apagar uma estrela instantaneamente.
+
+### 20.1 Regra física de referência
+
+Na física real, o destino de uma estrela depende principalmente de sua massa e de seu estágio evolutivo. Uma estrela de baixa ou média massa não se transforma simplesmente em buraco negro ao ser destruída; pode terminar como anã branca. Estrelas suficientemente massivas podem colapsar e formar uma estrela de nêutrons ou um buraco negro, dependendo das condições.
+
+No jogo, a massa inicial e o perfil estelar devem limitar os resultados possíveis. A transformação em buraco negro só fica disponível para estrelas elegíveis no cenário. Não permitir que o jogador escolha qualquer resultado sem respeitar essa regra, a menos que seja um modo explicitamente fictício.
+
+### 20.2 Caminhos de evento
+
+**A. Colapso direto**
+- A estrela elegível colapsa sem uma explosão que ejete grande parte de sua massa.
+- A luminosidade visível cai drasticamente.
+- Se a massa gravitacional permanecer aproximadamente igual, as órbitas de planetas distantes não mudam de forma súbita apenas porque a estrela virou buraco negro.
+- Os planetas perdem a fonte normal de luz e calor, iniciando resfriamento progressivo.
+- O buraco negro passa a ser representado por horizonte de eventos, distorção visual e, se houver matéria disponível, disco de acreção.
+
+**B. Supernova seguida de remanescente**
+- A estrela passa por uma explosão que ejeta uma parcela de sua massa.
+- O remanescente pode ser uma estrela de nêutrons ou um buraco negro, conforme a classe e as regras do cenário.
+- A perda de massa pode alterar as órbitas; em casos extremos, planetas podem ser lançados para órbitas diferentes ou escapar do sistema.
+- Radiação e detritos representam perigos adicionais, mas não devem causar derrota inevitável sem aviso e oportunidade de reação.
+
+**C. Desestabilização artificial**
+- Uma arma ou cadeia de estruturas especiais pode acelerar um evento estelar em uma missão específica.
+- O processo exige recursos raros, preparação, tempo e sinais visuais progressivos.
+- A ação deve ser interrompível por sabotagem, destruição de instalações ou objetivos defensivos, se o modo de jogo permitir.
+- O resultado continua limitado pelo perfil da estrela: uma estrela inelegível não vira buraco negro por simples acúmulo de dano convencional.
+
+### 20.3 Efeitos de um buraco negro
+
+- Um buraco negro não suga automaticamente todos os corpos do sistema. A atração gravitacional distante depende da massa, como em qualquer outro objeto de mesma massa.
+- Corpos que passam muito perto podem sofrer perturbações extremas ou cruzar o horizonte de eventos.
+- A luminosidade do sistema cai se não houver matéria aquecida em acreção; um disco de acreção pode emitir radiação intensa.
+- Planetas que mantiverem órbitas estáveis podem continuar orbitando o remanescente, mas ficarão sem a iluminação estelar normal.
+- A interface deve mostrar distância ao horizonte de eventos ou uma zona de perigo simplificada, sem sugerir que existe uma fronteira de sucção universal.
+- Para o protótipo, a influência gravitacional pode ser calculada usando a massa do remanescente e uma zona de aproximação perigosa, sem simular relatividade geral.
+
+### 20.4 Consequências de gameplay
+
+A transformação estelar deve criar uma mudança real no estado da partida:
+- perda ou alteração da produção de energia solar;
+- queda de temperatura planetária ao longo de turnos;
+- necessidade de fontes artificiais de energia e aquecimento;
+- alteração de órbitas somente quando houver perda ou redistribuição significativa de massa;
+- risco em regiões próximas ao remanescente;
+- novas condições de vitória, evacuação ou sobrevivência.
+
+Uma estrela destruída não deve simplesmente encerrar a partida por padrão. Em certos modos, o objetivo pode ser sobreviver, evacuar colônias, preservar estruturas ou controlar o remanescente. Em outros, a destruição estelar pode ser uma condição de vitória anunciada.
+
+### 20.5 Limites de implementação
+
+- MVP: estrela visual e luminosa com massa e luminosidade configuráveis; sem destruição estelar.
+- Etapa avançada: eventos de radiação e alteração gradual da luminosidade.
+- Etapa de campanha: evolução, colapso e supernova como eventos roteirizados.
+- Etapa tardia: buraco negro interativo, órbitas alteradas por perda de massa e zona de aproximação perigosa.
+
+A simulação relativística completa, discos de acreção hidrodinâmicos e evolução estelar contínua ficam fora do escopo do jogo para Android. O objetivo é representar consequências táticas legíveis com modelos simplificados.
+
+## 21. Relação com o sistema orbital
+
+As propriedades estelares e planetárias descritas aqui alimentam o sistema orbital, mas não substituem seu simulador.
+
+- A massa estelar é um parâmetro central para a dinâmica orbital.
+- Mudanças na massa estelar só alteram órbitas quando houver perda ou redistribuição real de massa no modelo.
+- A luminosidade determina iluminação e contribui para a temperatura ambiental, não para a gravidade.
+- A destruição de um planeta ou a formação de um remanescente estelar deve atualizar os corpos e perigos registrados no sistema.
+- O simulador orbital precisa receber eventos de mudança de massa e posição como dados explícitos, em vez de inferir mudanças apenas pela aparência visual.
+
+## 22. Critérios adicionais de aceitação
+
+- Planetas com diferentes terrenos apresentam diferenças claras de construção e adaptação.
+- O jogador consegue identificar por que uma região aceita ou rejeita uma estrutura.
+- Estruturas danificadas apresentam estados operacionais coerentes, podem ser reparadas e deixam destroços quando destruídas.
+- A destruição planetária atualiza corretamente a produção, os slots e os perigos do sistema.
+- Estrelas de classes diferentes apresentam luminosidade, cor e condições ambientais distintas.
+- Um evento de colapso estelar informa com antecedência seus efeitos previstos.
+- Uma estrela só pode gerar buraco negro se o perfil de massa e o evento permitirem.
+- Colapso direto e supernova com ejeção de massa produzem consequências orbitais diferentes.
+- Um buraco negro não atrai automaticamente planetas distantes que já possuíam órbitas estáveis.
+- A interface informa quando a perda de luz, calor ou massa estelar ameaça a sobrevivência dos planetas.
