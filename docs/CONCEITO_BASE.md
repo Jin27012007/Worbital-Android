@@ -474,3 +474,8 @@ Construir apenas a Fase 0 e o núcleo da Fase 1: uma arena 3D com estrela, dois 
 ## Documento complementar: dinâmica orbital e corpos menores
 
 A simulação detalhada de órbitas e a presença de luas, planetoides, asteroides, cinturões, cometas, colisões e captura gravitacional estão especificadas em [DINAMICA_ORBITAL_E_CORPOS_MENORES.md](DINAMICA_ORBITAL_E_CORPOS_MENORES.md). Esses corpos ampliam a exploração, a logística, a mineração e os objetivos táticos do sistema, sem exigir que todos tenham física completa no MVP.
+
+
+## Documento complementar: sistema de combate
+
+As regras completas de turnos, ações, mira, trajetória, dano, arsenal, defesas, unidades, frotas, objetivos e condições de vitória estão especificadas em [SISTEMA_DE_COMBATE.md](SISTEMA_DE_COMBATE.md). O documento define a progressão do combate planetário básico até operações orbitais e guerras de frotas.
