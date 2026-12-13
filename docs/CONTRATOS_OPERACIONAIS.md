@@ -364,4 +364,4 @@ Qualquer alteração que mude a ordem de fases, semântica de comandos, atomicid
 
 ## 14. Próximo marco técnico
 
-Com estes contratos fechados, o próximo marco documental é definir o modelo de dados canônico das entidades e dos arquivos de conteúdo. Em seguida, criar o projeto Godot vazio e implementar a infraestrutura mínima: bootstrap, sessão, Turn Manager, comando de teste, registro de eventos, snapshot/save e testes determinísticos. Só depois conectar a física e o combate.
+Com os contratos operacionais e o modelo de dados canônico documentados, o próximo marco é converter os schemas lógicos em Resources tipados e validadores no Godot. Em seguida, criar o projeto executável e implementar a infraestrutura mínima: bootstrap, sessão, registro de entidades, Turn Manager, comando de teste, registro de eventos, snapshot/save e testes determinísticos. Só depois conectar a física e o combate.
