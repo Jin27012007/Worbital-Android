@@ -17,6 +17,7 @@ A primeira fatia jogável contém:
 - gravidade estelar simplificada durante o voo do projétil;
 - escudo e núcleo como alvos de dano;
 - uma ação principal por jogador por rodada;
+- projéteis persistentes que continuam avançando durante os turnos subsequentes;
 - condição de vitória por destruição do núcleo adversário;
 - partida local contra uma IA simples baseada em regras;
 - salvamento e carregamento local de uma partida.
@@ -36,13 +37,14 @@ A rodada é a unidade autoritativa para produção, recargas e movimento orbital
 ## 3. Sequência proposta de rodada
 
 1. **Turno do lado ativo:** executar uma ação principal válida.
-2. **Resolução da ação:** concluir imediatamente o disparo, reparo ou ação escolhida.
-3. **Avanço orbital:** avançar as posições dos planetas em um intervalo fixo de um turno.
-4. **Verificação de fim:** verificar vitória, derrota, empate ou limite de rodada.
-5. **Próximo lado:** entregar o turno ao adversário.
-6. **Fechamento da rodada:** depois que os dois lados agirem, atualizar recursos, recargas e efeitos periódicos; então iniciar a rodada seguinte.
+2. **Ação e tempo do turno:** a ação é aplicada; em seguida, o intervalo de tempo correspondente ao turno é simulado. Todos os projéteis ativos continuam viajando durante esse intervalo, inclusive os disparados em turnos anteriores.
+3. **Avanço orbital:** avançar as posições dos planetas pelo mesmo intervalo de tempo simulado.
+4. **Eventos e impactos:** resolver colisões e impactos no instante em que ocorrerem dentro do intervalo. Um impacto não cancela retroativamente a ação já executada pelo jogador do turno atual.
+5. **Verificação de fim:** verificar vitória, derrota, empate ou limite de rodada.
+6. **Próximo lado:** entregar o turno ao adversário.
+7. **Fechamento da rodada:** depois que os dois lados agirem, atualizar recursos, recargas e efeitos periódicos; então iniciar a rodada seguinte.
 
-**Regra importante:** os planetas avançam depois de cada ação de jogador, não depois da rodada completa. Portanto, cada lado toma sua decisão diante de uma configuração orbital diferente: o segundo jogador recebe o turno após o avanço provocado pela ação do primeiro. A produção de recursos e as atualizações periódicas acontecem apenas depois que ambos concluírem seus turnos, preparando a economia para a rodada seguinte.
+**Regra importante:** os planetas avançam depois de cada ação de jogador, não depois da rodada completa. Portanto, cada lado toma sua decisão diante de uma configuração orbital diferente: o segundo jogador recebe o turno após o avanço provocado pela ação do primeiro. A produção de recursos e as atualizações periódicas acontecem apenas depois que ambos concluírem seus turnos, preparando a economia para a rodada seguinte. Projéteis não pausam quando muda o jogador: continuam avançando durante o intervalo de tempo de cada turno.
 
 ## 4. Ações e disparos
 
@@ -54,14 +56,16 @@ Cada jogador recebe **uma ação principal por turno**. No MVP, as ações dispo
 
 Construir, pesquisar, ativar escudos manualmente, mover unidades e comandar frotas não fazem parte do MVP.
 
-O disparo é resolvido imediatamente antes de passar o controle ao adversário. Enquanto o projétil está em voo:
+O disparo cria um projétil persistente e encerra a ação de disparar; o turno passa ao adversário sem esperar pelo impacto. Enquanto estiver ativo:
+- o projétil avança durante o intervalo de tempo de cada turno, independentemente de quem esteja agindo;
 - a simulação física usa passos fixos;
-- o estado orbital dos planetas fica congelado;
-- a câmera pode acompanhar o projétil;
-- a ação só termina quando houver colisão, saída da região válida ou expiração;
-- o resultado real deve chamar o mesmo modelo matemático usado pela prévia de mira.
+- os planetas avançam pelo mesmo intervalo de tempo, mantendo coerência temporal entre órbitas e trajetória;
+- o projétil pode atingir um planeta, a estrela ou outro corpo válido entre turnos; o impacto é aplicado no instante simulado da colisão;
+- o adversário pode executar sua ação normalmente enquanto o projétil está em voo, inclusive reparar ou preparar uma defesa se essas ações estiverem disponíveis;
+- um projétil não pode ser atingido várias vezes nem continuar ativo depois de uma colisão, expiração ou saída da região válida;
+- o resultado real e a prévia de mira usam o mesmo integrador, parâmetros e regras de colisão.
 
-Isso evita que o jogador tenha de esperar vários turnos para descobrir o resultado do tiro e impede que a posição orbital mude no meio da trajetória. É uma abstração tática deliberada, não uma simulação de tempo astronômico contínuo.
+O tempo de simulação não depende do tempo real que a pessoa leva para escolher uma ação. Cada turno representa um intervalo fixo de tempo de jogo. Assim, a viagem do projétil continua enquanto o adversário age, mas o jogo permanece determinístico e reproduzível.
 
 ## 5. Modelo orbital do MVP
 
@@ -70,7 +74,7 @@ Isso evita que o jogador tenha de esperar vários turnos para descobrir o result
 - Os planetas não colidem nem perturbam gravitacionalmente um ao outro no MVP.
 - As posições orbitais são calculadas analiticamente a partir de fase inicial, raio orbital e tempo orbital acumulado; não usar integração física para manter as órbitas circulares.
 - O tempo orbital avança uma vez depois de cada ação de jogador, ou seja, duas vezes por rodada completa.
-- O disparo usa a posição dos corpos no instante em que o jogador confirma a ação. Depois da resolução da ação, o sistema avança o tempo orbital antes de entregar o turno ao próximo lado.
+- O disparo usa a posição e a velocidade dos corpos no instante em que o jogador confirma a ação. Durante o intervalo fixo do turno, órbitas e todos os projéteis ativos avançam juntos no mesmo relógio de simulação.
 - A estrela é a única fonte de gravidade considerada na trajetória do projétil no MVP. Gravidade planetária e assistência gravitacional ficam para uma expansão posterior.
 - A rotação visual dos planetas não altera a simulação de combate nesta fase.
 
@@ -85,7 +89,7 @@ Proposta inicial:
 - velocidade em UW/s;
 - aceleração em UW/s²;
 - ângulo em radianos internamente, graus na interface;
-- passo fixo inicial de 1/60 s para integração do projétil;
+- passo fixo inicial de 1/60 s para integração de projéteis e avanço temporal orbital durante a janela simulada de cada turno;
 - integrador inicial semi-implícito de Euler;
 - colisão do projétil com corpos representados por volumes esféricos/circulares simplificados, com teste contínuo entre posições consecutivas para reduzir tunneling.
 
@@ -182,7 +186,7 @@ As escolhas abaixo são propostas de trabalho e devem ser confirmadas antes de s
 |---|---|---|
 | Avanço orbital | Depois da ação de cada jogador | Aprovado pelo usuário |
 | Produção de recursos | Depois que os dois jogadores agirem, no fechamento da rodada | Aprovado pelo usuário |
-| Disparo | Resolve imediatamente; órbitas congeladas durante o voo | Pendente |
+| Disparo | Projétil persiste e avança durante os turnos de ambos os lados | Aprovado pelo usuário |
 | Ações | Disparar, reparar ou passar; construir/pesquisar fora do MVP | Pendente |
 | Corpos do MVP | Uma estrela e dois planetas; sem luas/asteroides | Pendente |
 | Dano | Escudo e núcleo; sem dano estrutural localizado | Pendente |
