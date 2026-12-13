@@ -4,11 +4,11 @@
 
 ## 1. Visão do jogo
 
-**Gênero:** estratégia espacial por turnos, artilharia balística e gestão leve de planeta.  
+**Gênero:** estratégia espacial por turnos, artilharia balística e gestão econômica planetária.  
 **Plataforma-alvo:** Android, orientação horizontal.  
 **Câmera:** sistema solar tridimensional com câmera estratégica, aproximações contextuais e rotação controlada por toque.  
 **Público/ritmo:** partidas táticas curtas, inicialmente 1 contra 1.  
-**Pilar central:** vencer combinando leitura orbital, cálculo de disparos, gestão de energia e posicionamento defensivo.
+**Pilar central:** vencer combinando leitura orbital, cálculo de disparos, gestão de energia e materiais, pesquisa e posicionamento defensivo.
 
 ## 2. Fantasia e premissa
 
@@ -27,7 +27,7 @@ O jogador deve sentir que comanda um mundo, não apenas uma arma: cada disparo �
 ## 4. Loop principal de partida
 
 1. Início da rodada: atualizar posição orbital e recursos.
-2. Planejamento: consultar energia, integridade, estruturas e posição do alvo.
+2. Planejamento: consultar energia, metal, cristal, integridade, produção prevista, estruturas e posição do alvo.
 3. Escolha de ação: disparar, construir, reparar, ativar escudo ou passar.
 4. Pré-visualização: mostrar custo, trajetória estimada, risco de colisão e área provável do impacto.
 5. Resolução: simular projétil e colisões em tempo determinístico.
@@ -60,34 +60,162 @@ Cada planeta começa com:
 
 Tipos de dano no MVP: cinético e explosivo. O dano afeta primeiro escudo, depois estruturas atingidas e por fim integridade. A localização do impacto deve importar, mas não exigir precisão excessiva em telas pequenas.
 
-## 7. Economia e estruturas
+## 7. Economia planetária completa
 
-Recursos iniciais:
-- **Energia:** recuperada parcialmente a cada rodada; gasta em armas e sistemas.
-- **Metal:** recurso de construção obtido por estrutura econômica ou recompensa de cenário.
+A economia deve sustentar decisões táticas: investir em produção cria vantagem futura, mas consome turnos e deixa o planeta vulnerável. Os valores abaixo são parâmetros iniciais de design, não números finais de balanceamento.
 
-Estruturas do MVP:
+### 7.1 Recursos
 
-| Estrutura | Função inicial |
-|---|---|
-| Reator | aumenta a geração de energia |
-| Mina | produz metal ao fim da rodada |
-| Escudo | absorve uma quantidade limitada de dano |
-| Canhão | habilita disparo cinético |
-| Radar | melhora a previsão de trajetória e revela dados do adversário |
+| Recurso | Origem | Uso principal | Limite |
+|---|---|---|---|
+| Energia | Reatores e geração básica por rodada | Disparos energéticos, escudos, sistemas ativos e algumas construções | Armazenamento por capacidade de reatores |
+| Metal | Minas, asteroides e recompensas de cenário | Construções, reparos e munição física | Armazenamento em depósitos |
+| Cristal | Extração de veios raros e objetivos | Armas avançadas, tecnologias e módulos especiais | Raro; armazenamento limitado |
+| Dados científicos | Laboratório, radar avançado e objetivos | Pesquisa e desbloqueio de tecnologias | Progresso acumulado, não gasto em combate |
 
-Limites: poucos slots por planeta; construções ocupam espaço e podem ser danificadas. Evitar árvore tecnológica extensa até validar o combate.
+Não criar dezenas de matérias-primas no início. Energia, Metal e Cristal são os recursos materiais; Dados científicos representam progresso tecnológico. Créditos ou moeda premium não fazem parte da economia central.
 
-## 8. Arsenal inicial
+### 7.2 Produção e consumo por rodada
 
-| Arma | Papel | Custo/limite a calibrar |
+- Cada planeta recebe uma pequena geração básica de Energia para não ficar completamente travado.
+- Reatores aumentam geração e capacidade de armazenamento.
+- Minas produzem Metal por rodada; minas avançadas podem explorar asteroides próximos.
+- Cristal é deliberadamente escasso e aparece em depósitos especiais, mapas ou recompensas.
+- Laboratórios convertem investimento em Metal/Energia em Dados científicos.
+- Armas e módulos podem consumir Energia no disparo, munição fabricada ou ambos.
+- Recursos não podem ultrapassar a capacidade de armazenamento; excedentes são perdidos, salvo bônus específicos.
+- Produção é calculada no início da rodada, antes da escolha de ação, e o HUD mostra claramente ganhos e despesas previstos.
+
+### 7.3 Estruturas econômicas e planetárias
+
+| Estrutura | Custo de referência | Efeito |
+|---|---:|---|
+| Reator básico | 30 Metal | +energia por rodada e capacidade |
+| Reator avançado | 55 Metal + 8 Cristal | maior geração e capacidade |
+| Mina | 35 Metal | produção regular de Metal |
+| Extrator de asteroides | 45 Metal | Metal adicional se houver asteroide acessível |
+| Refinaria | 40 Metal + 5 Cristal | melhora rendimento de Metal ou converte parte da produção em Cristal em mapas adequados |
+| Depósito | 25 Metal | aumenta capacidade de armazenamento |
+| Laboratório | 40 Metal + 5 Cristal | gera Dados científicos |
+| Radar | 30 Metal | revela dados orbitais, ameaças e melhora leitura de trajetória |
+| Escudo planetário | 50 Metal + 10 Cristal | absorve dano; consome Energia quando recarrega |
+| Oficina | 35 Metal | habilita reparos e fabricação de munição |
+| Estaleiro orbital | 60 Metal + 12 Cristal | habilita satélites, drones e unidades de apoio em modos posteriores |
+
+Os custos são referências para prototipagem e devem ser ajustados com partidas de teste. Estruturas ocupam slots, podem receber dano e exigem uma ação de construção ou reparo.
+
+### 7.4 Ações econômicas do jogador
+
+- **Construir:** paga o custo e ocupa um slot disponível.
+- **Reparar:** consome Metal e uma ação; recupera integridade de estrutura ou planeta dentro de um limite por rodada.
+- **Sobrecarregar reator:** ganha Energia imediatamente, mas causa dano ou reduz a produção futura do reator.
+- **Reciclar estrutura:** desmonta uma estrutura própria e recupera parte do Metal; não devolve Cristal nem Dados científicos.
+- **Passar/Conservar:** encerra a ação principal e pode conceder pequena recuperação defensiva, conforme balanceamento.
+
+### 7.5 Pesquisa e progressão tecnológica
+
+Árvore curta, dividida em quatro linhas:
+1. **Indústria:** minas, depósitos, refinaria e eficiência de produção.
+2. **Energia:** reatores, capacidade, escudos e armas energéticas.
+3. **Artilharia:** alcance, precisão, munições e armas balísticas.
+4. **Defesa e sensores:** radar, interceptação, blindagem e contramedidas.
+
+Pesquisa exige Dados científicos e, em tecnologias superiores, Cristal. Cada tecnologia deve oferecer uma melhoria compreensível, não bônus invisíveis acumulados. No modo campanha, pesquisas podem persistir entre missões; no versus competitivo, todos começam com o mesmo conjunto ou usam desbloqueios normalizados.
+
+### 7.6 Regras para evitar snowball
+
+- Custos e produção devem ser visíveis antes de construir.
+- Estruturas econômicas são vulneráveis e ocupam espaço que poderia ser defensivo.
+- Limites de slots impedem que um planeta acumule produção ilimitada.
+- Cristal raro deve abrir opções, não garantir vitória automática.
+- Um jogador em desvantagem pode receber oportunidades táticas do mapa, nunca recursos gratuitos arbitrários no versus ranqueado.
+- O tempo de partida deve limitar acúmulo passivo; economia serve ao combate, não o substitui.
+
+## 8. Catálogo geral de armas
+
+O catálogo define a variedade pretendida para o jogo completo. Não significa que todas as armas entrarão no primeiro protótipo. Cada arma deve ter função, custo, contrajogo e leitura visual próprios.
+
+### 8.1 Armas balísticas
+
+| Arma | Comportamento | Função e contrajogo |
 |---|---|---|
-| Canhão cinético | tiro balístico preciso | baixo custo |
-| Míssil guiado | correção limitada rumo ao alvo | custo médio, munição limitada |
-| Carga explosiva | dano em área | custo alto |
-| Pulso de laser | ataque direto com linha de visão | custo alto e restrições de alinhamento |
+| Canhão cinético | projétil direto em arco gravitacional | arma básica, barata e previsível |
+| Canhão pesado | projétil lento de grande impacto | dano alto; fácil de antecipar |
+| Canhão de fragmentação | divide-se em vários fragmentos perto do alvo | cobre área; escudos e dispersão reduzem efeito |
+| Morteiro orbital | dispara em arco alto e longo | atinge alvos protegidos por obstáculos; baixa precisão |
+| Perfurador de núcleo | projétil concentrado que atravessa parte da blindagem | dano localizado; custo alto e recarga longa |
+| Canhão ricochete | projétil rebate uma vez em superfície ou escudo | tiros criativos; trajetória difícil de prever |
 
-A primeira versão jogável deve conter somente o canhão cinético. As demais entram depois que mira, colisão e feedback estiverem sólidos.
+### 8.2 Mísseis e armas guiadas
+
+| Arma | Comportamento | Função e contrajogo |
+|---|---|---|
+| Foguete não guiado | propulsão inicial e trajetória balística | alternativa de baixo custo ao canhão |
+| Míssil guiado | corrige parcialmente a rota até o alvo | pressão consistente; pode ser interceptado |
+| Enxame de micro mísseis | vários projéteis menores com dispersão | satura defesas; dano individual baixo |
+| Torpedo gravitacional | lento, resistente e atraído por corpos próximos | ameaça de área; pode ser desviado ou destruído |
+| Míssil perfurante | prioriza estruturas e atravessa parte do escudo | bom contra instalações; fraco contra alvos móveis se mal calculado |
+
+### 8.3 Armas de energia
+
+| Arma | Comportamento | Função e contrajogo |
+|---|---|---|
+| Laser de pulso | feixe breve em linha de visada | preciso; limitado por alinhamento e escudos adequados |
+| Raio contínuo | mantém dano enquanto canalizado | pressiona defesa; consome muita Energia e exige exposição |
+| Canhão de plasma | projétil energético lento com explosão | dano misto; pode ser interceptado |
+| Lança de partículas | feixe estreito de grande penetração | destrói módulos alinhados; difícil de apontar |
+| Pulso eletromagnético (EMP) | onda que desativa temporariamente sistemas | controle e interrupção; pouco dano estrutural |
+
+### 8.4 Explosivos e armas de área
+
+| Arma | Comportamento | Função e contrajogo |
+|---|---|---|
+| Bomba de proximidade | detona ao chegar perto do alvo | dano em área; trajetória lenta |
+| Carga nuclear | explosão ampla e devastadora | arma rara, custo e recarga muito altos |
+| Bomba de fragmentação | dispersa submunições sobre uma região | ameaça estruturas agrupadas |
+| Mina orbital | permanece em posição e detona com proximidade | nega rotas; pode ser detectada e removida |
+| Carga sísmica | impacto transmite ondas de choque pela crosta | dano planetário localizado; efeito reduzido por estabilizadores |
+
+### 8.5 Armas gravitacionais e de controle
+
+| Arma | Comportamento | Função e contrajogo |
+|---|---|---|
+| Bomba gravitacional | cria campo temporário que curva projéteis | altera trajetórias; área e duração limitadas |
+| Poço de gravidade | atrai projéteis e unidades para um ponto | defesa/controle; pode ser sobrecarregado |
+| Emissor de repulsão | empurra projéteis ou objetos próximos | defesa reativa; exige Energia e tempo correto |
+| Âncora orbital | altera temporariamente a velocidade orbital de um alvo ou satélite | muda janelas de ataque; efeito curto e caro |
+| Distorcedor de maré | cria perturbação que prejudica estruturas expostas | arma estratégica; aviso visual e tempo para resposta |
+
+### 8.6 Sistemas defensivos e contramedidas
+
+| Sistema | Efeito |
+|---|---|
+| Canhão antiaéreo | tenta destruir foguetes e mísseis próximos |
+| Interceptor de mísseis | lança projétil defensivo contra munições guiadas |
+| Escudo direcional | concentra proteção em um arco escolhido |
+| Escudo de energia total | proteção geral, com alto consumo e sobrecarga |
+| Blindagem reativa | reduz dano do primeiro impacto em uma região |
+| Isca térmica/eletrônica | desvia ou confunde armas guiadas |
+| Campo de dispersão | reduz precisão de projéteis que atravessam a área |
+| Reparador automatizado | recupera lentamente estruturas, consumindo Metal ou Energia |
+
+### 8.7 Regras de balanceamento do arsenal
+
+- Toda arma ofensiva precisa de pelo menos uma resposta defensiva ou limitação tática.
+- Dano, custo, alcance, velocidade, recarga, área e possibilidade de interceptação são parâmetros independentes.
+- Armas poderosas devem exigir investimento, janela de oportunidade ou munição limitada.
+- Armas guiadas não devem garantir acerto: radar, iscas e interceptores precisam ter contrajogo.
+- Armas gravitacionais alteram a simulação de forma controlada e previsível; evitar forças imprevisíveis que retirem a agência do jogador.
+- Efeitos de EMP e controle devem ter duração curta e não impedir o adversário de jogar por várias rodadas.
+- Armas nucleares e de destruição em massa devem ser raras, anunciadas e evitáveis.
+- A prévia de trajetória deve distinguir previsão exata de estimativa quando houver dispersão ou guiagem.
+
+### 8.8 Ordem de implementação do arsenal
+
+**Protótipo:** Canhão cinético apenas.  
+**Primeira versão de combate:** Canhão pesado, foguete não guiado, míssil guiado e laser de pulso.  
+**Atualização de conteúdo:** fragmentação, plasma, bomba de proximidade, EMP e antiaéreo.  
+**Tecnologias avançadas:** perfurador de núcleo, nuclear, armas gravitacionais e sistemas de controle.
 
 ## 9. Controles Android
 
@@ -111,8 +239,8 @@ A primeira versão jogável deve conter somente o canhão cinético. As demais e
 ## 11. Escopo do primeiro protótipo (MVP)
 
 **Cena única:** estrela, dois planetas esféricos, órbitas circulares e fundo espacial.  
-**Sistemas:** alternância de turnos, energia, mira, potência, projétil, gravidade da estrela, colisão, dano e condição de vitória.  
-**Conteúdo:** uma arma, dois planetas visualmente distintos, uma arena.  
+**Sistemas:** alternância de turnos, economia básica (Energia e Metal), mira, potência, projétil, gravidade da estrela, colisão, dano e condição de vitória.  
+**Conteúdo:** uma arma (Canhão cinético), dois planetas visualmente distintos, uma arena e geração básica de Energia.  
 **Modo:** jogador contra jogador local por turnos, ou jogador contra alvo imóvel de teste; IA não é requisito para validar o núcleo.
 
 ### Critérios de aceitação
@@ -128,8 +256,9 @@ A primeira versão jogável deve conter somente o canhão cinético. As demais e
 
 **Fase 0 — Fundação:** projeto Godot 4, cena de sistema, câmera e input touch.  
 **Fase 1 — Combate:** trajetória, prévia, colisões, dano e turnos.  
-**Fase 2 — Economia:** energia, metal, slots e estruturas básicas.  
-**Fase 3 — Arsenal:** adicionar míssil e explosivo com balanceamento.  
+**Fase 2 — Economia:** Energia, Metal, slots, Reator, Mina, Depósito e Escudo.  
+**Fase 3 — Arsenal:** adicionar armas guiadas, explosivas e de energia com contrajogo e balanceamento.  
+**Fase 3.5 — Progressão:** Cristal, Dados científicos e pesquisa; só depois que a economia básica estiver estável.  
 **Fase 4 — Oponente:** IA simples que escolhe ações e calcula tiros.  
 **Fase 5 — Conteúdo:** arenas, planetas, campanha e progressão.  
 **Fase 6 — Online (opcional):** sincronização por turnos e validação autoritativa; não iniciar antes de o loop offline estar estável.
@@ -173,4 +302,4 @@ Direção visual: ficção científica estilizada, planetas coloridos e reconhec
 
 ## 17. Próxima entrega técnica
 
-Construir apenas a Fase 0 e o núcleo da Fase 1: uma arena 3D com estrela, dois planetas em órbita, câmera touch, mira balística com linha de previsão e disparo reproduzível. Não implementar economia, IA ou multiplayer antes dessa validação.
+Construir apenas a Fase 0 e o núcleo da Fase 1: uma arena 3D com estrela, dois planetas em órbita, câmera touch, mira balística com linha de previsão e disparo reproduzível. Depois validar economia básica e estruturas. O catálogo completo é visão de conteúdo futuro, não escopo imediato do protótipo.
