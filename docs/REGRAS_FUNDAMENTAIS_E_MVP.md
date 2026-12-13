@@ -36,14 +36,13 @@ A rodada é a unidade autoritativa para produção, recargas e movimento orbital
 ## 3. Sequência proposta de rodada
 
 1. **Início da rodada:** atualizar recursos básicos, recargas e efeitos cuja duração começa ou termina nesta rodada.
-2. **Turno do lado A:** executar uma ação principal válida.
-3. **Turno do lado B:** executar uma ação principal válida.
-4. **Resolução pendente:** concluir qualquer efeito que, por regra, tenha sido adiado até o fim da rodada. No MVP, disparos são resolvidos imediatamente no turno de quem atira; portanto, normalmente não há projéteis pendentes aqui.
-5. **Avanço orbital:** avançar uma vez as posições dos planetas, usando o tempo orbital definido para uma rodada.
-6. **Verificação de fim:** verificar vitória, derrota, empate ou limite de rodada.
-7. **Próxima rodada:** alternar quem começa, caso essa regra seja habilitada no cenário, e reiniciar a sequência.
+2. **Turno do lado ativo:** executar uma ação principal válida.
+3. **Resolução da ação:** concluir imediatamente o disparo, reparo ou ação escolhida.
+4. **Avanço orbital:** avançar as posições dos planetas em um intervalo fixo de um turno.
+5. **Verificação de fim:** verificar vitória, derrota, empate ou limite de rodada.
+6. **Próximo lado:** entregar o turno ao adversário. Após os dois lados agirem, a rodada termina e uma nova rodada começa, com atualização de recursos.
 
-**Regra importante:** recursos são atualizados no início da rodada; órbitas avançam no fim. Isso evita que um jogador receba uma atualização econômica extra por agir depois do outro e mantém uma única posição orbital durante os dois turnos da rodada.
+**Regra importante:** os planetas avançam depois de cada ação de jogador, não depois da rodada completa. Portanto, cada lado toma sua decisão diante de uma configuração orbital diferente: o segundo jogador recebe o turno após o avanço provocado pela ação do primeiro. Recursos, por outro lado, são atualizados apenas uma vez no início de cada rodada, antes do primeiro jogador agir.
 
 ## 4. Ações e disparos
 
@@ -70,8 +69,8 @@ Isso evita que o jogador tenha de esperar vários turnos para descobrir o result
 - Órbitas circulares, coplanares e com velocidade angular constante.
 - Os planetas não colidem nem perturbam gravitacionalmente um ao outro no MVP.
 - As posições orbitais são calculadas analiticamente a partir de fase inicial, raio orbital e tempo orbital acumulado; não usar integração física para manter as órbitas circulares.
-- O tempo orbital avança apenas uma vez por rodada.
-- O disparo usa a posição dos corpos no instante em que o jogador confirma a ação.
+- O tempo orbital avança uma vez depois de cada ação de jogador, ou seja, duas vezes por rodada completa.
+- O disparo usa a posição dos corpos no instante em que o jogador confirma a ação. Depois da resolução da ação, o sistema avança o tempo orbital antes de entregar o turno ao próximo lado.
 - A estrela é a única fonte de gravidade considerada na trajetória do projétil no MVP. Gravidade planetária e assistência gravitacional ficam para uma expansão posterior.
 - A rotação visual dos planetas não altera a simulação de combate nesta fase.
 
@@ -180,7 +179,7 @@ As escolhas abaixo são propostas de trabalho e devem ser confirmadas antes de s
 
 | Tema | Proposta deste documento | Situação |
 |---|---|---|
-| Avanço orbital | Uma vez após os dois turnos da rodada | Pendente |
+| Avanço orbital | Depois da ação de cada jogador | Aprovado pelo usuário |
 | Produção de recursos | No início da rodada | Pendente |
 | Disparo | Resolve imediatamente; órbitas congeladas durante o voo | Pendente |
 | Ações | Disparar, reparar ou passar; construir/pesquisar fora do MVP | Pendente |
