@@ -470,3 +470,7 @@ Direção visual: ficção científica estilizada, planetas coloridos e reconhec
 ## 17. Próxima entrega técnica
 
 Construir apenas a Fase 0 e o núcleo da Fase 1: uma arena 3D com estrela, dois planetas em órbita, câmera touch, mira balística com linha de previsão e disparo reproduzível. Depois validar economia básica e estruturas. O catálogo completo é visão de conteúdo futuro, não escopo imediato do protótipo.
+
+## Documento complementar: dinâmica orbital e corpos menores
+
+A simulação detalhada de órbitas e a presença de luas, planetoides, asteroides, cinturões, cometas, colisões e captura gravitacional estão especificadas em [DINAMICA_ORBITAL_E_CORPOS_MENORES.md](DINAMICA_ORBITAL_E_CORPOS_MENORES.md). Esses corpos ampliam a exploração, a logística, a mineração e os objetivos táticos do sistema, sem exigir que todos tenham física completa no MVP.
