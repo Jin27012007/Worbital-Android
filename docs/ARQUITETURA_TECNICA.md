@@ -492,3 +492,8 @@ Este documento define organização e fronteiras técnicas. As regras de comport
 4. decisões novas devem ser registradas nos documentos correspondentes antes de codificar.
 
 Nenhuma descrição neste documento significa que o recurso já existe no jogo. O repositório permanece em planejamento documental até a criação e validação do projeto Godot.
+
+
+## 20. Contratos operacionais normativos
+
+A ordem exata do Turn Manager, os envelopes de comandos e eventos, a atomicidade das ações, a idempotência, a ordenação de simultaneidade e o contrato de save/load estão definidos em [CONTRATOS_OPERACIONAIS.md](CONTRATOS_OPERACIONAIS.md). Esse documento é normativo para a implementação e complementa esta arquitetura. Não duplicar seus protocolos aqui; mudanças devem atualizar o contrato e os testes de aceitação correspondentes.
