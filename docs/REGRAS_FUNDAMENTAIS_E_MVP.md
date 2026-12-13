@@ -52,9 +52,11 @@ Cada jogador recebe **uma ação principal por turno**. No MVP, as ações dispo
 
 - **Disparar:** escolher ângulo e potência, visualizar a trajetória prevista e confirmar o tiro.
 - **Reparar:** recuperar uma quantidade limitada de integridade do núcleo, se houver recurso e se o limite de reparo permitir.
+- **Construir:** pagar o custo de uma estrutura básica e instalá-la em um espaço disponível.
+- **Pesquisar:** selecionar ou avançar o projeto tecnológico disponível, respeitando laboratório, pré-requisitos e recursos.
 - **Passar:** encerrar o turno sem executar outra ação.
 
-Construir, pesquisar, ativar escudos manualmente, mover unidades e comandar frotas não fazem parte do MVP.
+Construção e pesquisa consomem a mesma ação principal que um disparo. Para manter o MVP controlável, o catálogo inicial terá apenas reator, mina e laboratório, além de uma árvore tecnológica curta com poucos desbloqueios diretamente ligados ao combate. Não haverá filas industriais, múltiplas pesquisas simultâneas ou catálogo completo de armas nesta fase. Estruturas básicas são instaladas ao confirmar a ação; não há cronômetro de construção no MVP. A estrutura entra em operação após a instalação, desde que seus requisitos sejam atendidos.
 
 O disparo cria um projétil persistente e encerra a ação de disparar; o turno passa ao adversário sem esperar pelo impacto. Enquanto estiver ativo:
 - o projétil avança durante o intervalo de tempo de cada turno, independentemente de quem esteja agindo;
@@ -101,6 +103,7 @@ A trajetória deve ter limite máximo de tempo e região de validade. Se o proj�
 
 No MVP:
 - cada planeta possui um escudo e um núcleo com integridade;
+- estruturas construídas no MVP não são alvos individuais e não recebem dano localizado;
 - o dano reduz primeiro o escudo;
 - dano excedente, ou dano após o escudo acabar, atinge o núcleo;
 - o núcleo chegar a zero encerra a partida imediatamente;
@@ -114,15 +117,19 @@ Os valores de vida, escudo, dano, custo e reparo serão centralizados em uma con
 A economia do MVP deve ser pequena o suficiente para apoiar decisões táticas sem criar uma segunda camada de jogo antes de o combate funcionar.
 
 Proposta:
-- começar apenas com **Energia** e **Metal**;
-- Energia sustenta ações ou estruturas econômicas futuras; Metal paga reparos e futuras construções;
-- no primeiro protótipo, a economia pode ser reduzida a saldo inicial, produção fixa por rodada e custo de reparo;
-- a produção periódica é creditada no fechamento da rodada, depois que ambos os jogadores agirem, e fica disponível no início da rodada seguinte;
-- não introduzir Cristal ou Dados científicos até existir uma mecânica do MVP que realmente os consuma;
+- começar com **Energia**, **Metal** e **Dados científicos**; Cristal fica fora do MVP;
+- Energia sustenta sistemas e pode limitar disparos ou estruturas; Metal paga construções e reparos; Dados científicos são gerados por laboratório e usados exclusivamente em pesquisa;
+- cada planeta começa com uma produção básica pequena de Energia e uma reserva inicial de Metal; Dados científicos começam sem produção até existir um laboratório;
+- a produção periódica é creditada no fechamento da rodada, depois que ambos os jogadores agirem, e fica disponível na rodada seguinte;
+- a economia inicial terá armazenamento e taxas simples, sem comércio, manutenção complexa ou especializações planetárias;
 - nenhum recurso pode ser debitado se a ação falhar na validação;
 - custos e rendimentos devem existir em uma única configuração de dados.
 
-Se o protótipo de combate ficar mais claro sem economia, a primeira versão de teste poderá usar reparo limitado sem custo. A economia mínima só deve ser ativada quando não atrapalhar a validação do tiro.
+O catálogo econômico do MVP será limitado a três estruturas: **Reator** (aumenta a produção de Energia), **Mina** (produz Metal) e **Laboratório** (produz Dados científicos). Cada planeta terá poucos espaços de construção, com limite inicial recomendado de três estruturas construídas. Os custos e rendimentos serão centralizados e ajustados por testes; não serão copiados como valores definitivos dos documentos conceituais.
+
+A pesquisa terá uma única fila/projeto ativo por planeta e poucos desbloqueios. A primeira versão deve testar duas escolhas: uma melhoria moderada de artilharia cinética e uma melhoria de proteção/recuperação de escudo. Pesquisa exige laboratório, consome Dados científicos e pode exigir Energia ou Metal conforme o projeto. O progresso é aplicado no fechamento da rodada; uma pesquisa concluída libera seu efeito na rodada seguinte. Não haverá pesquisa instantânea nem bônus ilimitados.
+
+Para impedir que a economia decida a partida antes de o combate ser validado, os custos devem ser baixos o bastante para que o jogador consiga experimentar construir e pesquisar, mas altos o bastante para que essas ações tenham custo de oportunidade. Nenhum número de balanceamento será considerado final antes de partidas de teste.
 
 ## 9. IA e formato da primeira partida
 
@@ -187,7 +194,7 @@ As escolhas abaixo são propostas de trabalho e devem ser confirmadas antes de s
 | Avanço orbital | Depois da ação de cada jogador | Aprovado pelo usuário |
 | Produção de recursos | Depois que os dois jogadores agirem, no fechamento da rodada | Aprovado pelo usuário |
 | Disparo | Projétil persiste e avança durante os turnos de ambos os lados | Aprovado pelo usuário |
-| Ações | Disparar, reparar ou passar; construir/pesquisar fora do MVP | Pendente |
+| Ações | Disparar, reparar, construir, pesquisar ou passar; uma ação principal por turno | Aprovado pelo usuário |
 | Corpos do MVP | Uma estrela e dois planetas; sem luas/asteroides | Pendente |
 | Dano | Escudo e núcleo; sem dano estrutural localizado | Pendente |
 | Gravidade do projétil | Apenas estrela no MVP | Pendente |
