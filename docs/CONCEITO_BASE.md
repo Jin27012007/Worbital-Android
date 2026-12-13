@@ -189,6 +189,104 @@ Cada planeta pode adotar uma doutrina econômica-militar que orienta sua funçã
 - No protótipo e no primeiro modo versus, haverá apenas um planeta controlável por jogador; a escolha de doutrina será simplificada para três opções iniciais: Industrial, Bélica ou Fortificada.
 - As seis doutrinas completas entram quando houver partidas com múltiplos planetas ou campanha.
 
+### 7.6.1 Fichas completas das especializações
+
+Os números desta seção são **valores iniciais para testes**, não balanceamento final. Os bônus devem ser aplicados de forma aditiva e com limites claros; evitar multiplicadores encadeados entre doutrina, tecnologia e estruturas.
+
+#### Industrial — economia e infraestrutura
+
+- **Bônus passivo:** Minas e Extratores produzem 15% mais Metal. Reciclar uma estrutura devolve 10 pontos percentuais adicionais do custo original em Metal.
+- **Limitação:** construções de armas avançadas custam 10% mais Metal. O aumento não se aplica a reparos nem a defesas básicas.
+- **Estrutura exclusiva — Complexo de Manufatura:** ocupa 1 slot; custa 50 Metal. Uma vez a cada 3 rodadas, reduz em 20% o custo em Metal de uma construção ou lote de munição. Não reduz custos de Cristal.
+- **Tecnologias características:**
+  - Metalurgia de precisão (Indústria II): Minas produzem mais 5% de Metal.
+  - Reciclagem modular (Indústria III): desmontagem devolve mais 10% do Metal investido.
+  - Cadeia automatizada (Indústria IV): Complexo de Manufatura pode preparar uma construção sem consumir a ação principal, mas a construção ainda exige confirmação e slot livre.
+- **Estilo de jogo:** crescer e substituir estruturas com eficiência; vulnerável a pressão antes de recuperar o investimento.
+
+#### Energética — potência e sistemas ativos
+
+- **Bônus passivo:** Reatores geram 15% mais Energia. Sistemas de escudo e armas energéticas custam 5% menos Energia para operar.
+- **Limitação:** quando um Reator sofre dano, perde temporariamente 10% adicional da produção até ser reparado. A doutrina depende de manter sua infraestrutura energética intacta.
+- **Estrutura exclusiva — Banco de Capacitores:** ocupa 1 slot; custa 45 Metal e 5 Cristal. Armazena uma reserva de Energia que pode ser liberada uma vez a cada 3 rodadas; a liberação não ultrapassa a capacidade normal de armazenamento do planeta.
+- **Tecnologias características:**
+  - Condutores super-resfriados (Energia II): reduz em mais 5% o custo de Energia de sistemas ativos.
+  - Descarga controlada (Energia III): permite transferir Energia armazenada para um único disparo, respeitando o limite de potência da arma.
+  - Reator de pulso (Energia IV): uma vez por partida, gera Energia imediata; depois fica inativo por uma rodada e sofre dano interno reparável.
+- **Estilo de jogo:** alternar preparação e picos de potência. A reserva não deve permitir disparos consecutivos sem custo.
+
+#### Bélica — produção e especialização de armamentos
+
+- **Bônus passivo:** fabricação de munição custa 15% menos Metal. Armas balísticas recebem 5% de redução no tempo de recarga, quando houver recarga.
+- **Limitação:** Minas produzem 10% menos Metal e estruturas econômicas custam 5% mais Metal.
+- **Estrutura exclusiva — Arsenal de Campanha:** ocupa 1 slot; custa 45 Metal e 5 Cristal. Permite manter um lote de munição preparado e trocar o tipo de munição equipada sem pagar novamente o custo de fabricação, respeitando o estoque disponível.
+- **Tecnologias características:**
+  - Munição calibrada (Artilharia II): reduz ligeiramente a dispersão de armas balísticas; não aumenta dano.
+  - Linha de montagem bélica (Artilharia III): aumenta o tamanho máximo do lote de munição preparado.
+  - Ogiva especializada (Artilharia IV): desbloqueia uma variante de munição para uma arma balística escolhida; a variante troca uma característica por outra, não soma bônus.
+- **Estilo de jogo:** pressão ofensiva e escolha de munição para cada situação; precisa proteger sua economia mais fraca.
+
+#### Fortificada — resistência e recuperação
+
+- **Bônus passivo:** escudos absorvem 10% mais dano. Reparos de estruturas recuperam 10% mais integridade por ação.
+- **Limitação:** estruturas ofensivas custam 10% mais Metal. Não há bônus de dano para armas.
+- **Estrutura exclusiva — Bastião de Defesa:** ocupa 1 slot; custa 55 Metal e 8 Cristal. Uma vez a cada 3 rodadas, reduz o dano do próximo impacto recebido em 15%, após a absorção do escudo. Não pode reduzir dano abaixo de zero nem acumular com outra ativação do Bastião.
+- **Tecnologias características:**
+  - Blindagem segmentada (Defesa II): reduz em pequena quantidade o dano recebido por estruturas.
+  - Reparação de emergência (Defesa III): permite reparar uma estrutura danificada com eficiência maior uma vez a cada 3 rodadas.
+  - Rede de contenção (Defesa IV): melhora a eficiência do escudo planetário, mas aumenta seu consumo de Energia quando sob ataque.
+- **Estilo de jogo:** sobreviver, preservar instalações e vencer por eficiência; pode perder iniciativa se apenas defender.
+
+#### Científica — pesquisa e informação
+
+- **Bônus passivo:** Laboratórios geram 20% mais Dados científicos. O custo em Dados científicos da primeira tecnologia de cada ramo é reduzido em 10%.
+- **Limitação:** Laboratórios custam 10% mais Metal e estruturas defensivas custam 5% mais Metal.
+- **Estrutura exclusiva — Observatório Tático:** ocupa 1 slot; custa 40 Metal e 8 Cristal. A cada 2 rodadas, revela uma informação adicional escolhida: tipo de arma equipada pelo adversário, produção estimada de um recurso ou estado de recarga de uma defesa. Não revela valores ocultos que o jogo não permita conhecer.
+- **Tecnologias características:**
+  - Análise de materiais (Indústria II): revela depósitos e recompensas de recursos do cenário antes de escolher uma rota de campanha.
+  - Telemetria de combate (Defesa e sensores III): melhora a estimativa de trajetória de armas detectadas.
+  - Engenharia reversa (Defesa e sensores IV): após receber um tipo de arma inimiga, registra dados suficientes para desbloquear uma contramedida de pesquisa, sem copiar ou liberar automaticamente a arma.
+- **Estilo de jogo:** planejar com informação e alcançar tecnologias antes do adversário; precisa defender seus investimentos em pesquisa.
+
+#### Logística — armazenamento e adaptação
+
+- **Bônus passivo:** capacidade de armazenamento de Metal e Cristal aumenta em 20%. Reciclagem de estruturas devolve 5% adicional do Metal investido.
+- **Limitação:** armas e estruturas não recebem bônus direto de dano, alcance, produção ou resistência. O benefício é flexibilidade econômica.
+- **Estrutura exclusiva — Centro de Logística:** ocupa 1 slot; custa 45 Metal e 5 Cristal. Uma vez a cada 2 rodadas, permite reorganizar um módulo instalado ou transferir um lote de munição entre estoques compatíveis sem custo adicional de fabricação. Não cria recursos nem remove o custo normal de uma nova construção.
+- **Tecnologias características:**
+  - Armazenamento modular (Indústria II): aumenta em mais 10% a capacidade de Metal.
+  - Reconfiguração rápida (Indústria III): reduz o intervalo entre usos do Centro de Logística em uma rodada, respeitando mínimo de uma rodada.
+  - Rede de suprimentos (Indústria IV): uma vez por missão, transfere uma pequena quantidade de Metal entre planetas aliados, apenas quando o modo de campanha com múltiplas colônias estiver implementado.
+- **Estilo de jogo:** adaptar-se ao adversário e evitar desperdício; não vence confrontos diretos apenas por ter mais armazenamento.
+
+#### Regras compartilhadas das estruturas exclusivas
+
+- Cada planeta pode construir somente a estrutura exclusiva de sua própria especialização e no máximo uma unidade dela.
+- A estrutura exclusiva ocupa slot normal, pode ser danificada e destruída, e não é concedida gratuitamente.
+- Se o jogador trocar a doutrina entre missões, a estrutura antiga precisa ser desmontada ou convertida em uma estrutura neutra; a conversão não pode conceder lucro de recursos.
+- Em partidas versus, a estrutura exclusiva deve estar disponível para ambos os jogadores sob as mesmas condições de desbloqueio.
+- Os efeitos de estruturas exclusivas não acumulam com cópias da mesma estrutura.
+
+### 7.6.2 Matriz de identidade e contrajogo
+
+| Especialização | Vantagem principal | Vulnerabilidade que o adversário pode explorar |
+|---|---|---|
+| Industrial | produção e recuperação de Metal | atacar minas e Complexo de Manufatura antes de o investimento render |
+| Energética | alta geração e reserva de Energia | danificar reatores e forçar consumo contínuo de Energia |
+| Bélica | munição e ritmo de artilharia | pressionar a economia e induzir gasto de munição sem bons impactos |
+| Fortificada | absorção de dano e reparo | usar ataques repetidos, EMP ou armas de penetração para esgotar recursos defensivos |
+| Científica | pesquisa e informação | atacar Laboratório e Observatório antes que as tecnologias se convertam em vantagem |
+| Logística | capacidade e adaptação | impor pressão constante, pois sua doutrina tem menos bônus imediatos de combate |
+
+### 7.6.3 Escolha da doutrina e apresentação no HUD
+
+- A seleção da especialização acontece antes da partida ou na preparação da colônia.
+- A tela de escolha mostra bônus, limitação, estrutura exclusiva, tecnologias características e um resumo de estilo de jogo.
+- Nenhuma doutrina deve ser apresentada como superior; comparar vantagens e custos de oportunidade.
+- Durante a partida, o HUD mostra os efeitos ativos e o próximo momento em que uma habilidade de estrutura exclusiva ficará disponível.
+- A troca de doutrina em campanha exige confirmação, custo visível e desmontagem/adequação da estrutura exclusiva.
+- No primeiro protótipo de progressão, implementar apenas Industrial, Bélica e Fortificada; as outras três entram após validar o equilíbrio do sistema básico.
+
 ### 7.7 Regras para evitar snowball
 
 - Custos e produção devem ser visíveis antes de construir.
