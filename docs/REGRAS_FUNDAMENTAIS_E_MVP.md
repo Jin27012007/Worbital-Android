@@ -14,7 +14,7 @@ A primeira fatia jogável contém:
 - órbitas circulares, coplanares e determinísticas;
 - combate por turnos com um canhão cinético;
 - mira por ângulo e potência, com prévia de trajetória;
-- gravidade estelar simplificada durante o voo do projétil;
+- gravidade combinada da estrela e dos dois planetas durante o voo do projétil;
 - escudo e núcleo como alvos de dano;
 - uma ação principal por jogador por rodada;
 - projéteis persistentes que continuam avançando durante os turnos subsequentes;
@@ -77,7 +77,11 @@ O tempo de simulação não depende do tempo real que a pessoa leva para escolhe
 - As posições orbitais são calculadas analiticamente a partir de fase inicial, raio orbital e tempo orbital acumulado; não usar integração física para manter as órbitas circulares.
 - O tempo orbital avança uma vez depois de cada ação de jogador, ou seja, duas vezes por rodada completa.
 - O disparo usa a posição e a velocidade dos corpos no instante em que o jogador confirma a ação. Durante o intervalo fixo do turno, órbitas e todos os projéteis ativos avançam juntos no mesmo relógio de simulação.
-- A estrela é a única fonte de gravidade considerada na trajetória do projétil no MVP. Gravidade planetária e assistência gravitacional ficam para uma expansão posterior.
+- A estrela e os dois planetas são fontes gravitacionais durante todo o voo do projétil.
+- A aceleração gravitacional resultante é a soma das contribuições dos três corpos, calculadas a partir de suas posições no instante simulado. Não há troca abrupta de modelo ao entrar ou sair de uma região de influência.
+- Os planetas continuam suas órbitas circulares durante a simulação do projétil; suas posições usadas no cálculo gravitacional são atualizadas em cada passo físico.
+- A colisão com a superfície de um planeta ou com a estrela encerra a trajetória e resolve o impacto. O projétil não atravessa corpos sólidos.
+- Não há perturbação gravitacional entre os próprios planetas no cálculo de suas órbitas; as órbitas circulares permanecem controladas e analíticas. A gravidade planetária afeta projéteis, não a estabilidade orbital dos planetas.
 - A rotação visual dos planetas não altera a simulação de combate nesta fase.
 
 ## 6. Modelo físico e convenções numéricas
@@ -95,7 +99,9 @@ Proposta inicial:
 - integrador inicial semi-implícito de Euler;
 - colisão do projétil com corpos representados por volumes esféricos/circulares simplificados, com teste contínuo entre posições consecutivas para reduzir tunneling.
 
-A constante gravitacional e as massas serão calibradas para a escala do cenário. Não copiar constantes astronômicas reais sem converter a escala: o objetivo é um modelo estável e legível, não uma simulação científica de precisão.
+A constante gravitacional e as massas da estrela e dos planetas serão calibradas para a escala do cenário. A aceleração do projétil será calculada pela soma vetorial da gravidade de cada corpo, usando suas posições atualizadas em cada passo. Não copiar constantes astronômicas reais sem converter a escala: o objetivo é um modelo estável e legível, não uma simulação científica de precisão.
+
+Como o projétil é encerrado ao tocar a superfície física de um corpo, o cálculo nunca deve avaliar a gravidade dentro do raio sólido de um corpo. A implementação deve ainda proteger divisões por distâncias nulas ou inválidas e limitar a duração máxima de cada simulação. Não usar uma troca abrupta entre gravidade estelar e planetária: as contribuições são somadas continuamente.
 
 A trajetória deve ter limite máximo de tempo e região de validade. Se o projétil não colidir antes desses limites, o disparo termina como erro/tiro perdido. Esses limites precisam ser parâmetros centralizados, não números repetidos em scripts diferentes.
 
@@ -199,7 +205,7 @@ As escolhas abaixo são propostas de trabalho e devem ser confirmadas antes de s
 | Ações | Disparar, reparar, construir, pesquisar ou passar; uma ação principal por turno | Aprovado pelo usuário |
 | Corpos do MVP | Uma estrela e dois planetas; sem luas/asteroides | Pendente |
 | Dano | Apenas escudo e núcleo; estruturas não recebem dano individual no MVP | Definido por delegação do usuário |
-| Gravidade do projétil | Apenas estrela no MVP | Pendente |
+| Gravidade do projétil | Soma da gravidade da estrela e dos dois planetas; órbitas planetárias permanecem controladas | Definido por delegação do usuário |
 | Partida inicial | Um jogador contra IA local; sem online | Pendente |
 | Save | Um slot local com seed e estado completo | Pendente |
 | Engine e versão | Godot 4; patch exato a fixar antes da implementação | Pendente |
