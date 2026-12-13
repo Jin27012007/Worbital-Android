@@ -525,3 +525,8 @@ Crises de fronteira, quebra de tratados, escândalos de espionagem, coalizões e
 ## Documento complementar: campanha e escolhas
 
 As escolhas narrativas, as consequências de tratados, as reações de facções e a persistência das relações entre missões estão integradas em [CAMPANHA_MISSOES_E_NARRATIVA.md](CAMPANHA_MISSOES_E_NARRATIVA.md). Este documento continua definindo as regras diplomáticas e de espionagem.
+
+
+## Documento complementar: geração procedural e simulação
+
+A criação de relações iniciais, rivalidades, alianças, tensões e fatos históricos que fundamentam a diplomacia está integrada em [GERACAO_PROCEDURAL_E_SIMULACAO.md](GERACAO_PROCEDURAL_E_SIMULACAO.md). Este documento continua definindo as regras diplomáticas e de espionagem durante a partida.
