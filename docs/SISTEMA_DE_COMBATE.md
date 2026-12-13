@@ -373,3 +373,15 @@ A tomada de decisão estratégica, a seleção de objetivos, a composição de f
 ## Documento complementar: condições de vitória e modos de jogo
 
 As condições de vitória, objetivos secundários, pontuação, desempates e regras de cada modo estão detalhados em [CONDICOES_DE_VITORIA_E_MODOS.md](CONDICOES_DE_VITORIA_E_MODOS.md). Este documento define os critérios de encerramento; aqui permanecem as regras de combate e execução tática.
+
+## 13. Contrato aprovado de trajetória, dano, escudos e reparo
+
+O cálculo de projéteis usa as unidades internas UW, UM e segundos de simulação. A aceleração gravitacional é a soma contínua da estrela e dos planetas. A integração inicial usa RK4 com passo fixo de 1/60 s. A detecção de colisão é contínua entre posições consecutivas e considera o movimento dos corpos, impedindo que projéteis rápidos atravessem superfícies.
+
+A prévia de mira, a execução do disparo e a busca de mira da IA chamam o mesmo simulador, com o mesmo estado inicial, integrador, passo, parâmetros e regras de colisão. Resultados idênticos devem ser reproduzíveis.
+
+Para planetas, o dano atinge primeiro o escudo e depois o núcleo. O escudo pode iniciar recarga depois de uma rodada completa sem receber dano, consumindo Energia no fechamento de rodada; qualquer novo dano reinicia a espera. O núcleo não se regenera passivamente.
+
+Reparar o núcleo é uma ação principal, custa Metal e Energia, recupera uma quantidade limitada e respeita o máximo de integridade e intervalo de reutilização configurado. Não é possível reparar um núcleo já destruído. A taxa de recarga, custos e quantidade restaurada são parâmetros de balanceamento, não números fixos neste documento.
+
+Estruturas individuais não recebem dano automaticamente por esta regra planetária básica. Quando casco de naves, módulos e estruturas individuais forem habilitados, cada categoria terá camadas e regras de reparo próprias. O contrato completo e os testes de aceitação estão em `ESPECIFICACOES_TECNICAS_CENTRAIS.md`.
