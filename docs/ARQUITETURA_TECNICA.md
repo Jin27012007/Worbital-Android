@@ -497,3 +497,8 @@ Nenhuma descrição neste documento significa que o recurso já existe no jogo. 
 ## 20. Contratos operacionais normativos
 
 A ordem exata do Turn Manager, os envelopes de comandos e eventos, a atomicidade das ações, a idempotência, a ordenação de simultaneidade e o contrato de save/load estão definidos em [CONTRATOS_OPERACIONAIS.md](CONTRATOS_OPERACIONAIS.md). Esse documento é normativo para a implementação e complementa esta arquitetura. Não duplicar seus protocolos aqui; mudanças devem atualizar o contrato e os testes de aceitação correspondentes.
+
+
+## 21. Modelo de dados normativo
+
+As identidades, tipos, unidades, relações, definições de conteúdo, instâncias, estado derivado e estrutura canônica das entidades estão definidos em [MODELO_DE_DADOS_CANONICO.md](MODELO_DE_DADOS_CANONICO.md). Esse documento é a autoridade para o formato lógico dos dados do domínio. A arquitetura define as camadas e dependências; o modelo de dados define o que cada sistema representa e como referencia as entidades.
