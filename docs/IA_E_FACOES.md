@@ -514,3 +514,8 @@ Esses valores não devem ser fixados antes de medir desempenho e observar partid
 - [Naves, Frotas e Guerra Orbital](NAVES_FROTAS_E_GUERRA_ORBITAL.md)
 
 Este documento define o comportamento das facções e a tomada de decisão da IA. Os documentos de combate, planetas e frotas continuam responsáveis pelas regras físicas e operacionais que a IA deve respeitar.
+
+
+## Documento complementar: diplomacia e espionagem
+
+As regras de tratados, comércio entre facções, coalizões, influência, espionagem, contraespionagem e consequências políticas estão detalhadas em [DIPLOMACIA_ESPIONAGEM_E_POLITICA.md](DIPLOMACIA_ESPIONAGEM_E_POLITICA.md). Este documento continua definindo como cada personalidade e doutrina decide utilizar essas ferramentas.
