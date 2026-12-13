@@ -499,3 +499,8 @@ As rotas de vitória, regras de derrota, pontuação, desempates e modos de jogo
 ## Documento complementar: diplomacia, espionagem e política
 
 Relações entre facções, tratados, comércio diplomático, alianças, coalizões, influência, espionagem, contraespionagem e consequências políticas estão especificados em [DIPLOMACIA_ESPIONAGEM_E_POLITICA.md](DIPLOMACIA_ESPIONAGEM_E_POLITICA.md).
+
+
+## Documento complementar: eventos dinâmicos
+
+A estrutura de eventos naturais, astronômicos, planetários, econômicos, políticos, militares e de exploração está especificada em [EVENTOS_DINAMICOS.md](EVENTOS_DINAMICOS.md). O documento define causas, alertas, consequências, respostas, frequência e integração com os modos de jogo.
