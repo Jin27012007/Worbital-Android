@@ -221,3 +221,9 @@ Depois que as regras pendentes forem aprovadas ou corrigidas:
 5. testar a exportação e execução em um aparelho Android real.
 
 Não iniciar geração procedural, frotas, diplomacia, campanha ou economia completa antes de o MVP passar pelos critérios de aceitação.
+
+## Nota de escopo e decisões técnicas consolidadas
+
+Este documento foi originalmente escrito como contrato de um recorte de MVP. Isso não limita o escopo pretendido de ASTRAL FRONT: o projeto seguirá sendo planejado como um jogo espacial complexo, com seus sistemas estratégicos e táticos previstos nos documentos especializados. Qualquer menção a "fora do MVP" deve ser lida como ordem de implementação/prototipagem, não como remoção permanente de funcionalidades.
+
+As regras de escala física, integrador, colisão, gravidade, escudos, reparo, vitória/empate e IA foram consolidadas em `ESPECIFICACOES_TECNICAS_CENTRAIS.md` e aprovadas pelo usuário. Esse documento passa a ser a autoridade para esses contratos. Este arquivo continua sendo a referência para relógio global, turnos e sequência de atualização, sem reabrir decisões técnicas já aprovadas.
