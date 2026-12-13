@@ -502,3 +502,8 @@ A ordem exata do Turn Manager, os envelopes de comandos e eventos, a atomicidade
 ## 21. Modelo de dados normativo
 
 As identidades, tipos, unidades, relações, definições de conteúdo, instâncias, estado derivado e estrutura canônica das entidades estão definidos em [MODELO_DE_DADOS_CANONICO.md](MODELO_DE_DADOS_CANONICO.md). Esse documento é a autoridade para o formato lógico dos dados do domínio. A arquitetura define as camadas e dependências; o modelo de dados define o que cada sistema representa e como referencia as entidades.
+
+
+## 22. Schemas formais e Resources Godot
+
+O documento [Schemas Formais e Resources Godot](SCHEMAS_E_RESOURCES.md) traduz o Modelo de Dados Canônico em contratos de implementação: campos obrigatórios, tipos, invariantes, separação entre Resources e instâncias mutáveis, componentes de domínio, catálogo de conteúdo, validação, serialização e testes de aceitação. Ele é subordinado ao Modelo de Dados Canônico e complementa os Contratos Operacionais. Os exemplos ainda são especificações; não representam código já criado.
