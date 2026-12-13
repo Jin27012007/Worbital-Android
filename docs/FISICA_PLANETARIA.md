@@ -557,3 +557,8 @@ As propriedades estelares e planetárias descritas aqui alimentam o sistema orbi
 - Colapso direto e supernova com ejeção de massa produzem consequências orbitais diferentes.
 - Um buraco negro não atrai automaticamente planetas distantes que já possuíam órbitas estáveis.
 - A interface informa quando a perda de luz, calor ou massa estelar ameaça a sobrevivência dos planetas.
+
+
+## 23. Documento complementar: dinâmica orbital e corpos menores
+
+A dinâmica do sistema estelar, incluindo órbitas, luas, planetoides, asteroides, cinturões, colisões e captura gravitacional, foi detalhada em [DINAMICA_ORBITAL_E_CORPOS_MENORES.md](DINAMICA_ORBITAL_E_CORPOS_MENORES.md). Este documento continua sendo a referência para as propriedades físicas locais dos planetas e estrelas; o documento complementar define como os corpos se movimentam e interagem em escala de sistema.
