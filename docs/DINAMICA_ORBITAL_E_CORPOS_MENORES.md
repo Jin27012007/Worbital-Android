@@ -370,3 +370,8 @@ Não exigir que todas as fases estejam prontas para lançar o primeiro protótip
 - Como transportar recursos entre corpos.
 - Quanto da dinâmica orbital avançada entra em partidas versus.
 - Como resolver colisões sem simulação N-body completa.
+
+
+## Documento complementar: eventos dinâmicos
+
+A utilização de cometas, asteroides, perturbações orbitais, detritos, anomalias e eventos estelares como acontecimentos de partida está especificada em [EVENTOS_DINAMICOS.md](EVENTOS_DINAMICOS.md). Este documento define os corpos e as regras orbitais que esses eventos devem respeitar.
