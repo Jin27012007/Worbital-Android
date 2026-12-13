@@ -227,3 +227,8 @@ Não iniciar geração procedural, frotas, diplomacia, campanha ou economia comp
 Este documento foi originalmente escrito como contrato de um recorte de MVP. Isso não limita o escopo pretendido de ASTRAL FRONT: o projeto seguirá sendo planejado como um jogo espacial complexo, com seus sistemas estratégicos e táticos previstos nos documentos especializados. Qualquer menção a "fora do MVP" deve ser lida como ordem de implementação/prototipagem, não como remoção permanente de funcionalidades.
 
 As regras de escala física, integrador, colisão, gravidade, escudos, reparo, vitória/empate e IA foram consolidadas em `ESPECIFICACOES_TECNICAS_CENTRAIS.md` e aprovadas pelo usuário. Esse documento passa a ser a autoridade para esses contratos. Este arquivo continua sendo a referência para relógio global, turnos e sequência de atualização, sem reabrir decisões técnicas já aprovadas.
+
+
+## 15. Referência normativa dos contratos operacionais
+
+A ordem completa da máquina de estados, a sequência de cada turno, o fechamento de rodada, os contratos de comandos/consultas/eventos, a idempotência, a simultaneidade e os pontos seguros de save/load foram consolidados em [CONTRATOS_OPERACIONAIS.md](CONTRATOS_OPERACIONAIS.md). Esse documento passa a ser a autoridade operacional transversal. Este arquivo continua definindo o relógio e as regras específicas do recorte inicial; se houver divergência de sequência, prevalece o contrato operacional. Valores como T_turn permanecem parâmetros de cenário a calibrar, sem depender do tempo real do aparelho.
