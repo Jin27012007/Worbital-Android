@@ -514,3 +514,8 @@ Essas decisões devem ser fechadas após validar o loop de partida, a persistên
 - [Sistema de Combate](SISTEMA_DE_COMBATE.md)
 
 Este documento define a estrutura narrativa e a continuidade entre operações. Os demais documentos continuam sendo a fonte das regras específicas de física, combate, economia, diplomacia, eventos e comportamento das facções.
+
+
+## Documento complementar: geração procedural e simulação
+
+A geração de universos, facções, missões emergentes, sementes, simulação contínua e integração entre campanha roteirizada e conteúdo procedural está detalhada em [GERACAO_PROCEDURAL_E_SIMULACAO.md](GERACAO_PROCEDURAL_E_SIMULACAO.md). Este documento continua definindo a estrutura narrativa, os objetivos e as consequências entre missões.
