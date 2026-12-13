@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.basic_mine"
+name_key = &"content.structure.mine.name"
+description_key = &"content.structure.mine.desc"
+metal_cost = 25
+energy_cost = 10
+produces_resource_id = &"resource.metal"
+production_per_round = 8

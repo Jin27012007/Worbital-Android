@@ -1,0 +1,97 @@
+class_name ScenarioDefinition
+extends ContentDefinition
+## Cenário e parâmetros de balanceamento centralizados (provisórios, a calibrar em testes).
+
+@export_group("Física")
+@export var star_definition_id: StringName
+@export var gravitational_constant: float = 1.0
+@export var region_radius_uw: float = 1400.0
+@export var turn_physics_ticks: int = 120
+@export var initial_phase_jitter_rad: float = 0.0
+## Horizonte da prévia de mira (igual para jogador e IA). 0 = trajetória completa.
+@export var preview_horizon_ticks: int = 150
+
+@export_group("Partida")
+@export var max_rounds: int = 40
+@export var planets: Array[Resource] = []
+@export var weapon_definition_id: StringName
+
+@export_group("Economia")
+@export var starting_energy: int = 30
+@export var starting_metal: int = 60
+@export var starting_science_data: int = 0
+@export var base_energy_per_round: int = 15
+@export var base_metal_per_round: int = 5
+@export var storage_capacity: int = 200
+
+@export_group("Defesa")
+@export var core_max: int = 100
+@export var shield_max: int = 40
+@export var shield_recharge_per_round: int = 10
+@export var shield_recharge_energy_cost: int = 5
+@export var repair_amount: int = 20
+@export var repair_metal_cost: int = 25
+@export var repair_energy_cost: int = 10
+@export var repair_cooldown_rounds: int = 3
+
+const PARTICIPANT_KINDS: Array[StringName] = [&"human", &"local_ai"]
+
+
+func expected_namespace() -> String:
+	return "scenario"
+
+
+func turn_seconds() -> float:
+	return float(turn_physics_ticks) / float(SimConstants.TICKS_PER_SECOND)
+
+
+func planet_setups() -> Array[ScenarioPlanetSetup]:
+	var out: Array[ScenarioPlanetSetup] = []
+	for p in planets:
+		out.append(p as ScenarioPlanetSetup)
+	return out
+
+
+func _validate_specific(r: ValidationResult, c: ContentCatalog, p: String) -> void:
+	if not c.has_definition_of(star_definition_id, StarDefinition):
+		r.add_error(&"ERR_BROKEN_REFERENCE", p + ".star_definition_id", star_definition_id)
+	if not c.has_definition_of(weapon_definition_id, WeaponDefinition):
+		r.add_error(&"ERR_BROKEN_REFERENCE", p + ".weapon_definition_id", weapon_definition_id)
+	r.check_positive(gravitational_constant, p + ".gravitational_constant")
+	r.check_positive(region_radius_uw, p + ".region_radius_uw")
+	r.check_non_negative(initial_phase_jitter_rad, p + ".initial_phase_jitter_rad")
+	if turn_physics_ticks <= 0:
+		r.add_error(&"ERR_OUT_OF_RANGE", p + ".turn_physics_ticks", "deve ser inteiro > 0")
+	if preview_horizon_ticks < 0:
+		r.add_error(&"ERR_OUT_OF_RANGE", p + ".preview_horizon_ticks")
+	if max_rounds <= 0:
+		r.add_error(&"ERR_OUT_OF_RANGE", p + ".max_rounds")
+	if planets.size() != 2:
+		r.add_error(&"ERR_UNSUPPORTED_SCENARIO", p + ".planets", "a fatia atual exige exatamente 2 planetas")
+	for value in [starting_energy, starting_metal, starting_science_data, base_energy_per_round,
+			base_metal_per_round, shield_recharge_per_round, shield_recharge_energy_cost,
+			repair_amount, repair_metal_cost, repair_energy_cost, repair_cooldown_rounds]:
+		if int(value) < 0:
+			r.add_error(&"ERR_OUT_OF_RANGE", p + ".balance", str(value))
+	if storage_capacity <= 0 or core_max <= 0 or shield_max < 0:
+		r.add_error(&"ERR_OUT_OF_RANGE", p + ".limits")
+	var i := 0
+	for res in planets:
+		var pp := "%s.planets[%d]" % [p, i]
+		var setup := res as ScenarioPlanetSetup
+		i += 1
+		if setup == null:
+			r.add_error(&"ERR_WRONG_TYPE", pp)
+			continue
+		if not c.has_definition_of(setup.planet_definition_id, PlanetDefinition):
+			r.add_error(&"ERR_BROKEN_REFERENCE", pp + ".planet_definition_id", setup.planet_definition_id)
+		if not c.has_definition_of(setup.faction_archetype_id, FactionArchetype):
+			r.add_error(&"ERR_BROKEN_REFERENCE", pp + ".faction_archetype_id", setup.faction_archetype_id)
+		if not PARTICIPANT_KINDS.has(setup.participant_kind):
+			r.add_error(&"ERR_UNKNOWN_ENUM", pp + ".participant_kind", setup.participant_kind)
+		if setup.participant_kind == &"local_ai" and not c.has_definition_of(setup.ai_profile_id, AIProfileDefinition):
+			r.add_error(&"ERR_BROKEN_REFERENCE", pp + ".ai_profile_id", setup.ai_profile_id)
+		r.check_positive(setup.orbit_radius_uw, pp + ".orbit_radius_uw")
+		r.check_finite(setup.initial_phase_rad, pp + ".initial_phase_rad")
+		if setup.period_ticks <= 0:
+			r.add_error(&"ERR_OUT_OF_RANGE", pp + ".period_ticks")

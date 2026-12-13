@@ -1,0 +1,26 @@
+class_name PlanetCombatState
+extends RefCounted
+## Componente de combate (proprietário: Combat).
+
+var core: int
+var core_max: int
+var shield: int
+var shield_max: int
+var last_damaged_round: int = -1
+var repair_ready_round: int = 0
+
+
+func to_dict() -> Dictionary:
+	return {"core": core, "core_max": core_max, "shield": shield, "shield_max": shield_max,
+		"last_damaged_round": last_damaged_round, "repair_ready_round": repair_ready_round}
+
+
+static func from_dict(d: Dictionary) -> PlanetCombatState:
+	var c := PlanetCombatState.new()
+	c.core = int(d.get("core", -1))
+	c.core_max = int(d.get("core_max", 0))
+	c.shield = int(d.get("shield", -1))
+	c.shield_max = int(d.get("shield_max", -1))
+	c.last_damaged_round = int(d.get("last_damaged_round", -1))
+	c.repair_ready_round = int(d.get("repair_ready_round", 0))
+	return c

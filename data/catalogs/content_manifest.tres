@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="ContentManifest" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/content_manifest.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+manifest_id = &"content.base"
+content_version = 1
+definition_paths = PackedStringArray("res://data/definitions/ai/standard.tres", "res://data/definitions/factions/kharon_directorate.tres", "res://data/definitions/factions/terran_union.tres", "res://data/definitions/planets/kharon.tres", "res://data/definitions/planets/terra_nova.tres", "res://data/definitions/resources/crystal.tres", "res://data/definitions/resources/energy.tres", "res://data/definitions/resources/metal.tres", "res://data/definitions/resources/science_data.tres", "res://data/definitions/stars/yellow_main_sequence.tres", "res://data/definitions/structures/basic_laboratory.tres", "res://data/definitions/structures/basic_mine.tres", "res://data/definitions/structures/basic_reactor.tres", "res://data/definitions/technologies/kinetic_artillery_1.tres", "res://data/definitions/technologies/shield_harmonics_1.tres", "res://data/definitions/weapons/kinetic_cannon.tres", "res://data/scenarios/duel_two_planets.tres")

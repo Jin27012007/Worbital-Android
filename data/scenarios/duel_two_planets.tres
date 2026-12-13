@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="ScenarioDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/scenario_definition.gd" id="1_script"]
+[ext_resource type="Script" path="res://scripts/domain/content/scenario_planet_setup.gd" id="2_setup"]
+
+[sub_resource type="Resource" id="planet_a"]
+script = ExtResource("2_setup")
+planet_definition_id = &"planet.terrestrial.terra_nova"
+orbit_radius_uw = 320.0
+period_ticks = 5400
+initial_phase_rad = 0.0
+participant_kind = &"human"
+faction_archetype_id = &"faction.archetype.terran_union"
+
+[sub_resource type="Resource" id="planet_b"]
+script = ExtResource("2_setup")
+planet_definition_id = &"planet.rocky.kharon"
+orbit_radius_uw = 560.0
+period_ticks = 9000
+initial_phase_rad = 1.9
+participant_kind = &"local_ai"
+faction_archetype_id = &"faction.archetype.kharon_directorate"
+ai_profile_id = &"ai.profile.standard"
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"scenario.duel.two_planets"
+name_key = &"content.scenario.duel.name"
+description_key = &"content.scenario.duel.desc"
+star_definition_id = &"star.main_sequence.yellow"
+gravitational_constant = 1.0
+region_radius_uw = 1400.0
+turn_physics_ticks = 120
+initial_phase_jitter_rad = 0.35
+preview_horizon_ticks = 150
+max_rounds = 40
+planets = Array[Resource]([SubResource("planet_a"), SubResource("planet_b")])
+weapon_definition_id = &"weapon.kinetic_cannon"

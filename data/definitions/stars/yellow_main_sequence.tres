@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="StarDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/star_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"star.main_sequence.yellow"
+name_key = &"content.star.yellow.name"
+description_key = &"content.star.yellow.desc"
+spectral_class = &"G"
+base_mass_um = 3000000.0
+base_radius_uw = 55.0
+base_temperature_k = 5780.0
+base_luminosity = 1.0
+core_color = Color(1, 0.88, 0.55, 1)
+glow_color = Color(1, 0.62, 0.22, 0.35)

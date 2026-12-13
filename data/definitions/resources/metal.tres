@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ResourceDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/resource_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"resource.metal"
+name_key = &"content.resource.metal.name"
+description_key = &"content.resource.metal.desc"
+unit_kind = &"unit"
+enabled_in_scenario_slice = true

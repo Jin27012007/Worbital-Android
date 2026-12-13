@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="AIProfileDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/ai_profile_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"ai.profile.standard"
+name_key = &"content.ai.standard.name"
+description_key = &"content.ai.standard.desc"

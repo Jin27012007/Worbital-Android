@@ -208,7 +208,7 @@ As escolhas abaixo são propostas de trabalho e devem ser confirmadas antes de s
 | Gravidade do projétil | Soma da gravidade da estrela e dos dois planetas; órbitas planetárias permanecem controladas | Definido por delegação do usuário |
 | Partida inicial | Um jogador contra IA local; sem online | Aprovado pelo usuário |
 | Save | Um slot local com seed e estado completo | Pendente |
-| Engine e versão | Godot 4; patch exato a fixar antes da implementação | Pendente |
+| Engine e versão | Godot 4.5.1-stable | Fixado na implementação da fatia vertical |
 | Aparelho Android mínimo | Definir por teste de referência antes da otimização | Pendente |
 
 ## 14. Próxima etapa após aprovação
