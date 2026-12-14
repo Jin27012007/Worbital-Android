@@ -145,24 +145,168 @@ O laser usa `gravity_scale = 0`: o feixe é rápido, viaja em linha reta e é bl
 - **Eventos dinâmicos (EVENTOS_DINAMICOS P0/P1):** todo evento é anunciado uma rodada antes, tem duração em rodadas e é simétrico. O sorteio usa o fluxo `rng_states.events`, salvo no save (formato v2).
 - **IA:** usa `ai_build_bias`/`ai_research_bias` do arquétipo. Sem arma, prioriza construir uma. Avalia no máximo duas armas prontas por decisão.
 
-**Ainda não implementado.** Estes sistemas dependem de modos ou mapas que ainda não existem:
-
-- dano localizado em estruturas
-- luas, asteroides e cometas com função tática
-- frotas e unidades
-- diplomacia
-- campanha
-- geração procedural
-- modos de vitória além do duelo
-- munições especiais e EMP
-- armas gravitacionais
+**Ainda não implementado nesta iteração** (resolvido na §8): dano localizado, luas/asteroides, campanha, geração procedural, outros modos de vitória, munições especiais e diplomacia. Frotas completas, EMP e armas gravitacionais continuam fora.
 
 **Formato de save:** passou para a versão 2. Saves da versão 1 são recusados com `ERR_MIGRATION_MISSING`, porque o conteúdo mudou e o hash não confere.
 
-## 8. Pendências conhecidas
+## 8. Terceira iteração: protótipo completo (fases P0/P1 dos documentos)
+
+![Partida no Cinturão de ferro](img/prototipo_cinturao.png)
+
+Esta iteração aplica as fases P0/P1 de cada documento de sistema que se encaixa num duelo. Versões: jogo 0.3.0, regras 3, simulação 2, save 3, conteúdo 3 (98 definições geradas por `tools/gen_content.py`).
+
+**Física planetária (FISICA_PLANETARIA).** `PlanetDefinition` ganhou uma ficha física:
+
+- composição principal e secundária
+- pressão atmosférica, temperatura, campo magnético, água, inclinação e período de rotação
+- gravidade e densidade relativas, derivadas de massa e raio (validadas entre 0,5 e 1,8)
+
+A composição dá bônus inteiros a minas, reatores, laboratórios e à resistência do núcleo, limitados a ±15. O campo magnético reduz a penalidade de tempestades iônicas (fraco 25%, moderado 50%, forte 75%).
+
+A atmosfera tem altura de 0,35 × raio. Dentro dela, o projétil sofre arrasto quadrático relativo à velocidade do planeta: `a = −k · fator_da_arma · densidade · |v| · v`, com k = 0,006. A densidade cai linearmente até o topo. O fator de arrasto é 1,0 no canhão cinético, 1,2 no pesado, 0,6 no foguete, 0,5 no míssil e 0 no laser. O arrasto roda dentro do RK4, então a prévia continua idêntica ao resultado real (há teste para isso).
+
+Os seis planetas são Terra Nova, Kharon, Ferrum, Glacies, Thalassa e Umbra. A aba **Planeta** mostra a ficha.
+
+**Corpos menores e órbitas hierárquicas (DINAMICA_ORBITAL).**
+
+- Luas orbitam o planeta, cuja posição já é analítica. A posição é resolvida recursivamente e tem massa, então desvia disparos.
+- Asteroides (massa 0, só colisão) formam um cinturão.
+- Um planetoide errante fica na órbita externa.
+- Todo corpo menor pode ser atingido e bloqueia trajetórias.
+- O raio orbital das luas fica entre o topo da atmosfera e 95% da esfera de Hill.
+
+**Dano localizado (SISTEMA_DE_COMBATE).** Os slots ficam distribuídos no equador e giram com o planeta (`PlanetSurface`). O ponto de impacto escolhe o slot atingido e deixa uma cratera.
+
+Ordem do dano:
+
+1. Escudo (a munição perfurante ignora parte dele).
+2. A estrutura do slot recebe uma parte do dano: cinético 50%, explosivo 60% (mais 25% aos slots vizinhos), energia 35%.
+3. O restante vai ao núcleo.
+
+Condições da estrutura:
+
+| Condição | Integridade | Produção |
+|---|---|---|
+| Operacional | acima de 50% | 100% |
+| Danificada | até 50% | 50% |
+| Crítica | até 25% | 25% |
+| Destroços | 0 | não opera; ocupa o slot até ser limpo (devolve 25% do Metal) |
+
+Destruir uma estrutura de arma remove a arma. Estruturas podem ser reparadas por 40% do Metal da construção.
+
+**Obras com tempo e cancelamento.** Algumas estruturas levam 1–2 rodadas para ficar prontas:
+
+- 1 rodada: refinaria, gerador de escudo, bateria pesada, lançador de foguetes e exclusivas
+- 2 rodadas: silo de mísseis e matriz de laser
+
+Durante a obra, a estrutura tem metade da integridade e não funciona. Cancelar devolve 75% do Metal.
+
+**Munições.** O canhão cinético e o pesado aceitam três munições:
+
+| Munição | Efeito | Custo extra | Exige |
+|---|---|---|---|
+| Padrão | — | — | — |
+| Perfurante | 90% do dano; 40% ignora o escudo | +4 Metal | Metalurgia de precisão I |
+| Explosiva | dano explosivo | +3 Metal, +1 Cristal | Artilharia cinética I |
+
+**Naves P0 (NAVES_FROTAS).** A Doca orbital libera duas naves. Ambas viajam numa rota com ETA em rodadas e chegam no fechamento da rodada. A posição exibida é interpolada.
+
+- **Sonda:** sobre o planeta inimigo, revela estruturas, recursos e pesquisa por 4 rodadas. Sobre um corpo, rende Dados. O antiaéreo inimigo a derruba se tiver carga.
+- **Extrator:** instala um posto num corpo livre ou reforça o próprio. O posto rende recursos e pontos de controle a cada rodada.
+
+Um impacto inimigo destrói o posto e devolve o corpo à neutralidade.
+
+**Modos, pontuação e objetivos (CONDICOES_DE_VITORIA).**
+
+- **Duelo clássico:** vence quem destruir o núcleo. No limite de rodadas, desempatam núcleo, escudo e pontuação.
+- **Duelo por pontos:** 24 rodadas; vence a maior pontuação.
+- **Controle do planetoide:** vence quem segurar o planetoide por 6 rodadas seguidas.
+
+A pontuação é pública e tem seis categorias: militar, território, economia, pesquisa, exploração e objetivos. Os objetivos secundários do modo são concedidos ao primeiro que cumprir e rendem recurso e pontos. Os modos e objetivos ficam na aba **Placar**.
+
+![Placar](img/prototipo_placar.png)
+
+**Eventos P1 (EVENTOS_DINAMICOS).** Quatro eventos novos, todos anunciados uma rodada antes:
+
+- **Chuva de meteoroides:** atinge o mesmo slot de todos os planetas, de forma simétrica.
+- **Descoberta de depósito:** +3 de rendimento em um corpo menor.
+- **Perturbação logística:** naves em trânsito atrasam 1 rodada.
+- **Atividade vulcânica:** planetas vulcânicos ganham +6 Metal, mas o escudo não recarrega.
+
+**Diplomacia P0 (DIPLOMACIA).** Propor, aceitar, recusar ou romper uma trégua são ações livres: não gastam o turno nem avançam o tempo.
+
+- A trégua dura 3 rodadas e proíbe disparos (`ERR_TREATY_ACTIVE`). Economia, obras e naves continuam.
+- Uma proposta sem resposta expira no fim do turno do destinatário.
+- Depois de uma proposta, há 4 rodadas de intervalo antes da próxima.
+- A IA aceita quando está desarmada ou em clara desvantagem, e propõe quando está perdendo muito.
+
+**Arena procedural (GERACAO_PROCEDURAL).** `ArenaGenerator` gera o sistema a partir de cenário-base + seed, de forma determinística: estrela, dois planetas distintos, luas iguais para os dois lados, 2–4 asteroides e um planetoide. A validação recusa:
+
+- planeta perto demais da estrela ou fora da região
+- órbitas sobrepostas
+- lua instável
+- assimetria de slots ou de luas
+
+São até 12 tentativas antes de voltar ao cenário-base. O save guarda só a seed, e a arena é reconstruída ao carregar.
+
+**Campanha P0/P1 (CAMPANHA).** *Fronteira de Kharon* tem cinco missões num grafo de pré-requisitos; a 4 é opcional e ramifica da 2. Cada missão define:
+
+- contexto, briefing e restrições
+- cenário (ou seed de arena) e modo
+- arquétipos permitidos ao jogador
+- arquétipo e dificuldade da IA
+
+A vitória concede Metal, Cristal ou tecnologia inicial para as missões seguintes, com teto de 60 Metal e 20 Cristal (anti-snowball). `CampaignState` grava em `user://campaign.json`, separado do save da partida, por escrita atômica. Ele guarda conclusões, tentativas, histórico e a missão ativa, o que permite continuar uma missão pelo save.
+
+![Campanha](img/prototipo_campanha.png)
+
+**IA (IA_E_FACOES fases 0/1).**
+
+- Percebe ameaças: projéteis inimigos previstos com o mesmo horizonte de prévia do jogador.
+- Escolhe munição pelo escudo do alvo.
+- Repara estruturas, limpa destroços e constrói Doca orbital quando há corpos disputáveis.
+- Lança extratores ponderando rendimento/ETA (planetoide no modo controle) e sondas contra adversários sem antiaéreo.
+- Ataca postos nos modos de pontos e controle e respeita tréguas.
+- Há três perfis: Recruta, Padrão e Veterana.
+
+**Interface.**
+
+- Menu principal: Campanha / Escaramuça / Continuar.
+- Escaramuça: mapa (clássico, Cinturão, Tempestades, arena procedural com seed), modo e dificuldade.
+- HUD: abas **Frota** e **Placar**, seletor de munição, condição e reparo de cada estrutura, diálogo de proposta de trégua e resultado com quadro de pontuação e relatório de missão.
+- Vista 3D: luas e órbitas das luas, asteroides, planetoide, anel do dono nos postos, naves com rota, crateras, estado visual das estruturas e casca atmosférica. A rotação do planeta segue o relógio da simulação.
+
+**Testes.** 89 testes headless. Os novos ficam em `tests/unit/test_prototype_systems.gd` e `tests/unit/test_campaign.gd`. Cobrem:
+
+- arrasto e prévia igual ao real
+- posição hierárquica das luas
+- dano localizado, splash e destruição de arma
+- obra, cancelamento e destroços
+- munição
+- extrator, posto e rendimento; sonda abatida
+- trégua e expiração de proposta
+- vitória por controle e por pontos; objetivo único
+- eventos P1
+- arena reproduzível e válida em 30 seeds
+- save v3 de arena com diplomacia
+- IA determinística no Cinturão
+- desbloqueio, bônus com teto e persistência da campanha
+
+**Formato de save 3.** Inclui corpos menores, naves, diplomacia, modo, seed da arena, objetivos e estatísticas. Saves 2 são recusados com `ERR_MIGRATION_MISSING`.
+
+## 9. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).
+- Balancear com partidas reais: dano às estruturas, rendimento dos postos, ETA das naves, limites de rodadas dos modos e tetos da campanha.
 - Validar se o horizonte da prévia de 2,5 s deixa a mira legível e desafiadora.
 - Modo local de dois jogadores (a sessão já suporta; falta a interface).
 - Interpolação visual de trilhas de projétil após pular a animação (é cosmético).
 - Localização por arquivos de tradução (hoje há uma tabela pt-BR em `scripts/presentation/common/loc.gd`).
+- Fora do protótipo, ainda só especificado:
+  - frotas com combate entre naves, escolta e bloqueio
+  - comércio e espionagem ativa
+  - campanha ramificada P2 com facções persistentes
+  - galáxia procedural com vários sistemas
+  - multijogador online
+  - EMP e armas gravitacionais
+  - cometas e órbitas excêntricas
