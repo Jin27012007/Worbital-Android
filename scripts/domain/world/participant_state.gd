@@ -13,6 +13,22 @@ var is_eliminated: bool = false
 var ai_profile_id: StringName = &""
 ## Estado da IA necessário para continuidade e diagnóstico (somente primitivos).
 var ai_state: Dictionary = {}
+## Pontuação pública por categoria (CONDICOES_DE_VITORIA §6).
+var score: Dictionary = {}
+## Última rodada com informação de sonda sobre o planeta adversário.
+var intel_until_round: int = 0
+
+
+func score_total() -> int:
+	var t := 0
+	for k in score:
+		t += int(score[k])
+	return t
+
+
+func add_score(category: String, amount: int) -> void:
+	if amount != 0:
+		score[category] = int(score.get(category, 0)) + amount
 
 
 func is_ai() -> bool:
@@ -23,7 +39,8 @@ func to_dict() -> Dictionary:
 	return {"entity_id": String(entity_id), "participant_kind": String(participant_kind),
 		"faction_id": String(faction_id), "home_planet_id": String(home_planet_id),
 		"turn_order_index": turn_order_index, "is_eliminated": is_eliminated,
-		"ai_profile_id": String(ai_profile_id), "ai_state": ai_state.duplicate(true)}
+		"ai_profile_id": String(ai_profile_id), "ai_state": ai_state.duplicate(true),
+		"score": score.duplicate(), "intel_until_round": intel_until_round}
 
 
 static func from_dict(d: Dictionary) -> ParticipantState:
@@ -36,4 +53,8 @@ static func from_dict(d: Dictionary) -> ParticipantState:
 	p.is_eliminated = bool(d.get("is_eliminated", false))
 	p.ai_profile_id = StringName(d.get("ai_profile_id", ""))
 	p.ai_state = (d.get("ai_state", {}) as Dictionary).duplicate(true)
+	var sc: Dictionary = d.get("score", {})
+	for k in sc:
+		p.score[String(k)] = int(sc[k])
+	p.intel_until_round = int(d.get("intel_until_round", 0))
 	return p

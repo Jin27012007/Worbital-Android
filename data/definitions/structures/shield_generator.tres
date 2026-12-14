@@ -13,3 +13,5 @@ crystal_cost = 10
 shield_max_bonus = 20
 shield_recharge_bonus = 5
 max_per_planet = 1
+build_rounds = 1
+integrity = 50

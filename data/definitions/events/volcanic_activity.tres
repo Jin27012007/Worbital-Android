@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DynamicEventDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/dynamic_event_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"event.planetary.volcanic_activity"
+name_key = &"content.event.volcanic_activity.name"
+description_key = &"content.event.volcanic_activity.desc"
+category = &"planetary"
+warning_rounds = 1
+duration_rounds = 2
+effect_kind = &"event.volcanic_activity"
+effect_value = 6
+weight = 2
+min_round = 3

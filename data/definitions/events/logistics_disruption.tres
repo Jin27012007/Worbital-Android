@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DynamicEventDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/dynamic_event_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"event.orbital.logistics_disruption"
+name_key = &"content.event.logistics_disruption.name"
+description_key = &"content.event.logistics_disruption.desc"
+category = &"orbital"
+warning_rounds = 1
+duration_rounds = 1
+effect_kind = &"event.logistics_delay"
+effect_value = 1
+weight = 1
+min_round = 4

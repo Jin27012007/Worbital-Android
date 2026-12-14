@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="MissionDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/mission_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"mission.m01_first_contact"
+context_key = &"content.mission.m01.context"
+briefing_key = &"content.mission.m01.briefing"
+restrictions_key = &"content.mission.m01.restrictions"
+name_key = &"content.mission.m01.name"
+description_key = &"content.mission.m01.desc"
+scenario_id = &"scenario.duel.two_planets"
+mode_id = &"mode.duel.classic"
+allowed_player_archetypes = PackedStringArray("faction.archetype.belligerent")
+ai_archetype_id = &"faction.archetype.industrial"
+ai_profile_id = &"ai.profile.trainee"
+match_seed = 101
+reward_starting_metal = 15

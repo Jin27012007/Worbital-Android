@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MinorBodyDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/minor_body_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"body.moon.icy"
+name_key = &"content.body.moon_icy.name"
+description_key = &"content.body.moon_icy.desc"
+kind = &"moon"
+composition = &"icy"
+base_mass_um = 300.0
+base_radius_uw = 5.0
+yield_resource_id = &"resource.science_data"
+yield_per_round = 2
+control_points_per_round = 1
+outpost_integrity = 20
+base_color = Color(0.82, 0.9, 0.98, 1)

@@ -5,8 +5,6 @@
 [resource]
 script = ExtResource("1_script")
 definition_id = &"faction.archetype.industrial"
-name_key = &"content.archetype.industrial.name"
-description_key = &"content.archetype.industrial.desc"
 doctrine_id = &"doctrine.industrial"
 display_color = Color(1.0, 0.68, 0.3, 1)
 prototype_core = true
@@ -22,5 +20,7 @@ bonus_key = &"content.archetype.industrial.bonus"
 limitation_key = &"content.archetype.industrial.limitation"
 playstyle_key = &"content.archetype.industrial.style"
 counterplay_key = &"content.archetype.industrial.counter"
-ai_build_bias = PackedStringArray("structure.weapon.kinetic_battery", "structure.basic_mine", "structure.exclusive.manufacturing_complex", "structure.workshop", "structure.weapon.heavy_cannon_battery", "structure.basic_reactor")
-ai_research_bias = PackedStringArray("technology.industry.precision_metallurgy_1", "technology.ballistics.kinetic_artillery_1", "technology.defense.shield_harmonics_1")
+ai_build_bias = PackedStringArray("structure.weapon.kinetic_battery", "structure.basic_mine", "structure.exclusive.manufacturing_complex", "structure.orbital_dock", "structure.workshop", "structure.weapon.heavy_cannon_battery")
+ai_research_bias = PackedStringArray("technology.industry.precision_metallurgy_1", "technology.ballistics.kinetic_artillery_1", "technology.industry.orbital_logistics_1")
+name_key = &"content.archetype.industrial.name"
+description_key = &"content.archetype.industrial.desc"

@@ -11,3 +11,4 @@ category = &"support"
 metal_cost = 30
 preview_horizon_bonus_ticks = 60
 max_per_planet = 1
+integrity = 30

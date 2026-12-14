@@ -108,5 +108,33 @@ func dynamic_event(id: StringName) -> DynamicEventDefinition:
 	return _defs.get(id) as DynamicEventDefinition
 
 
+func minor_body(id: StringName) -> MinorBodyDefinition:
+	return _defs.get(id) as MinorBodyDefinition
+
+
+func ammo(id: StringName) -> AmmoDefinition:
+	return _defs.get(id) as AmmoDefinition
+
+
+func ship(id: StringName) -> ShipDefinition:
+	return _defs.get(id) as ShipDefinition
+
+
+func objective(id: StringName) -> ObjectiveDefinition:
+	return _defs.get(id) as ObjectiveDefinition
+
+
+func mode(id: StringName) -> MatchModeDefinition:
+	return _defs.get(id) as MatchModeDefinition
+
+
+func mission(id: StringName) -> MissionDefinition:
+	return _defs.get(id) as MissionDefinition
+
+
+func campaign(id: StringName) -> CampaignDefinition:
+	return _defs.get(id) as CampaignDefinition
+
+
 func archetype_ids() -> Array[StringName]:
 	return ids_of(FactionArchetype)

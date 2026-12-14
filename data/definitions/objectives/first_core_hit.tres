@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ObjectiveDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/objective_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"objective.first_core_hit"
+name_key = &"content.objective.first_core_hit.name"
+description_key = &"content.objective.first_core_hit.desc"
+kind = &"objective.first_core_hit"
+reward_resource_id = &"resource.metal"
+reward_amount = 15
+reward_score = 8

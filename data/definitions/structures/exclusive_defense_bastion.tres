@@ -15,3 +15,5 @@ exclusive_archetype_id = &"faction.archetype.fortified"
 ability_kind = &"ability.impact_reduction_pct"
 ability_value = 15
 ability_cooldown_rounds = 3
+build_rounds = 1
+integrity = 70

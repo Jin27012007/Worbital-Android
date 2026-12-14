@@ -10,3 +10,4 @@ description_key = &"content.structure.kinetic_battery.desc"
 category = &"weapon"
 metal_cost = 30
 grants_weapon_id = &"weapon.kinetic_cannon"
+integrity = 45

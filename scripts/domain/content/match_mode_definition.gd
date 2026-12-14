@@ -1,0 +1,29 @@
+class_name MatchModeDefinition
+extends ContentDefinition
+## Modo/variante de duelo (CONDICOES_DE_VITORIA §4.1, P0/P1). A destruição do núcleo sempre
+## encerra a partida; o modo define o que decide no limite de rodadas e condições extras.
+
+const VICTORY_CORE: StringName = &"core"         # clássico: desempate por pontuação e núcleo
+const VICTORY_POINTS: StringName = &"points"     # maior pontuação no limite
+const VICTORY_CONTROL: StringName = &"control"   # manter o planetoide N rodadas seguidas
+const VICTORY_KINDS: Array[StringName] = [VICTORY_CORE, VICTORY_POINTS, VICTORY_CONTROL]
+
+@export var victory_kind: StringName = VICTORY_CORE
+## 0 = usa o limite do cenário.
+@export var max_rounds: int = 0
+@export var control_rounds_to_win: int = 6
+@export var objective_ids: PackedStringArray = PackedStringArray()
+
+
+func expected_namespace() -> String:
+	return "mode"
+
+
+func _validate_specific(r: ValidationResult, c: ContentCatalog, p: String) -> void:
+	if not VICTORY_KINDS.has(victory_kind):
+		r.add_error(&"ERR_UNKNOWN_ENUM", p + ".victory_kind", victory_kind)
+	if max_rounds < 0 or control_rounds_to_win < 1:
+		r.add_error(&"ERR_OUT_OF_RANGE", p + ".limits")
+	for oid in objective_ids:
+		if not c.has_definition_of(StringName(oid), ObjectiveDefinition):
+			r.add_error(&"ERR_BROKEN_REFERENCE", p + ".objective_ids", oid)

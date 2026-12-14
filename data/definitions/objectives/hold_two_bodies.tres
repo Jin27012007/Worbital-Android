@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ObjectiveDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/objective_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"objective.hold_two_bodies"
+name_key = &"content.objective.hold_two_bodies.name"
+description_key = &"content.objective.hold_two_bodies.desc"
+kind = &"objective.hold_bodies"
+value = 2
+reward_resource_id = &"resource.energy"
+reward_amount = 20
+reward_score = 12

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="MissionDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/mission_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"mission.m03_sentinel_moon"
+context_key = &"content.mission.m03.context"
+briefing_key = &"content.mission.m03.briefing"
+restrictions_key = &"content.mission.m03.restrictions"
+name_key = &"content.mission.m03.name"
+description_key = &"content.mission.m03.desc"
+scenario_id = &"scenario.arena.procedural"
+arena_seed = 7
+mode_id = &"mode.duel.classic"
+ai_archetype_id = &"faction.archetype.fortified"
+match_seed = 303
+requires_mission_ids = PackedStringArray("mission.m02_iron_belt")
+reward_technology_id = &"technology.defense.shield_harmonics_1"

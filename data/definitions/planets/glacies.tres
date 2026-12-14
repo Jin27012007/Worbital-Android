@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="PlanetDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/planet_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"planet.icy.glacies"
+name_key = &"content.planet.glacies.name"
+description_key = &"content.planet.glacies.desc"
+base_mass_um = 26000.0
+base_radius_uw = 30.0
+composition = &"icy"
+atmosphere_pressure_atm = 0.15
+temperature_c = -140
+magnetic_field = &"none"
+water_coverage_pct = 70
+axial_tilt_deg = 31.0
+rotation_period_ticks = 3600
+laboratory_bonus = 2
+core_resistance_pct = -5
+base_color = Color(0.78, 0.9, 1, 1)
+accent_color = Color(0.45, 0.7, 0.95, 1)
+build_slots = 6

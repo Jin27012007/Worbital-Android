@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MinorBodyDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/minor_body_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"body.moon.rocky"
+name_key = &"content.body.moon_rocky.name"
+description_key = &"content.body.moon_rocky.desc"
+kind = &"moon"
+composition = &"rocky"
+base_mass_um = 400.0
+base_radius_uw = 5.0
+yield_resource_id = &"resource.metal"
+yield_per_round = 2
+control_points_per_round = 1
+outpost_integrity = 20
+base_color = Color(0.62, 0.6, 0.58, 1)

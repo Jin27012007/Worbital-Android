@@ -1,0 +1,92 @@
+[gd_resource type="Resource" script_class="ScenarioDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/scenario_definition.gd" id="1_script"]
+[ext_resource type="Script" path="res://scripts/domain/content/scenario_planet_setup.gd" id="2_sub"]
+[ext_resource type="Script" path="res://scripts/domain/content/scenario_body_setup.gd" id="3_sub"]
+
+[sub_resource type="Resource" id="planet_0"]
+script = ExtResource("2_sub")
+planet_definition_id = &"planet.terrestrial.terra_nova"
+orbit_radius_uw = 320.0
+period_ticks = 5400
+initial_phase_rad = 0.0
+participant_kind = &"human"
+faction_archetype_id = &"faction.archetype.belligerent"
+
+[sub_resource type="Resource" id="planet_1"]
+script = ExtResource("2_sub")
+planet_definition_id = &"planet.rocky.kharon"
+orbit_radius_uw = 560.0
+period_ticks = 9000
+initial_phase_rad = 1.9
+participant_kind = &"local_ai"
+faction_archetype_id = &"faction.archetype.fortified"
+ai_profile_id = &"ai.profile.standard"
+
+[sub_resource type="Resource" id="body_0"]
+script = ExtResource("3_sub")
+body_definition_id = &"body.moon.rocky"
+parent = "planet:0"
+orbit_radius_uw = 45.0
+period_ticks = 1200
+initial_phase_rad = 0.5
+
+[sub_resource type="Resource" id="body_1"]
+script = ExtResource("3_sub")
+body_definition_id = &"body.moon.icy"
+parent = "planet:1"
+orbit_radius_uw = 60.0
+period_ticks = 1680
+initial_phase_rad = 2.4
+
+[sub_resource type="Resource" id="body_2"]
+script = ExtResource("3_sub")
+body_definition_id = &"body.asteroid.metallic"
+parent = "star"
+orbit_radius_uw = 440.0
+period_ticks = 8707
+initial_phase_rad = 0.9
+
+[sub_resource type="Resource" id="body_3"]
+script = ExtResource("3_sub")
+body_definition_id = &"body.asteroid.rocky"
+parent = "star"
+orbit_radius_uw = 446.0
+period_ticks = 8885
+initial_phase_rad = 3.0
+
+[sub_resource type="Resource" id="body_4"]
+script = ExtResource("3_sub")
+body_definition_id = &"body.asteroid.crystal"
+parent = "star"
+orbit_radius_uw = 436.0
+period_ticks = 8588
+initial_phase_rad = 5.0
+
+[sub_resource type="Resource" id="body_5"]
+script = ExtResource("3_sub")
+body_definition_id = &"body.planetoid.carbonaceous"
+parent = "star"
+orbit_radius_uw = 760.0
+period_ticks = 19765
+initial_phase_rad = 4.2
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"scenario.duel.belt"
+name_key = &"content.scenario.belt.name"
+description_key = &"content.scenario.belt.desc"
+star_definition_id = &"star.main_sequence.yellow"
+gravitational_constant = 1.0
+region_radius_uw = 1400.0
+turn_physics_ticks = 120
+initial_phase_jitter_rad = 0.35
+preview_horizon_ticks = 150
+max_rounds = 40
+planets = Array[Resource]([SubResource("planet_0"), SubResource("planet_1")])
+minor_bodies = Array[Resource]([SubResource("body_0"), SubResource("body_1"), SubResource("body_2"), SubResource("body_3"), SubResource("body_4"), SubResource("body_5")])
+starting_crystal = 10
+event_first_round = 3
+event_min_gap_rounds = 4
+event_chance_pct = 45
+event_definition_ids = PackedStringArray("event.orbital.ion_storm", "event.orbital.metal_meteors", "event.star.solar_flare", "event.planetary.meteoroid_strike", "event.economic.deposit_discovery", "event.orbital.logistics_disruption", "event.planetary.volcanic_activity")

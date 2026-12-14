@@ -14,3 +14,5 @@ exclusive_archetype_id = &"faction.archetype.industrial"
 ability_kind = &"ability.build_discount_pct"
 ability_value = 20
 ability_cooldown_rounds = 3
+build_rounds = 1
+integrity = 60

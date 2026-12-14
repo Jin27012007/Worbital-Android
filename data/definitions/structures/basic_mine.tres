@@ -12,3 +12,4 @@ metal_cost = 25
 energy_cost = 10
 produces_resource_id = &"resource.metal"
 production_per_round = 8
+integrity = 40

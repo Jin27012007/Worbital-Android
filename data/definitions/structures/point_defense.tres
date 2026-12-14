@@ -14,3 +14,4 @@ intercept_range_uw = 90.0
 intercept_charges_per_round = 1
 intercept_energy_cost = 4
 max_per_planet = 2
+integrity = 35

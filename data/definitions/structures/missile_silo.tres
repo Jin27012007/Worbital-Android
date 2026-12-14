@@ -15,3 +15,5 @@ grants_weapon_id = &"weapon.guided_missile"
 required_technology_id = &"technology.artillery.guidance_1"
 required_structure_id = &"structure.radar"
 tags = PackedStringArray("weapon.advanced")
+build_rounds = 2
+integrity = 50

@@ -20,6 +20,9 @@ var thrust_ticks: int = 0
 var guidance_turn_rate_rad_s: float = 0.0
 var guidance_target_id: StringName = &""
 var interceptable: bool = false
+var drag_factor: float = 1.0
+var ammo_id: StringName = &""
+var shield_bypass_pct: int = 0
 
 
 func duplicate_state() -> ProjectileState:
@@ -34,7 +37,8 @@ func to_dict() -> Dictionary:
 		"spawn_tick": spawn_tick, "age_ticks": age_ticks, "lifetime_ticks": lifetime_ticks, "damage": damage,
 		"damage_type": String(damage_type), "gravity_scale": gravity_scale, "thrust_accel_uw_s2": thrust_accel_uw_s2,
 		"thrust_ticks": thrust_ticks, "guidance_turn_rate_rad_s": guidance_turn_rate_rad_s,
-		"guidance_target_id": String(guidance_target_id), "interceptable": interceptable}
+		"guidance_target_id": String(guidance_target_id), "interceptable": interceptable,
+		"drag_factor": drag_factor, "ammo_id": String(ammo_id), "shield_bypass_pct": shield_bypass_pct}
 
 
 static func from_dict(d: Dictionary) -> ProjectileState:
@@ -56,4 +60,7 @@ static func from_dict(d: Dictionary) -> ProjectileState:
 	p.guidance_turn_rate_rad_s = float(d.get("guidance_turn_rate_rad_s", 0.0))
 	p.guidance_target_id = StringName(d.get("guidance_target_id", ""))
 	p.interceptable = bool(d.get("interceptable", false))
+	p.drag_factor = float(d.get("drag_factor", 1.0))
+	p.ammo_id = StringName(d.get("ammo_id", ""))
+	p.shield_bypass_pct = int(d.get("shield_bypass_pct", 0))
 	return p

@@ -9,7 +9,18 @@ const RESEARCH: StringName = &"research.start_or_advance"
 const PASS: StringName = &"turn.pass"
 const RECYCLE: StringName = &"construction.recycle"
 const SURRENDER: StringName = &"match.surrender"
-const KNOWN_TYPES: Array[StringName] = [FIRE, REPAIR, BUILD, RESEARCH, PASS, RECYCLE, SURRENDER]
+const LAUNCH_SHIP: StringName = &"fleet.launch"
+const DIPLO_PROPOSE: StringName = &"diplomacy.propose"
+const DIPLO_RESPOND: StringName = &"diplomacy.respond"
+const DIPLO_DECLARE_WAR: StringName = &"diplomacy.declare_war"
+const KNOWN_TYPES: Array[StringName] = [FIRE, REPAIR, BUILD, RESEARCH, PASS, RECYCLE, SURRENDER, LAUNCH_SHIP,
+	DIPLO_PROPOSE, DIPLO_RESPOND, DIPLO_DECLARE_WAR]
+## Ações livres (SISTEMA_DE_COMBATE §3.3 / DIPLOMACIA P0): não consomem a ação principal nem avançam o tempo.
+const FREE_TYPES: Array[StringName] = [DIPLO_PROPOSE, DIPLO_RESPOND, DIPLO_DECLARE_WAR]
+
+
+func is_free_action() -> bool:
+	return FREE_TYPES.has(command_type)
 
 var schema_version: int = SimConstants.COMMAND_SCHEMA_VERSION
 var match_id: StringName

@@ -14,6 +14,8 @@ var combat: PlanetCombatState = PlanetCombatState.new()
 var wallet: ResourceWalletState = ResourceWalletState.new()
 var research: ResearchState = ResearchState.new()
 var structures: Array[StructureState] = []
+## Crateras persistentes (apresentação e leitura): {"angle": rad no referencial do planeta, "size": int, "round": int}.
+var craters: Array = []
 
 
 func free_slot_index() -> int:
@@ -26,11 +28,27 @@ func free_slot_index() -> int:
 	return -1
 
 
+## Existe estrutura operacional com esta definição (requisitos de construção e pesquisa).
 func has_structure(definition: StringName) -> bool:
 	for s in structures:
-		if s.definition_id == definition:
+		if s.definition_id == definition and s.is_operational():
 			return true
 	return false
+
+
+func operational_structures() -> Array[StructureState]:
+	var out: Array[StructureState] = []
+	for s in structures:
+		if s.is_operational():
+			out.append(s)
+	return out
+
+
+func structure_at_slot(slot: int) -> StructureState:
+	for s in structures:
+		if s.slot_index == slot:
+			return s
+	return null
 
 
 func count_structure(definition: StringName) -> int:
@@ -57,7 +75,7 @@ func to_dict() -> Dictionary:
 		"system_id": String(system_id), "orbit_id": String(orbit_id),
 		"mass_um": mass_um, "radius_uw": radius_uw, "owner_faction_id": String(owner_faction_id),
 		"build_slots": build_slots, "combat": combat.to_dict(), "wallet": wallet.to_dict(),
-		"research": research.to_dict(), "structures": st,
+		"research": research.to_dict(), "structures": st, "craters": craters.duplicate(true),
 	}
 
 
@@ -74,6 +92,7 @@ static func from_dict(d: Dictionary) -> PlanetState:
 	p.combat = PlanetCombatState.from_dict(d.get("combat", {}))
 	p.wallet = ResourceWalletState.from_dict(d.get("wallet", {}))
 	p.research = ResearchState.from_dict(d.get("research", {}))
+	p.craters = (d.get("craters", []) as Array).duplicate(true)
 	for sd in d.get("structures", []):
 		p.structures.append(StructureState.from_dict(sd))
 	return p

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ObjectiveDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/objective_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"objective.claim_asteroid"
+name_key = &"content.objective.claim_asteroid.name"
+description_key = &"content.objective.claim_asteroid.desc"
+kind = &"objective.claim_body_kind"
+param = &"asteroid"
+reward_resource_id = &"resource.crystal"
+reward_amount = 5
+reward_score = 10

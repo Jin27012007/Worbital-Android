@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="PlanetDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/planet_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"planet.oceanic.thalassa"
+name_key = &"content.planet.thalassa.name"
+description_key = &"content.planet.thalassa.desc"
+base_mass_um = 32000.0
+base_radius_uw = 28.0
+composition = &"oceanic"
+atmosphere_pressure_atm = 1.8
+temperature_c = 25
+magnetic_field = &"moderate"
+water_coverage_pct = 90
+axial_tilt_deg = 17.0
+rotation_period_ticks = 2000
+laboratory_bonus = 1
+core_resistance_pct = 5
+base_color = Color(0.1, 0.4, 0.6, 1)
+accent_color = Color(0.3, 0.85, 0.8, 1)
+build_slots = 6

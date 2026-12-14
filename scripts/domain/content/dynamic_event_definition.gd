@@ -6,7 +6,13 @@ extends ContentDefinition
 const EFFECT_SHIELD_DRAIN: StringName = &"event.shield_drain"
 const EFFECT_PREVIEW_PENALTY: StringName = &"event.preview_horizon_penalty"
 const EFFECT_RESOURCE_RAIN: StringName = &"event.resource_rain"
-const EFFECTS: Array[StringName] = [EFFECT_SHIELD_DRAIN, EFFECT_PREVIEW_PENALTY, EFFECT_RESOURCE_RAIN]
+## P1 — eventos locais.
+const EFFECT_METEOROID_STRIKE: StringName = &"event.meteoroid_strike"     # dano no mesmo slot dos dois planetas
+const EFFECT_DEPOSIT_DISCOVERY: StringName = &"event.deposit_discovery"   # rendimento extra de asteroides
+const EFFECT_LOGISTICS_DELAY: StringName = &"event.logistics_delay"       # naves em trânsito atrasam
+const EFFECT_VOLCANIC_ACTIVITY: StringName = &"event.volcanic_activity"   # planetas vulcânicos: +Metal, sem recarga de escudo
+const EFFECTS: Array[StringName] = [EFFECT_SHIELD_DRAIN, EFFECT_PREVIEW_PENALTY, EFFECT_RESOURCE_RAIN,
+	EFFECT_METEOROID_STRIKE, EFFECT_DEPOSIT_DISCOVERY, EFFECT_LOGISTICS_DELAY, EFFECT_VOLCANIC_ACTIVITY]
 const CATEGORIES: Array[StringName] = [&"stellar", &"planetary", &"orbital", &"economic"]
 
 @export var category: StringName = &"stellar"

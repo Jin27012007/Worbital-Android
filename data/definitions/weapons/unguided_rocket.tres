@@ -18,3 +18,4 @@ projectile_lifetime_ticks = 900
 thrust_accel_uw_s2 = 60.0
 thrust_ticks = 60
 interceptable = true
+drag_factor = 0.6

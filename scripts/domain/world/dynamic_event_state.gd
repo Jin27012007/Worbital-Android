@@ -7,6 +7,9 @@ var definition_id: StringName
 var announced_round: int
 var start_round: int
 var end_round: int
+## Alvo sorteado no anúncio (ex.: asteroide da descoberta de depósito, slot do meteoroide).
+var target_id: StringName = &""
+var target_slot: int = -1
 
 
 func is_active(round_number: int) -> bool:
@@ -19,7 +22,8 @@ func is_pending(round_number: int) -> bool:
 
 func to_dict() -> Dictionary:
 	return {"entity_id": String(entity_id), "definition_id": String(definition_id),
-		"announced_round": announced_round, "start_round": start_round, "end_round": end_round}
+		"announced_round": announced_round, "start_round": start_round, "end_round": end_round,
+		"target_id": String(target_id), "target_slot": target_slot}
 
 
 static func from_dict(d: Dictionary) -> DynamicEventState:
@@ -29,4 +33,6 @@ static func from_dict(d: Dictionary) -> DynamicEventState:
 	e.announced_round = int(d.get("announced_round", 0))
 	e.start_round = int(d.get("start_round", 0))
 	e.end_round = int(d.get("end_round", -1))
+	e.target_id = StringName(d.get("target_id", ""))
+	e.target_slot = int(d.get("target_slot", -1))
 	return e

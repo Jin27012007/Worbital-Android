@@ -15,3 +15,5 @@ exclusive_archetype_id = &"faction.archetype.scientific"
 ability_kind = &"ability.intel"
 ability_value = 1
 preview_horizon_bonus_ticks = 30
+build_rounds = 1
+integrity = 50

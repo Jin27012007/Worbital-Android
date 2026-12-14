@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AmmoDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/ammo_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"ammo.kinetic.piercing"
+name_key = &"content.ammo.piercing.name"
+description_key = &"content.ammo.piercing.desc"
+damage_pct = 90
+shield_bypass_pct = 40
+extra_metal_cost = 4
+required_technology_id = &"technology.industry.precision_metallurgy_1"

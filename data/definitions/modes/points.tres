@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="MatchModeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/match_mode_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"mode.duel.points"
+name_key = &"content.mode.points.name"
+description_key = &"content.mode.points.desc"
+victory_kind = &"points"
+max_rounds = 24
+objective_ids = PackedStringArray("objective.first_core_hit", "objective.claim_asteroid", "objective.claim_planetoid", "objective.research_tier2", "objective.destroy_weapon", "objective.hold_two_bodies")

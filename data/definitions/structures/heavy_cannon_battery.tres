@@ -13,3 +13,5 @@ energy_cost = 10
 grants_weapon_id = &"weapon.heavy_cannon"
 required_structure_id = &"structure.workshop"
 tags = PackedStringArray("weapon.advanced")
+build_rounds = 1
+integrity = 60

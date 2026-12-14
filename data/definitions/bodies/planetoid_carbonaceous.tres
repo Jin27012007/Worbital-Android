@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MinorBodyDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/minor_body_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"body.planetoid.carbonaceous"
+name_key = &"content.body.planetoid.name"
+description_key = &"content.body.planetoid.desc"
+kind = &"planetoid"
+composition = &"carbonaceous"
+base_mass_um = 600.0
+base_radius_uw = 11.0
+yield_resource_id = &"resource.science_data"
+yield_per_round = 3
+control_points_per_round = 3
+outpost_integrity = 35
+base_color = Color(0.42, 0.36, 0.33, 1)

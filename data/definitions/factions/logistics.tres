@@ -5,21 +5,22 @@
 [resource]
 script = ExtResource("1_script")
 definition_id = &"faction.archetype.logistics"
-name_key = &"content.archetype.logistics.name"
-description_key = &"content.archetype.logistics.desc"
 doctrine_id = &"doctrine.logistics"
 display_color = Color(0.5, 1.0, 0.6, 1)
 prototype_core = false
 modifiers = {
 "storage.capacity_pct": 20,
-"recycle.refund_pct": 5
+"recycle.refund_pct": 5,
+"logistics.ship_speed_pct": 20
 }
 exclusive_structure_id = &"structure.exclusive.logistics_center"
-signature_technology_ids = PackedStringArray("technology.industry.precision_metallurgy_1")
+signature_technology_ids = PackedStringArray("technology.industry.orbital_logistics_1")
 starting_structure_ids = PackedStringArray("structure.weapon.kinetic_battery")
 bonus_key = &"content.archetype.logistics.bonus"
 limitation_key = &"content.archetype.logistics.limitation"
 playstyle_key = &"content.archetype.logistics.style"
 counterplay_key = &"content.archetype.logistics.counter"
-ai_build_bias = PackedStringArray("structure.basic_mine", "structure.depot", "structure.basic_reactor", "structure.exclusive.logistics_center", "structure.weapon.rocket_launcher", "structure.basic_laboratory")
-ai_research_bias = PackedStringArray("technology.industry.precision_metallurgy_1", "technology.ballistics.kinetic_artillery_1", "technology.defense.shield_harmonics_1")
+ai_build_bias = PackedStringArray("structure.basic_mine", "structure.orbital_dock", "structure.depot", "structure.basic_reactor", "structure.exclusive.logistics_center", "structure.weapon.rocket_launcher")
+ai_research_bias = PackedStringArray("technology.industry.precision_metallurgy_1", "technology.industry.orbital_logistics_1", "technology.ballistics.kinetic_artillery_1")
+name_key = &"content.archetype.logistics.name"
+description_key = &"content.archetype.logistics.desc"

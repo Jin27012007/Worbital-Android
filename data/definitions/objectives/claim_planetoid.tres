@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ObjectiveDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/objective_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"objective.claim_planetoid"
+name_key = &"content.objective.claim_planetoid.name"
+description_key = &"content.objective.claim_planetoid.desc"
+kind = &"objective.claim_body_kind"
+param = &"planetoid"
+reward_resource_id = &"resource.metal"
+reward_amount = 20
+reward_score = 15

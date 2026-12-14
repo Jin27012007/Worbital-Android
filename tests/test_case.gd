@@ -21,8 +21,9 @@ func check_eq(a: Variant, b: Variant, msg: String) -> void:
 const BOTH_ARMED: Dictionary = {0: &"faction.archetype.belligerent", 1: &"faction.archetype.belligerent"}
 
 
-func new_session(root_seed: int = 42, archetypes: Dictionary = BOTH_ARMED) -> MatchSession:
-	return MatchSession.new_match(catalog, &"scenario.duel.two_planets", root_seed, archetypes)
+func new_session(root_seed: int = 42, archetypes: Dictionary = BOTH_ARMED, scenario_id: StringName = &"scenario.duel.two_planets",
+		options: Dictionary = {}) -> MatchSession:
+	return MatchSession.new_match(catalog, scenario_id, root_seed, archetypes, options)
 
 
 var _cmd_counter: int = 0
@@ -53,6 +54,11 @@ func run_ai_turns(session: MatchSession, max_turns: int) -> void:
 		if session.state.is_finished():
 			return
 		var actor := session.state.active_participant()
+		var f := SimpleAI.decide_free(session, actor.entity_id)
+		if not f.is_empty():
+			var fc := GameCommand.create(session.state, actor.entity_id, f["command_type"], f["payload"], StringName("ai_free_%d" % i))
+			var fres := session.submit(fc)
+			check(fres.accepted, "IA emitiu ação livre rejeitada: %s %s" % [f["command_type"], fres.error_code])
 		var d := SimpleAI.decide(session, actor.entity_id)
 		var c := GameCommand.create(session.state, actor.entity_id, d["command_type"], d["payload"], StringName("ai_%d" % i))
 		var res := session.submit(c)

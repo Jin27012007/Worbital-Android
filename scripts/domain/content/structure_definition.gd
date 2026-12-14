@@ -27,6 +27,10 @@ const ABILITIES: Array[StringName] = [ABILITY_BUILD_DISCOUNT, ABILITY_ENERGY_REL
 @export var crystal_cost: int = 0
 @export var max_per_planet: int = 0  # 0 = sem limite além dos slots
 @export var recyclable: bool = true
+## Rodadas de obra (0 = instalada ao confirmar). Em obra, a estrutura não funciona.
+@export var build_rounds: int = 0
+## Integridade (dano localizado, FISICA_PLANETARIA §17).
+@export var integrity: int = 40
 @export_group("Requisitos")
 @export var required_structure_id: StringName
 @export var required_technology_id: StringName
@@ -66,6 +70,8 @@ func is_interceptor() -> bool:
 func _validate_specific(r: ValidationResult, c: ContentCatalog, p: String) -> void:
 	if not CATEGORIES.has(category):
 		r.add_error(&"ERR_UNKNOWN_ENUM", p + ".category", category)
+	if build_rounds < 0 or build_rounds > 4 or integrity <= 0:
+		r.add_error(&"ERR_OUT_OF_RANGE", p + ".build")
 	if metal_cost < 0 or energy_cost < 0 or crystal_cost < 0 or max_per_planet < 0:
 		r.add_error(&"ERR_OUT_OF_RANGE", p + ".cost")
 	for v in [production_per_round, storage_bonus, shield_max_bonus, shield_recharge_bonus, repair_bonus,

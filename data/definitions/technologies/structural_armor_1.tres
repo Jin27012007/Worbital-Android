@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="TechnologyDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/technology_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"technology.defense.structural_armor_1"
+name_key = &"content.technology.structural_armor_1.name"
+description_key = &"content.technology.structural_armor_1.desc"
+branch = &"defense"
+tier = 2
+data_cost = 28
+energy_start_cost = 8
+prerequisites = PackedStringArray("technology.defense.shield_harmonics_1")
+effect_kind = &"defense.structure_armor_pct"
+effect_value = 25
+max_data_per_round = 6

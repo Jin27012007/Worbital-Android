@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MinorBodyDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/minor_body_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"body.moon.metallic"
+name_key = &"content.body.moon_metallic.name"
+description_key = &"content.body.moon_metallic.desc"
+kind = &"moon"
+composition = &"metallic"
+base_mass_um = 450.0
+base_radius_uw = 4.5
+yield_resource_id = &"resource.metal"
+yield_per_round = 3
+control_points_per_round = 1
+outpost_integrity = 20
+base_color = Color(0.55, 0.5, 0.45, 1)

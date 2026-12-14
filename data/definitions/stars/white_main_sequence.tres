@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="StarDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/star_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"star.main_sequence.white"
+name_key = &"content.star.white.name"
+description_key = &"content.star.white.desc"
+spectral_class = &"F"
+base_mass_um = 3800000.0
+base_radius_uw = 62.0
+base_temperature_k = 7000.0
+base_luminosity = 2.0
+core_color = Color(0.92, 0.95, 1, 1)
+glow_color = Color(0.6, 0.75, 1, 0.35)

@@ -11,3 +11,4 @@ category = &"support"
 metal_cost = 35
 repair_bonus = 10
 max_per_planet = 1
+integrity = 45

@@ -14,6 +14,8 @@ extends ContentDefinition
 @export_group("Partida")
 @export var max_rounds: int = 40
 @export var planets: Array[Resource] = []
+## Luas, asteroides e planetoides (ScenarioBodySetup).
+@export var minor_bodies: Array[Resource] = []
 
 @export_group("Economia")
 @export var starting_energy: int = 30
@@ -51,6 +53,13 @@ func turn_seconds() -> float:
 	return float(turn_physics_ticks) / float(SimConstants.TICKS_PER_SECOND)
 
 
+func body_setups() -> Array[ScenarioBodySetup]:
+	var out: Array[ScenarioBodySetup] = []
+	for b in minor_bodies:
+		out.append(b as ScenarioBodySetup)
+	return out
+
+
 func planet_setups() -> Array[ScenarioPlanetSetup]:
 	var out: Array[ScenarioPlanetSetup] = []
 	for p in planets:
@@ -84,6 +93,22 @@ func _validate_specific(r: ValidationResult, c: ContentCatalog, p: String) -> vo
 			r.add_error(&"ERR_OUT_OF_RANGE", p + ".balance", str(value))
 	if storage_capacity <= 0 or core_max <= 0 or shield_max < 0:
 		r.add_error(&"ERR_OUT_OF_RANGE", p + ".limits")
+	var bi := 0
+	for res in minor_bodies:
+		var bp := "%s.minor_bodies[%d]" % [p, bi]
+		bi += 1
+		var bs := res as ScenarioBodySetup
+		if bs == null:
+			r.add_error(&"ERR_WRONG_TYPE", bp)
+			continue
+		if not c.has_definition_of(bs.body_definition_id, MinorBodyDefinition):
+			r.add_error(&"ERR_BROKEN_REFERENCE", bp + ".body_definition_id", bs.body_definition_id)
+		var pi := bs.parent_planet_index()
+		if bs.parent != "star" and (pi < 0 or pi >= planets.size()):
+			r.add_error(&"ERR_BROKEN_REFERENCE", bp + ".parent", bs.parent)
+		r.check_positive(bs.orbit_radius_uw, bp + ".orbit_radius_uw")
+		if bs.period_ticks <= 0:
+			r.add_error(&"ERR_OUT_OF_RANGE", bp + ".period_ticks")
 	var i := 0
 	for res in planets:
 		var pp := "%s.planets[%d]" % [p, i]

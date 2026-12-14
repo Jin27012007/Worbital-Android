@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AmmoDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/ammo_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"ammo.kinetic.explosive"
+name_key = &"content.ammo.explosive.name"
+description_key = &"content.ammo.explosive.desc"
+damage_type_override = &"explosive"
+extra_metal_cost = 3
+extra_crystal_cost = 1
+required_technology_id = &"technology.ballistics.kinetic_artillery_1"

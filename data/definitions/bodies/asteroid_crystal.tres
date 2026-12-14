@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MinorBodyDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/minor_body_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"body.asteroid.crystal"
+name_key = &"content.body.asteroid_crystal.name"
+description_key = &"content.body.asteroid_crystal.desc"
+kind = &"asteroid"
+composition = &"carbonaceous"
+base_mass_um = 0.0
+base_radius_uw = 5.0
+yield_resource_id = &"resource.crystal"
+yield_per_round = 2
+control_points_per_round = 1
+outpost_integrity = 15
+base_color = Color(0.6, 0.45, 0.9, 1)

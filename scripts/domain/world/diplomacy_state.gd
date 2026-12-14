@@ -1,0 +1,51 @@
+class_name DiplomacyState
+extends RefCounted
+## Relação entre os dois lados do duelo (DIPLOMACIA P0): guerra ou trégua, proposta pendente,
+## histórico e intervalo mínimo entre propostas. Trégua impede disparos dos dois lados;
+## projéteis já lançados continuam. Declarar guerra encerra a trégua na rodada seguinte.
+
+const RELATION_WAR: StringName = &"war"
+const RELATION_TRUCE: StringName = &"truce"
+const PROPOSAL_TRUCE: StringName = &"truce"
+const TRUCE_ROUNDS: int = 3
+const PROPOSAL_COOLDOWN_ROUNDS: int = 4
+
+var relation: StringName = RELATION_WAR
+## Última rodada coberta pela trégua (inclusive).
+var truce_end_round: int = 0
+var pending_kind: StringName = &""
+var pending_from: StringName = &""
+var pending_round: int = 0
+var next_proposal_round: int = 1
+## Entradas {round, kind, actor} (somente primitivos).
+var history: Array = []
+
+
+func has_pending() -> bool:
+	return not String(pending_kind).is_empty()
+
+
+func truce_active(round_number: int) -> bool:
+	return relation == RELATION_TRUCE and round_number <= truce_end_round
+
+
+func to_dict() -> Dictionary:
+	return {"relation": String(relation), "truce_end_round": truce_end_round, "pending_kind": String(pending_kind),
+		"pending_from": String(pending_from), "pending_round": pending_round,
+		"next_proposal_round": next_proposal_round, "history": history.duplicate(true)}
+
+
+static func from_dict(d: Dictionary) -> DiplomacyState:
+	var s := DiplomacyState.new()
+	s.relation = StringName(d.get("relation", "war"))
+	s.truce_end_round = int(d.get("truce_end_round", 0))
+	s.pending_kind = StringName(d.get("pending_kind", ""))
+	s.pending_from = StringName(d.get("pending_from", ""))
+	s.pending_round = int(d.get("pending_round", 0))
+	s.next_proposal_round = int(d.get("next_proposal_round", 1))
+	s.history = []
+	for h in d.get("history", []) as Array:
+		var e: Dictionary = (h as Dictionary).duplicate(true)
+		e["round"] = int(e.get("round", 0))  # JSON devolve float
+		s.history.append(e)
+	return s

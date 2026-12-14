@@ -12,3 +12,4 @@ metal_cost = 30
 energy_cost = 10
 produces_resource_id = &"resource.science_data"
 production_per_round = 6
+integrity = 35

@@ -2,7 +2,7 @@ class_name SnapshotCodec
 extends RefCounted
 ## DTO de save: converte MatchState <-> Dictionary com schema explícito.
 
-const SAVE_FORMAT_VERSION: int = 2
+const SAVE_FORMAT_VERSION: int = 3
 const SCHEMA_VERSION: int = 1
 
 
@@ -28,6 +28,12 @@ static func encode(state: MatchState, catalog: ContentCatalog) -> Dictionary:
 	var dyn := []
 	for e in state.dynamic_events:
 		dyn.append(e.to_dict())
+	var bodies := []
+	for b in state.minor_bodies:
+		bodies.append(b.to_dict())
+	var ships := []
+	for s in state.ships:
+		ships.append(s.to_dict())
 	var events := []
 	for e in state.event_log:
 		events.append(e.to_dict())
@@ -61,6 +67,9 @@ static func encode(state: MatchState, catalog: ContentCatalog) -> Dictionary:
 			"planets": planets, "orbits": orbits, "factions": factions, "participants": parts,
 			"weapons": weapons, "projectiles": projs, "event_log": events,
 			"dynamic_events": dyn, "next_event_round": state.next_event_round,
+			"minor_bodies": bodies, "ships": ships, "diplomacy": state.diplomacy.to_dict(),
+			"mode_id": String(state.mode_id), "arena_seed": state.arena_seed,
+			"objectives_done": state.objectives_done.duplicate(), "stats": state.stats.duplicate(true),
 			"processed_commands": processed, "processed_command_order": order,
 			"result": state.result.to_dict() if state.result != null else null,
 		},
@@ -77,7 +86,8 @@ static func decode(d: Dictionary, result: ValidationResult) -> MatchState:
 	for key in ["match_id", "scenario_id", "root_seed", "simulation_tick", "round_number", "turn_number",
 			"phase", "active_participant_index", "state_revision", "next_event_sequence", "next_entity_serial",
 			"system", "star", "planets", "orbits", "factions", "participants", "weapons", "projectiles",
-			"turn_physics_ticks", "event_log", "dynamic_events", "next_event_round"]:
+			"turn_physics_ticks", "event_log", "dynamic_events", "next_event_round", "minor_bodies", "ships",
+			"diplomacy", "mode_id", "arena_seed", "objectives_done", "stats"]:
 		if not md.has(key):
 			result.add_error(&"ERR_SAVE_MISSING_FIELD", "match." + key)
 	if not result.is_valid():
@@ -118,6 +128,22 @@ static func decode(d: Dictionary, result: ValidationResult) -> MatchState:
 	for x in md["dynamic_events"]:
 		s.dynamic_events.append(DynamicEventState.from_dict(x))
 	s.next_event_round = int(md["next_event_round"])
+	for x in md["minor_bodies"]:
+		s.minor_bodies.append(MinorBodyState.from_dict(x))
+	for x in md["ships"]:
+		s.ships.append(ShipState.from_dict(x))
+	s.diplomacy = DiplomacyState.from_dict(md["diplomacy"])
+	s.mode_id = StringName(md["mode_id"])
+	s.arena_seed = int(md["arena_seed"])
+	var od: Dictionary = md["objectives_done"]
+	for k in od:
+		s.objectives_done[String(k)] = String(od[k])
+	var st: Dictionary = md["stats"]
+	for k in st:
+		var inner := {}
+		for kk in (st[k] as Dictionary):
+			inner[String(kk)] = int(st[k][kk])
+		s.stats[String(k)] = inner
 	for x in md["event_log"]:
 		s.event_log.append(DomainEvent.from_dict(x))
 	var processed: Dictionary = md.get("processed_commands", {})

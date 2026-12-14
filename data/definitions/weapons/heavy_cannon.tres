@@ -16,3 +16,5 @@ min_speed_uw_s = 50.0
 max_speed_uw_s = 170.0
 projectile_lifetime_ticks = 1000
 cooldown_rounds = 1
+drag_factor = 1.2
+ammo_ids = PackedStringArray("ammo.kinetic.standard", "ammo.kinetic.piercing", "ammo.kinetic.explosive")

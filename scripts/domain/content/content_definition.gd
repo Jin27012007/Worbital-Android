@@ -50,8 +50,8 @@ func to_canonical_dict() -> Dictionary:
 			elif v is Array:
 				var arr := []
 				for item in v:
-					if item is ScenarioPlanetSetup:
-						arr.append((item as ScenarioPlanetSetup).to_canonical_dict())
+					if item is Resource and (item as Resource).has_method("to_canonical_dict"):
+						arr.append(item.to_canonical_dict())
 					else:
 						arr.append(var_to_str(item))
 				out[prop["name"]] = arr

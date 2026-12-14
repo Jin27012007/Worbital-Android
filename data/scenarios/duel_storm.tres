@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="ScenarioDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/scenario_definition.gd" id="1_script"]
+[ext_resource type="Script" path="res://scripts/domain/content/scenario_planet_setup.gd" id="2_sub"]
+[ext_resource type="Script" path="res://scripts/domain/content/scenario_body_setup.gd" id="3_sub"]
+
+[sub_resource type="Resource" id="planet_0"]
+script = ExtResource("2_sub")
+planet_definition_id = &"planet.oceanic.thalassa"
+orbit_radius_uw = 330.0
+period_ticks = 5655
+initial_phase_rad = 0.4
+participant_kind = &"human"
+faction_archetype_id = &"faction.archetype.belligerent"
+
+[sub_resource type="Resource" id="planet_1"]
+script = ExtResource("2_sub")
+planet_definition_id = &"planet.icy.glacies"
+orbit_radius_uw = 580.0
+period_ticks = 13177
+initial_phase_rad = 2.5
+participant_kind = &"local_ai"
+faction_archetype_id = &"faction.archetype.energetic"
+ai_profile_id = &"ai.profile.standard"
+
+[sub_resource type="Resource" id="body_0"]
+script = ExtResource("3_sub")
+body_definition_id = &"body.asteroid.rocky"
+parent = "star"
+orbit_radius_uw = 455.0
+period_ticks = 9156
+initial_phase_rad = 1.2
+
+[sub_resource type="Resource" id="body_1"]
+script = ExtResource("3_sub")
+body_definition_id = &"body.asteroid.crystal"
+parent = "star"
+orbit_radius_uw = 450.0
+period_ticks = 9005
+initial_phase_rad = 4.3
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"scenario.duel.storm"
+name_key = &"content.scenario.storm.name"
+description_key = &"content.scenario.storm.desc"
+star_definition_id = &"star.main_sequence.white"
+gravitational_constant = 1.0
+region_radius_uw = 1400.0
+turn_physics_ticks = 120
+initial_phase_jitter_rad = 0.35
+preview_horizon_ticks = 150
+max_rounds = 40
+planets = Array[Resource]([SubResource("planet_0"), SubResource("planet_1")])
+minor_bodies = Array[Resource]([SubResource("body_0"), SubResource("body_1")])
+starting_crystal = 10
+event_first_round = 2
+event_min_gap_rounds = 2
+event_chance_pct = 75
+event_definition_ids = PackedStringArray("event.orbital.ion_storm", "event.orbital.metal_meteors", "event.star.solar_flare", "event.planetary.meteoroid_strike", "event.economic.deposit_discovery", "event.orbital.logistics_disruption", "event.planetary.volcanic_activity")

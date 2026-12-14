@@ -5,14 +5,13 @@
 [resource]
 script = ExtResource("1_script")
 definition_id = &"faction.archetype.energetic"
-name_key = &"content.archetype.energetic.name"
-description_key = &"content.archetype.energetic.desc"
 doctrine_id = &"doctrine.energetic"
 display_color = Color(1.0, 0.9, 0.35, 1)
 prototype_core = false
 modifiers = {
 "production.energy_pct": 15,
-"cost.active_energy_pct": -5
+"cost.active_energy_pct": -5,
+"defense.reactor_damage_pct": 25
 }
 exclusive_structure_id = &"structure.exclusive.capacitor_bank"
 signature_technology_ids = PackedStringArray("technology.energy.high_density_reactors_1", "technology.energy.pulse_laser_1")
@@ -23,3 +22,5 @@ playstyle_key = &"content.archetype.energetic.style"
 counterplay_key = &"content.archetype.energetic.counter"
 ai_build_bias = PackedStringArray("structure.weapon.kinetic_battery", "structure.basic_laboratory", "structure.basic_mine", "structure.refinery", "structure.weapon.pulse_laser_array", "structure.exclusive.capacitor_bank")
 ai_research_bias = PackedStringArray("technology.energy.high_density_reactors_1", "technology.energy.pulse_laser_1", "technology.defense.shield_harmonics_1")
+name_key = &"content.archetype.energetic.name"
+description_key = &"content.archetype.energetic.desc"

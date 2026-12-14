@@ -1,17 +1,26 @@
 class_name ProjectileSimulator
 extends RefCounted
 ## Simulador determinístico único: usado pela prévia, pela resolução real e pela IA.
-## RK4 com passo fixo de 1/60 s, gravidade somada de todos os corpos, posições dos corpos
-## avaliadas nos subinstantes, e colisão contínua contra corpos em movimento.
+## RK4 com passo fixo de 1/60 s, gravidade somada de todos os corpos (estrela, planetas,
+## luas e corpos menores com massa), arrasto atmosférico dos planetas com atmosfera,
+## posições dos corpos avaliadas nos subinstantes e colisão contínua contra corpos em movimento.
+## Órbitas hierárquicas: luas orbitam planetas, que orbitam a estrela.
 
 enum Step { CONTINUE, HIT, OUT_OF_BOUNDS, EXPIRED }
+
+## Coeficiente de arrasto do jogo (UW⁻¹), calibrado para que um rasante numa atmosfera
+## moderada desvie a trajetória de forma visível, sem impedir o tiro.
+const DRAG_K: float = 0.006
 
 var body_ids: Array[StringName] = []
 var _gm: PackedFloat64Array = PackedFloat64Array()
 var _radius: PackedFloat64Array = PackedFloat64Array()
 var _orbits: Array[OrbitState] = []  # null para corpo estático
+var _parent: PackedInt32Array = PackedInt32Array()  # índice do corpo pai ou -1
 var _static_pos: PackedVector2Array = PackedVector2Array()
-var _parent_pos: PackedVector2Array = PackedVector2Array()
+var _atm_pressure: PackedFloat64Array = PackedFloat64Array()
+var _atm_height: PackedFloat64Array = PackedFloat64Array()
+var _has_atmosphere: bool = false
 var region_radius_uw: float = 1400.0
 
 # Cache das posições dos corpos nos subinstantes RK4 de um tick (função pura do tick).
@@ -19,6 +28,7 @@ var _cache_tick: int = -1
 var _pos0: PackedVector2Array = PackedVector2Array()
 var _posh: PackedVector2Array = PackedVector2Array()
 var _pos1: PackedVector2Array = PackedVector2Array()
+var _vel: PackedVector2Array = PackedVector2Array()
 
 # Detalhes do último passo que terminou em colisão.
 var hit_body_index: int = -1
@@ -27,16 +37,21 @@ var hit_position: Vector2 = Vector2.ZERO
 var hit_velocity: Vector2 = Vector2.ZERO
 
 
-static func from_match(state: MatchState, g: float, region_radius: float) -> ProjectileSimulator:
+static func from_match(state: MatchState, catalog: ContentCatalog, g: float, region_radius: float) -> ProjectileSimulator:
 	var sim := ProjectileSimulator.new()
 	sim.region_radius_uw = region_radius
-	# Ordem estável por ID; a estrela é estática e serve de pai das órbitas.
+	# Ordem estável por ID; a estrela é estática.
 	var bodies := []
 	bodies.append({"id": state.star.entity_id, "gm": g * state.star.mass_um, "r": state.star.radius_uw,
-		"orbit": null, "pos": state.star.position_uw})
+		"orbit": null, "pos": state.star.position_uw, "atm": 0.0})
 	for p in state.planets:
+		var pdef: PlanetDefinition = catalog.planet(p.definition_id) if catalog != null else null
 		bodies.append({"id": p.entity_id, "gm": g * p.mass_um, "r": p.radius_uw,
-			"orbit": state.get_orbit(p.orbit_id), "pos": Vector2.ZERO})
+			"orbit": state.orbit_of_body(p.entity_id), "pos": Vector2.ZERO,
+			"atm": pdef.atmosphere_pressure_atm if pdef != null else 0.0})
+	for b in state.minor_bodies:
+		bodies.append({"id": b.entity_id, "gm": g * b.mass_um, "r": b.radius_uw,
+			"orbit": state.orbit_of_body(b.entity_id), "pos": Vector2.ZERO, "atm": 0.0})
 	bodies.sort_custom(func(a, b): return String(a["id"]) < String(b["id"]))
 	for b in bodies:
 		sim.body_ids.append(b["id"])
@@ -44,7 +59,13 @@ static func from_match(state: MatchState, g: float, region_radius: float) -> Pro
 		sim._radius.append(b["r"])
 		sim._orbits.append(b["orbit"])
 		sim._static_pos.append(b["pos"])
-		sim._parent_pos.append(state.star.position_uw)
+		sim._atm_pressure.append(b["atm"])
+		sim._atm_height.append(float(b["r"]) * PlanetDefinition.ATMOSPHERE_HEIGHT_FRACTION)
+		if float(b["atm"]) > 0.0:
+			sim._has_atmosphere = true
+	for b in bodies:
+		var o: OrbitState = b["orbit"]
+		sim._parent.append(sim.body_ids.find(o.parent_body_id) if o != null else -1)
 	return sim
 
 
@@ -60,12 +81,16 @@ func body_position(index: int, tick: int, frac: float) -> Vector2:
 	var orbit := _orbits[index]
 	if orbit == null:
 		return _static_pos[index]
-	return OrbitalModel.position_at(orbit, _parent_pos[index], tick, frac)
+	var parent := _parent[index]
+	var parent_pos := body_position(parent, tick, frac) if parent >= 0 else Vector2.ZERO
+	return OrbitalModel.position_at(orbit, parent_pos, tick, frac)
 
 
 func acceleration(pos: Vector2, tick: int, frac: float) -> Vector2:
 	var acc := Vector2.ZERO
 	for i in body_ids.size():
+		if _gm[i] <= 0.0:
+			continue
 		var d := body_position(i, tick, frac) - pos
 		var r2 := d.length_squared()
 		var rmin := _radius[i]
@@ -86,10 +111,12 @@ func _ensure_frame(tick: int) -> void:
 	_pos0.resize(n)
 	_posh.resize(n)
 	_pos1.resize(n)
+	_vel.resize(n)
 	for i in n:
 		_pos0[i] = body_position(i, tick, 0.0)
 		_posh[i] = body_position(i, tick, 0.5)
 		_pos1[i] = body_position(i, tick, 1.0)
+		_vel[i] = (_pos1[i] - _pos0[i]) / SimConstants.DT
 	_cache_tick = tick
 
 
@@ -97,6 +124,8 @@ func _ensure_frame(tick: int) -> void:
 func _accel(pos: Vector2, frame: PackedVector2Array) -> Vector2:
 	var acc := Vector2.ZERO
 	for i in frame.size():
+		if _gm[i] <= 0.0:
+			continue
 		var d := frame[i] - pos
 		var r2 := d.length_squared()
 		var rmin := _radius[i]
@@ -107,6 +136,38 @@ func _accel(pos: Vector2, frame: PackedVector2Array) -> Vector2:
 		var r := sqrt(r2)
 		acc += d * (_gm[i] / (r2 * r))
 	return acc
+
+
+## Arrasto quadrático relativo à atmosfera (que acompanha o planeta). Densidade decresce
+## linearmente da superfície até o topo da atmosfera.
+func _drag(pos: Vector2, v: Vector2, frame: PackedVector2Array, factor: float) -> Vector2:
+	if factor <= 0.0 or not _has_atmosphere:
+		return Vector2.ZERO
+	var acc := Vector2.ZERO
+	for i in frame.size():
+		var pressure := _atm_pressure[i]
+		if pressure <= 0.0:
+			continue
+		var dist := pos.distance_to(frame[i]) - _radius[i]
+		var h := _atm_height[i]
+		if dist >= h:
+			continue
+		var density := pressure * clampf(1.0 - dist / h, 0.0, 1.0)
+		var vrel := v - _vel[i]
+		acc -= vrel * (DRAG_K * factor * density * vrel.length())
+	return acc
+
+
+## Densidade atmosférica relativa no ponto (0 fora de atmosferas). Usada pela prévia/HUD.
+func atmosphere_density_at(pos: Vector2, tick: int) -> float:
+	var best := 0.0
+	for i in body_ids.size():
+		if _atm_pressure[i] <= 0.0:
+			continue
+		var dist := pos.distance_to(body_position(i, tick, 0.0)) - _radius[i]
+		if dist < _atm_height[i]:
+			best = maxf(best, _atm_pressure[i] * clampf(1.0 - dist / _atm_height[i], 0.0, 1.0))
+	return best
 
 
 static func _thrust(v: Vector2, accel: float) -> Vector2:
@@ -126,14 +187,18 @@ func step(p: ProjectileState, tick: int) -> Step:
 	var g := p.gravity_scale
 	var thrust := p.thrust_accel_uw_s2 if p.age_ticks < p.thrust_ticks else 0.0
 	_ensure_frame(tick)
+	var drag := p.drag_factor
 	var k1p := v0
-	var k1v := _accel(p0, _pos0) * g + _thrust(k1p, thrust)
+	var k1v := _accel(p0, _pos0) * g + _thrust(k1p, thrust) + _drag(p0, k1p, _pos0, drag)
 	var k2p := v0 + k1v * (dt * 0.5)
-	var k2v := _accel(p0 + k1p * (dt * 0.5), _posh) * g + _thrust(k2p, thrust)
+	var q2 := p0 + k1p * (dt * 0.5)
+	var k2v := _accel(q2, _posh) * g + _thrust(k2p, thrust) + _drag(q2, k2p, _posh, drag)
 	var k3p := v0 + k2v * (dt * 0.5)
-	var k3v := _accel(p0 + k2p * (dt * 0.5), _posh) * g + _thrust(k3p, thrust)
+	var q3 := p0 + k2p * (dt * 0.5)
+	var k3v := _accel(q3, _posh) * g + _thrust(k3p, thrust) + _drag(q3, k3p, _posh, drag)
 	var k4p := v0 + k3v * dt
-	var k4v := _accel(p0 + k3p * dt, _pos1) * g + _thrust(k4p, thrust)
+	var q4 := p0 + k3p * dt
+	var k4v := _accel(q4, _pos1) * g + _thrust(k4p, thrust) + _drag(q4, k4p, _pos1, drag)
 	var p1 := p0 + (k1p + k2p * 2.0 + k3p * 2.0 + k4p) * (dt / 6.0)
 	var v1 := v0 + (k1v + k2v * 2.0 + k3v * 2.0 + k4v) * (dt / 6.0)
 	if p.guidance_turn_rate_rad_s > 0.0 and not String(p.guidance_target_id).is_empty():

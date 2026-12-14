@@ -10,3 +10,4 @@ description_key = &"content.structure.depot.desc"
 category = &"economic"
 metal_cost = 25
 storage_bonus = 80
+integrity = 50

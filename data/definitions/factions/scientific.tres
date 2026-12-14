@@ -5,8 +5,6 @@
 [resource]
 script = ExtResource("1_script")
 definition_id = &"faction.archetype.scientific"
-name_key = &"content.archetype.scientific.name"
-description_key = &"content.archetype.scientific.desc"
 doctrine_id = &"doctrine.scientific"
 display_color = Color(0.65, 0.55, 1.0, 1)
 prototype_core = false
@@ -23,5 +21,7 @@ bonus_key = &"content.archetype.scientific.bonus"
 limitation_key = &"content.archetype.scientific.limitation"
 playstyle_key = &"content.archetype.scientific.style"
 counterplay_key = &"content.archetype.scientific.counter"
-ai_build_bias = PackedStringArray("structure.weapon.kinetic_battery", "structure.basic_mine", "structure.radar", "structure.refinery", "structure.exclusive.tactical_observatory", "structure.weapon.missile_silo")
+ai_build_bias = PackedStringArray("structure.weapon.kinetic_battery", "structure.basic_mine", "structure.radar", "structure.orbital_dock", "structure.exclusive.tactical_observatory", "structure.weapon.missile_silo")
 ai_research_bias = PackedStringArray("technology.defense.tracking_1", "technology.ballistics.kinetic_artillery_1", "technology.artillery.guidance_1")
+name_key = &"content.archetype.scientific.name"
+description_key = &"content.archetype.scientific.desc"

@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="AmmoDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/ammo_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"ammo.kinetic.standard"
+name_key = &"content.ammo.standard.name"
+description_key = &"content.ammo.standard.desc"

@@ -12,6 +12,11 @@ const SLICE_RESOURCES: Array[StringName] = [ENERGY, METAL, CRYSTAL, SCIENCE]
 const ADVANCED_WEAPON_TAG: String = "weapon.advanced"
 const BASE_RECYCLE_REFUND_PCT: int = 50
 const MIN_PREVIEW_HORIZON_TICKS: int = 30
+## Cancelar obra devolve 75% do Metal; reciclar destroços devolve 25%.
+const CANCEL_REFUND_PCT: int = 75
+const DEBRIS_REFUND_PCT: int = 25
+## Reparo de estrutura: custo em Metal proporcional ao custo de construção.
+const STRUCTURE_REPAIR_METAL_PCT: int = 40
 
 
 ## value * (100 + pct) / 100, arredondado meio para cima; nunca negativo.
@@ -43,6 +48,8 @@ static func tech_bonus(catalog: ContentCatalog, planet: PlanetState, effect_kind
 ## Primeira estrutura do planeta com a habilidade pronta nesta rodada, ou null.
 static func ready_ability(catalog: ContentCatalog, planet: PlanetState, kind: StringName, round_number: int) -> StructureState:
 	for s in planet.structures:
+		if not s.is_operational():
+			continue
 		var d := catalog.structure(s.definition_id)
 		if d != null and d.ability_kind == kind and s.ability_ready(round_number):
 			return s
@@ -51,6 +58,8 @@ static func ready_ability(catalog: ContentCatalog, planet: PlanetState, kind: St
 
 static func has_ability(catalog: ContentCatalog, planet: PlanetState, kind: StringName) -> bool:
 	for s in planet.structures:
+		if not s.is_operational():
+			continue
 		var d := catalog.structure(s.definition_id)
 		if d != null and d.ability_kind == kind:
 			return true
@@ -105,8 +114,15 @@ static func research_start_costs(tech: TechnologyDefinition) -> Dictionary:
 	return out
 
 
-static func recycle_refund(catalog: ContentCatalog, state: MatchState, planet: PlanetState, def: StructureDefinition) -> Dictionary:
+static func recycle_refund(catalog: ContentCatalog, state: MatchState, planet: PlanetState, def: StructureDefinition,
+		st: StructureState = null) -> Dictionary:
 	var metal := 0
+	if st != null and st.is_destroyed():
+		@warning_ignore("integer_division")
+		return {METAL: def.metal_cost * DEBRIS_REFUND_PCT / 100}
+	if st != null and not st.is_complete():
+		@warning_ignore("integer_division")
+		return {METAL: structure_costs(catalog, state, planet, def)[METAL] * CANCEL_REFUND_PCT / 100}
 	if ready_ability(catalog, planet, StructureDefinition.ABILITY_FREE_RECYCLE, state.round_number) != null:
 		metal = def.metal_cost
 	else:
@@ -124,15 +140,21 @@ static func production_for(catalog: ContentCatalog, state: MatchState, planet: P
 	var by_structures := {ENERGY: 0, METAL: 0, CRYSTAL: 0, SCIENCE: 0}
 	var metal_tech := tech_bonus(catalog, planet, TechnologyDefinition.EFFECT_METAL_PER_MINE)
 	var energy_tech := tech_bonus(catalog, planet, TechnologyDefinition.EFFECT_ENERGY_PER_REACTOR)
-	for s in planet.structures:
+	var pdef := catalog.planet(planet.definition_id)
+	for s in planet.operational_structures():
 		var def := catalog.structure(s.definition_id)
 		if def == null or String(def.produces_resource_id).is_empty():
 			continue
 		var amount := def.production_per_round
 		if def.produces_resource_id == METAL:
-			amount += metal_tech
+			amount += metal_tech + (pdef.mine_bonus if pdef != null and def.definition_id == &"structure.basic_mine" else 0)
 		elif def.produces_resource_id == ENERGY:
-			amount += energy_tech
+			amount += energy_tech + (pdef.reactor_bonus if pdef != null else 0)
+		elif def.produces_resource_id == SCIENCE:
+			amount += pdef.laboratory_bonus if pdef != null else 0
+		# Estruturas danificadas produzem menos (FISICA_PLANETARIA §17.2).
+		@warning_ignore("integer_division")
+		amount = (amount * s.efficiency_pct() + 50) / 100
 		by_structures[def.produces_resource_id] = int(by_structures.get(def.produces_resource_id, 0)) + amount
 	by_structures[METAL] = apply_pct(by_structures[METAL], mod(catalog, state, planet, FactionArchetype.MOD_PRODUCTION_METAL))
 	by_structures[ENERGY] = apply_pct(by_structures[ENERGY], mod(catalog, state, planet, FactionArchetype.MOD_PRODUCTION_ENERGY))
@@ -143,16 +165,46 @@ static func production_for(catalog: ContentCatalog, state: MatchState, planet: P
 		CRYSTAL: int(by_structures[CRYSTAL]),
 		SCIENCE: int(by_structures[SCIENCE]),
 	}
+	# Postos de extração em corpos menores ocupados pelo dono do planeta.
+	var owner := state.owner_participant_of_planet(planet.entity_id)
+	if owner != null:
+		var extraction := tech_bonus(catalog, planet, TechnologyDefinition.EFFECT_EXTRACTION_BONUS)
+		for b in state.bodies_owned_by(owner.entity_id):
+			var bdef := catalog.minor_body(b.definition_id)
+			if bdef == null or bdef.yield_per_round <= 0:
+				continue
+			var res := bdef.yield_resource_id
+			prod[res] = int(prod.get(res, 0)) + bdef.yield_per_round + b.bonus_yield + extraction
 	for e in state.active_events():
 		var ed := catalog.dynamic_event(e.definition_id)
-		if ed != null and ed.effect_kind == DynamicEventDefinition.EFFECT_RESOURCE_RAIN:
+		if ed == null:
+			continue
+		if ed.effect_kind == DynamicEventDefinition.EFFECT_RESOURCE_RAIN:
+			prod[METAL] = int(prod[METAL]) + ed.effect_value
+		elif ed.effect_kind == DynamicEventDefinition.EFFECT_VOLCANIC_ACTIVITY and is_volcanic(catalog, planet):
 			prod[METAL] = int(prod[METAL]) + ed.effect_value
 	return prod
 
 
+static func is_volcanic(catalog: ContentCatalog, planet: PlanetState) -> bool:
+	var pdef := catalog.planet(planet.definition_id)
+	return pdef != null and (pdef.composition == &"volcanic" or pdef.secondary_composition == &"volcanic")
+
+
+## Atividade vulcânica ativa impede a recarga do escudo em planetas vulcânicos.
+static func shield_recharge_blocked(catalog: ContentCatalog, state: MatchState, planet: PlanetState) -> bool:
+	if not is_volcanic(catalog, planet):
+		return false
+	for e in state.active_events():
+		var ed := catalog.dynamic_event(e.definition_id)
+		if ed != null and ed.effect_kind == DynamicEventDefinition.EFFECT_VOLCANIC_ACTIVITY:
+			return true
+	return false
+
+
 static func capacity_for(catalog: ContentCatalog, state: MatchState, planet: PlanetState, scenario: ScenarioDefinition) -> int:
 	var cap := scenario.storage_capacity
-	for s in planet.structures:
+	for s in planet.operational_structures():
 		var def := catalog.structure(s.definition_id)
 		if def != null:
 			cap += def.storage_bonus
@@ -161,7 +213,7 @@ static func capacity_for(catalog: ContentCatalog, state: MatchState, planet: Pla
 
 static func shield_max_for(catalog: ContentCatalog, planet: PlanetState, scenario: ScenarioDefinition) -> int:
 	var v := scenario.shield_max + tech_bonus(catalog, planet, TechnologyDefinition.EFFECT_SHIELD_MAX_BONUS)
-	for s in planet.structures:
+	for s in planet.operational_structures():
 		var def := catalog.structure(s.definition_id)
 		if def != null:
 			v += def.shield_max_bonus
@@ -170,7 +222,7 @@ static func shield_max_for(catalog: ContentCatalog, planet: PlanetState, scenari
 
 static func shield_recharge_for(catalog: ContentCatalog, planet: PlanetState, scenario: ScenarioDefinition) -> int:
 	var v := scenario.shield_recharge_per_round
-	for s in planet.structures:
+	for s in planet.operational_structures():
 		var def := catalog.structure(s.definition_id)
 		if def != null:
 			v += def.shield_recharge_bonus
@@ -183,7 +235,7 @@ static func shield_recharge_cost(catalog: ContentCatalog, state: MatchState, pla
 
 static func repair_amount_for(catalog: ContentCatalog, state: MatchState, planet: PlanetState, scenario: ScenarioDefinition) -> int:
 	var v := scenario.repair_amount
-	for s in planet.structures:
+	for s in planet.operational_structures():
 		var def := catalog.structure(s.definition_id)
 		if def != null:
 			v += def.repair_bonus
@@ -193,7 +245,7 @@ static func repair_amount_for(catalog: ContentCatalog, state: MatchState, planet
 
 static func intercept_charges_for(catalog: ContentCatalog, planet: PlanetState) -> int:
 	var v := 0
-	for s in planet.structures:
+	for s in planet.operational_structures():
 		var def := catalog.structure(s.definition_id)
 		if def != null:
 			v += def.intercept_charges_per_round
@@ -207,14 +259,18 @@ static func preview_horizon_for(catalog: ContentCatalog, state: MatchState, plan
 	if scenario.preview_horizon_ticks <= 0:
 		return 0
 	var v := scenario.preview_horizon_ticks + tech_bonus(catalog, planet, TechnologyDefinition.EFFECT_PREVIEW_HORIZON)
-	for s in planet.structures:
+	for s in planet.operational_structures():
 		var def := catalog.structure(s.definition_id)
 		if def != null:
 			v += def.preview_horizon_bonus_ticks
+	var pdef := catalog.planet(planet.definition_id)
+	var protection := PlanetDefinition.magnetic_protection_pct(pdef.magnetic_field) if pdef != null else 0
 	for e in state.active_events():
 		var ed := catalog.dynamic_event(e.definition_id)
 		if ed != null and ed.effect_kind == DynamicEventDefinition.EFFECT_PREVIEW_PENALTY:
-			v -= ed.effect_value
+			# Campo magnético reduz a interferência (FISICA_PLANETARIA §3).
+			@warning_ignore("integer_division")
+			v -= ed.effect_value * (100 - protection) / 100
 	return maxi(MIN_PREVIEW_HORIZON_TICKS, v)
 
 
@@ -226,6 +282,41 @@ static func recompute_derived(catalog: ContentCatalog, state: MatchState, planet
 	planet.combat.shield_max = shield_max_for(catalog, planet, scenario)
 	planet.combat.shield = mini(planet.combat.shield, planet.combat.shield_max)
 	planet.combat.intercept_charges = mini(planet.combat.intercept_charges, intercept_charges_for(catalog, planet))
+
+
+## Custo de disparo com munição (soma os extras da munição; Cristal só se houver).
+static func fire_costs_with_ammo(catalog: ContentCatalog, state: MatchState, planet: PlanetState, wdef: WeaponDefinition, ammo: AmmoDefinition) -> Dictionary:
+	var out := fire_costs(catalog, state, planet, wdef)
+	if ammo != null:
+		out[METAL] = int(out[METAL]) + ammo.extra_metal_cost
+		if ammo.extra_crystal_cost > 0:
+			out[CRYSTAL] = ammo.extra_crystal_cost
+	return out
+
+
+static func ship_costs(sdef: ShipDefinition) -> Dictionary:
+	var out := {METAL: sdef.metal_cost, ENERGY: sdef.energy_cost}
+	if sdef.crystal_cost > 0:
+		out[CRYSTAL] = sdef.crystal_cost
+	return out
+
+
+static func ship_speed(catalog: ContentCatalog, state: MatchState, planet: PlanetState, sdef: ShipDefinition) -> float:
+	var pct := mod(catalog, state, planet, FactionArchetype.MOD_SHIP_SPEED) + tech_bonus(catalog, planet, TechnologyDefinition.EFFECT_SHIP_SPEED)
+	return sdef.speed_uw_per_round * float(100 + pct) / 100.0
+
+
+static func structure_repair_costs(def: StructureDefinition) -> Dictionary:
+	@warning_ignore("integer_division")
+	return {METAL: maxi(5, def.metal_cost * STRUCTURE_REPAIR_METAL_PCT / 100), ENERGY: 5}
+
+
+## Redução percentual do dano a estruturas (tecnologia de blindagem) e aumento por doutrina.
+static func structure_damage_pct(catalog: ContentCatalog, state: MatchState, planet: PlanetState, def: StructureDefinition) -> int:
+	var pct := -tech_bonus(catalog, planet, TechnologyDefinition.EFFECT_STRUCTURE_ARMOR)
+	if def != null and def.produces_resource_id == ENERGY:
+		pct += mod(catalog, state, planet, FactionArchetype.MOD_REACTOR_DAMAGE)
+	return pct
 
 
 ## Motivo de bloqueio de construção (vazio = pode construir, ignorando slot e custo).

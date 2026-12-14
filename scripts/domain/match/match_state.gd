@@ -31,6 +31,16 @@ var participants: Array[ParticipantState] = []
 var weapons: Array[WeaponState] = []
 var projectiles: Array[ProjectileState] = []
 var dynamic_events: Array[DynamicEventState] = []
+var minor_bodies: Array[MinorBodyState] = []
+var ships: Array[ShipState] = []
+var diplomacy: DiplomacyState = DiplomacyState.new()
+## Modo de vitória e arena procedural (-1 = cenário fixo do catálogo).
+var mode_id: StringName = &"mode.duel.classic"
+var arena_seed: int = -1
+## objective_id -> participant_id de quem cumpriu primeiro.
+var objectives_done: Dictionary = {}
+## participant_id (String) -> {estatística: int} (somente primitivos).
+var stats: Dictionary = {}
 ## Primeira rodada em que um novo evento dinâmico pode ser sorteado.
 var next_event_round: int = 1
 var event_log: Array[DomainEvent] = []
@@ -147,13 +157,77 @@ func opponent_of(participant_id: StringName) -> ParticipantState:
 
 
 func planet_position(planet_id: StringName, tick: int, frac: float = 0.0) -> Vector2:
-	var p := get_planet(planet_id)
-	return OrbitalModel.position_at(get_orbit(p.orbit_id), star.position_uw, tick, frac)
+	return body_position(planet_id, tick, frac)
 
 
 func planet_velocity(planet_id: StringName, tick: int, frac: float = 0.0) -> Vector2:
-	var p := get_planet(planet_id)
-	return OrbitalModel.velocity_at(get_orbit(p.orbit_id), tick, frac)
+	return body_velocity(planet_id, tick, frac)
+
+
+func get_minor_body(id: StringName) -> MinorBodyState:
+	for b in minor_bodies:
+		if b.entity_id == id:
+			return b
+	return null
+
+
+func get_ship(id: StringName) -> ShipState:
+	for s in ships:
+		if s.entity_id == id:
+			return s
+	return null
+
+
+func orbit_of_body(id: StringName) -> OrbitState:
+	for o in orbits:
+		if o.orbiter_body_id == id:
+			return o
+	return null
+
+
+## Posição de qualquer corpo (estrela, planeta ou corpo menor) pela cadeia de órbitas.
+func body_position(id: StringName, tick: int, frac: float = 0.0) -> Vector2:
+	if id == star.entity_id:
+		return star.position_uw
+	var o := orbit_of_body(id)
+	if o == null:
+		return Vector2.ZERO
+	return OrbitalModel.position_at(o, body_position(o.parent_body_id, tick, frac), tick, frac)
+
+
+func body_velocity(id: StringName, tick: int, frac: float = 0.0) -> Vector2:
+	if id == star.entity_id:
+		return Vector2.ZERO
+	var o := orbit_of_body(id)
+	if o == null:
+		return Vector2.ZERO
+	return OrbitalModel.velocity_at(o, tick, frac) + body_velocity(o.parent_body_id, tick, frac)
+
+
+func body_radius(id: StringName) -> float:
+	if id == star.entity_id:
+		return star.radius_uw
+	var p := get_planet(id)
+	if p != null:
+		return p.radius_uw
+	var b := get_minor_body(id)
+	return b.radius_uw if b != null else 0.0
+
+
+func ships_of(participant_id: StringName) -> Array[ShipState]:
+	var out: Array[ShipState] = []
+	for s in ships:
+		if s.owner_participant_id == participant_id:
+			out.append(s)
+	return out
+
+
+func bodies_owned_by(participant_id: StringName) -> Array[MinorBodyState]:
+	var out: Array[MinorBodyState] = []
+	for b in minor_bodies:
+		if b.owner_participant_id == participant_id:
+			out.append(b)
+	return out
 
 
 func active_projectiles_of(participant_id: StringName) -> int:

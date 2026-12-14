@@ -15,3 +15,5 @@ exclusive_archetype_id = &"faction.archetype.logistics"
 ability_kind = &"ability.free_recycle"
 ability_value = 100
 ability_cooldown_rounds = 2
+build_rounds = 1
+integrity = 60

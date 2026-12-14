@@ -11,3 +11,5 @@ category = &"weapon"
 metal_cost = 40
 energy_cost = 5
 grants_weapon_id = &"weapon.unguided_rocket"
+build_rounds = 1
+integrity = 45

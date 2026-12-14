@@ -17,6 +17,11 @@ static func validate(s: MatchState, catalog: ContentCatalog) -> ValidationResult
 	if scenario == null:
 		r.add_error(&"ERR_BROKEN_REFERENCE", "match.scenario_id", s.scenario_id)
 		return r
+	if catalog.mode(s.mode_id) == null:
+		r.add_error(&"ERR_BROKEN_REFERENCE", "match.mode_id", s.mode_id)
+	for oid in s.objectives_done:
+		if catalog.objective(StringName(oid)) == null or s.get_participant(StringName(s.objectives_done[oid])) == null:
+			r.add_error(&"ERR_BROKEN_REFERENCE", "match.objectives_done", oid)
 	if s.turn_physics_ticks <= 0:
 		r.add_error(&"ERR_OUT_OF_RANGE", "match.turn_physics_ticks")
 	if s.simulation_tick < 0 or s.round_number < 1 or s.turn_number < 1 or s.state_revision < 0:
@@ -46,8 +51,11 @@ static func validate(s: MatchState, catalog: ContentCatalog) -> ValidationResult
 			r.add_error(&"ERR_UNKNOWN_ENUM", path + ".orbit_model")
 		if o.parent_body_id == o.orbiter_body_id:
 			r.add_error(&"ERR_ORBIT_CYCLE", path)
+		# Hierarquia: estrela -> planetas/corpos; planetas -> luas (sem ciclos, profundidade ≤ 2).
 		if o.parent_body_id != s.star.entity_id:
-			r.add_error(&"ERR_BROKEN_REFERENCE", path + ".parent_body_id")
+			var parent_planet := s.get_planet(o.parent_body_id)
+			if parent_planet == null or s.get_minor_body(o.orbiter_body_id) == null:
+				r.add_error(&"ERR_BROKEN_REFERENCE", path + ".parent_body_id")
 		r.check_positive(o.semi_major_axis_uw, path + ".semi_major_axis_uw")
 		r.check_range(o.eccentricity, 0.0, 0.0, path + ".eccentricity")
 		r.check_finite(o.mean_anomaly_at_epoch_rad, path + ".mean_anomaly_at_epoch_rad")
@@ -84,6 +92,8 @@ static func validate(s: MatchState, catalog: ContentCatalog) -> ValidationResult
 			var bal: int = p.wallet.balances[res_id]
 			if bal < 0 or bal > p.wallet.capacity:
 				r.add_error(&"ERR_OUT_OF_RANGE", path + ".wallet.balances." + String(res_id))
+		if p.craters.size() > 24:
+			r.add_error(&"ERR_LIMIT_REACHED", path + ".craters")
 		if p.structures.size() > p.build_slots:
 			r.add_error(&"ERR_LIMIT_REACHED", path + ".structures")
 		var slots := {}
@@ -96,6 +106,8 @@ static func validate(s: MatchState, catalog: ContentCatalog) -> ValidationResult
 			if st.planet_id != p.entity_id or st.slot_index < 0 or st.slot_index >= p.build_slots or slots.has(st.slot_index):
 				r.add_error(&"ERR_RELATION", "%s.structures[%d]" % [path, j])
 			slots[st.slot_index] = true
+			if st.integrity_max <= 0 or st.integrity < 0 or st.integrity > st.integrity_max or st.complete_round < 0:
+				r.add_error(&"ERR_OUT_OF_RANGE", "%s.structures[%d].integrity" % [path, j])
 			var sdef := catalog.structure(st.definition_id)
 			if sdef != null:
 				if sdef.max_per_planet > 0 and p.count_structure(sdef.definition_id) > sdef.max_per_planet:
@@ -144,7 +156,7 @@ static func validate(s: MatchState, catalog: ContentCatalog) -> ValidationResult
 			r.add_error(&"ERR_BROKEN_REFERENCE", "weapons[%d]" % i)
 			continue
 		var host := (planet_ids[w.planet_id] as PlanetState).get_structure(w.structure_id)
-		if host == null or catalog.structure(host.definition_id).grants_weapon_id != w.definition_id:
+		if host == null or not host.is_operational() or catalog.structure(host.definition_id).grants_weapon_id != w.definition_id:
 			r.add_error(&"ERR_RELATION", "weapons[%d].structure_id" % i)
 	for i in s.projectiles.size():
 		var pr := s.projectiles[i]
@@ -163,6 +175,38 @@ static func validate(s: MatchState, catalog: ContentCatalog) -> ValidationResult
 		add_id.call(e.entity_id, "dynamic_events[%d].entity_id" % i)
 		if not catalog.has_definition_of(e.definition_id, DynamicEventDefinition) or e.start_round > e.end_round or e.announced_round > e.start_round:
 			r.add_error(&"ERR_BROKEN_REFERENCE", "dynamic_events[%d]" % i)
+	for i in s.minor_bodies.size():
+		var b := s.minor_bodies[i]
+		var path := "minor_bodies[%d]" % i
+		add_id.call(b.entity_id, path + ".entity_id")
+		var bdef := catalog.minor_body(b.definition_id)
+		if bdef == null or bdef.kind != b.kind:
+			r.add_error(&"ERR_BROKEN_REFERENCE", path + ".definition_id")
+		if not orbit_by_id.has(b.orbit_id) or (orbit_by_id[b.orbit_id] as OrbitState).orbiter_body_id != b.entity_id:
+			r.add_error(&"ERR_BROKEN_REFERENCE", path + ".orbit_id")
+		r.check_non_negative(b.mass_um, path + ".mass_um")
+		r.check_positive(b.radius_uw, path + ".radius_uw")
+		if b.is_claimed() and (not participant_ids.has(b.owner_participant_id) or b.outpost_integrity <= 0):
+			r.add_error(&"ERR_RELATION", path + ".owner_participant_id")
+		if not b.is_claimed() and b.control_streak != 0:
+			r.add_error(&"ERR_RELATION", path + ".outpost")
+	for i in s.ships.size():
+		var sh := s.ships[i]
+		var path := "ships[%d]" % i
+		add_id.call(sh.entity_id, path + ".entity_id")
+		if catalog.ship(sh.definition_id) == null or not participant_ids.has(sh.owner_participant_id) or not planet_ids.has(sh.origin_planet_id):
+			r.add_error(&"ERR_BROKEN_REFERENCE", path)
+		if s.get_planet(sh.target_body_id) == null and s.get_minor_body(sh.target_body_id) == null:
+			r.add_error(&"ERR_BROKEN_REFERENCE", path + ".target_body_id")
+		if sh.arrival_round <= sh.launch_round or sh.arrival_tick < sh.launch_tick:
+			r.add_error(&"ERR_OUT_OF_RANGE", path + ".arrival")
+		r.check_vector(sh.start_uw, path + ".start_uw")
+		r.check_vector(sh.end_uw, path + ".end_uw")
+	var d := s.diplomacy
+	if not [DiplomacyState.RELATION_WAR, DiplomacyState.RELATION_TRUCE].has(d.relation):
+		r.add_error(&"ERR_UNKNOWN_ENUM", "diplomacy.relation", d.relation)
+	if d.has_pending() and not participant_ids.has(d.pending_from):
+		r.add_error(&"ERR_BROKEN_REFERENCE", "diplomacy.pending_from")
 	var serial_ok := true
 	for id in ids:
 		var t := String(id)

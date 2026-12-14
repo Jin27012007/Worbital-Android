@@ -11,9 +11,14 @@ const EFFECT_ENERGY_PER_REACTOR: StringName = &"economy.energy_per_producer_bonu
 const EFFECT_PREVIEW_HORIZON: StringName = &"sensor.preview_horizon_bonus"
 const EFFECT_INTERCEPT_CHARGES: StringName = &"defense.intercept_charges_bonus"
 const EFFECT_UNLOCK_STRUCTURE: StringName = &"unlock.structure"
+const EFFECT_EXPLOSIVE_DAMAGE_BONUS: StringName = &"combat.explosive_damage_bonus"
+const EFFECT_STRUCTURE_ARMOR: StringName = &"defense.structure_armor_pct"
+const EFFECT_SHIP_SPEED: StringName = &"logistics.ship_speed_pct"
+const EFFECT_EXTRACTION_BONUS: StringName = &"logistics.extraction_bonus"
 const KNOWN_EFFECTS: Array[StringName] = [EFFECT_KINETIC_DAMAGE_BONUS, EFFECT_ENERGY_DAMAGE_BONUS,
 	EFFECT_SHIELD_MAX_BONUS, EFFECT_METAL_PER_MINE, EFFECT_ENERGY_PER_REACTOR, EFFECT_PREVIEW_HORIZON,
-	EFFECT_INTERCEPT_CHARGES, EFFECT_UNLOCK_STRUCTURE]
+	EFFECT_INTERCEPT_CHARGES, EFFECT_UNLOCK_STRUCTURE, EFFECT_EXPLOSIVE_DAMAGE_BONUS, EFFECT_STRUCTURE_ARMOR,
+	EFFECT_SHIP_SPEED, EFFECT_EXTRACTION_BONUS]
 const BRANCHES: Array[StringName] = [&"industry", &"energy", &"artillery", &"defense"]
 
 @export var branch: StringName = &"artillery"

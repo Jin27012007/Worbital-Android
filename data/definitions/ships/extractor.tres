@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ShipDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/ship_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"ship.extractor"
+name_key = &"content.ship.extractor.name"
+description_key = &"content.ship.extractor.desc"
+role = &"extractor"
+metal_cost = 30
+energy_cost = 10
+speed_uw_per_round = 200.0
+required_structure_id = &"structure.orbital_dock"
+max_active_per_owner = 2

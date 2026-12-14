@@ -6,12 +6,18 @@ extends RefCounted
 
 
 ## `archetypes`: índice de ordem do participante (int) -> definition_id de FactionArchetype.
-static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: int, archetypes: Dictionary = {}) -> MatchState:
-	var scenario := catalog.scenario(scenario_id)
+## `options`: mode_id, arena_seed, ai_profile_id, bonus_metal, bonus_crystal, bonus_techs (aplicados ao humano).
+static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: int, archetypes: Dictionary = {},
+		options: Dictionary = {}) -> MatchState:
+	var arena_seed := int(options.get("arena_seed", -1))
+	var scenario := ArenaGenerator.resolve(catalog, scenario_id, arena_seed)
 	assert(scenario != null, "cenário inexistente")
 	var s := MatchState.new()
 	s.match_id = StringName("match_%d" % root_seed)
 	s.scenario_id = scenario_id
+	s.arena_seed = arena_seed
+	s.mode_id = StringName(options.get("mode_id", "mode.duel.classic"))
+	assert(catalog.mode(s.mode_id) != null, "modo inexistente")
 	s.root_seed = root_seed
 	s.turn_physics_ticks = scenario.turn_physics_ticks
 
@@ -38,6 +44,7 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 	system.body_ids.append(star.entity_id)
 
 	var order := 0
+	var planet_ids: Array[StringName] = []
 	for setup in scenario.planet_setups():
 		var pdef := catalog.planet(setup.planet_definition_id)
 		var planet := PlanetState.new()
@@ -85,9 +92,14 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 		part.home_planet_id = planet.entity_id
 		part.turn_order_index = order
 		part.ai_profile_id = setup.ai_profile_id
+		if part.is_ai() and options.has("ai_profile_id"):
+			part.ai_profile_id = StringName(options["ai_profile_id"])
+		for cat in ScoreRules.CATEGORIES:
+			part.score[cat] = 0
 		faction.participant_id = part.entity_id
 
 		s.planets.append(planet)
+		planet_ids.append(planet.entity_id)
 		s.orbits.append(orbit)
 		s.factions.append(faction)
 		s.participants.append(part)
@@ -97,10 +109,41 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 		for sid in catalog.faction(faction.definition_id).starting_structure_ids:
 			install_structure(s, catalog, scenario, planet, catalog.structure(StringName(sid)), slot)
 			slot += 1
+		# Consequências de campanha (somente para o lado humano, com limite).
+		if not part.is_ai():
+			planet.wallet.balances[EconomyRules.METAL] = int(planet.wallet.balances[EconomyRules.METAL]) + int(options.get("bonus_metal", 0))
+			planet.wallet.balances[EconomyRules.CRYSTAL] = int(planet.wallet.balances[EconomyRules.CRYSTAL]) + int(options.get("bonus_crystal", 0))
+			for tid in options.get("bonus_techs", []):
+				if catalog.technology(StringName(tid)) != null and not planet.research.has_completed(StringName(tid)):
+					planet.research.completed.append(StringName(tid))
 		EconomyRules.recompute_derived(catalog, s, planet, scenario)
 		planet.combat.shield = planet.combat.shield_max
 		planet.combat.intercept_charges = EconomyRules.intercept_charges_for(catalog, planet)
 		order += 1
+	# Corpos menores: luas orbitam planetas; asteroides e planetoides orbitam a estrela.
+	for bs in scenario.body_setups():
+		var bdef := catalog.minor_body(bs.body_definition_id)
+		var body := MinorBodyState.new()
+		body.entity_id = s.allocate_entity_id()
+		body.definition_id = bdef.definition_id
+		body.kind = bdef.kind
+		body.mass_um = bdef.base_mass_um
+		body.radius_uw = bdef.base_radius_uw
+		var orbit := OrbitState.new()
+		orbit.entity_id = s.allocate_entity_id()
+		var pi := bs.parent_planet_index()
+		orbit.parent_body_id = planet_ids[pi] if pi >= 0 else star.entity_id
+		orbit.orbiter_body_id = body.entity_id
+		orbit.semi_major_axis_uw = bs.orbit_radius_uw
+		orbit.period_ticks = bs.period_ticks
+		orbit.mean_anomaly_at_epoch_rad = bs.initial_phase_rad
+		body.orbit_id = orbit.entity_id
+		s.minor_bodies.append(body)
+		s.orbits.append(orbit)
+		system.body_ids.append(body.entity_id)
+	for planet in s.planets:
+		EconomyRules.recompute_derived(catalog, s, planet, scenario)
+		planet.combat.shield = planet.combat.shield_max
 	s.rng_states["scenario_layout"] = rng.state
 	var events_rng := RandomNumberGenerator.new()
 	events_rng.seed = hash("dynamic_events:%d" % root_seed)
@@ -112,8 +155,9 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 
 ## Instala uma estrutura num slot livre (custo já pago ou concessão inicial). Estruturas de arma
 ## criam a instância de arma correspondente; atributos derivados são recalculados.
+## `build_rounds` > 0: a estrutura entra em obra e só opera após concluída (sem arma até lá).
 static func install_structure(s: MatchState, catalog: ContentCatalog, scenario: ScenarioDefinition,
-		planet: PlanetState, sdef: StructureDefinition, slot: int) -> StructureState:
+		planet: PlanetState, sdef: StructureDefinition, slot: int, build_rounds: int = 0) -> StructureState:
 	var st := StructureState.new()
 	st.entity_id = s.allocate_entity_id()
 	st.definition_id = sdef.definition_id
@@ -121,17 +165,28 @@ static func install_structure(s: MatchState, catalog: ContentCatalog, scenario: 
 	st.slot_index = slot
 	st.built_at_tick = s.simulation_tick
 	st.ability_ready_round = s.round_number + 1
+	st.integrity_max = sdef.integrity
+	# Em obra a estrutura é mais frágil (metade da integridade até concluir).
+	@warning_ignore("integer_division")
+	st.integrity = sdef.integrity if build_rounds <= 0 else maxi(1, sdef.integrity / 2)
+	st.complete_round = 0 if build_rounds <= 0 else s.round_number + build_rounds
 	planet.structures.append(st)
 	planet.structures.sort_custom(func(a, b): return a.slot_index < b.slot_index)
-	if sdef.is_weapon():
-		var w := WeaponState.new()
-		w.entity_id = s.allocate_entity_id()
-		w.definition_id = sdef.grants_weapon_id
-		w.planet_id = planet.entity_id
-		w.structure_id = st.entity_id
-		w.ready_round = s.round_number
-		s.weapons.append(w)
-	if sdef.is_interceptor():
-		planet.combat.intercept_charges += sdef.intercept_charges_per_round
+	if st.is_complete():
+		if sdef.is_weapon():
+			create_weapon(s, planet, st, sdef)
+		if sdef.is_interceptor():
+			planet.combat.intercept_charges += sdef.intercept_charges_per_round
 	EconomyRules.recompute_derived(catalog, s, planet, scenario)
 	return st
+
+
+static func create_weapon(s: MatchState, planet: PlanetState, st: StructureState, sdef: StructureDefinition) -> WeaponState:
+	var w := WeaponState.new()
+	w.entity_id = s.allocate_entity_id()
+	w.definition_id = sdef.grants_weapon_id
+	w.planet_id = planet.entity_id
+	w.structure_id = st.entity_id
+	w.ready_round = s.round_number
+	s.weapons.append(w)
+	return w

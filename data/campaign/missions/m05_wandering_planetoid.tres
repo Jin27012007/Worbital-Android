@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MissionDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/mission_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"mission.m05_wandering_planetoid"
+context_key = &"content.mission.m05.context"
+briefing_key = &"content.mission.m05.briefing"
+restrictions_key = &"content.mission.m05.restrictions"
+name_key = &"content.mission.m05.name"
+description_key = &"content.mission.m05.desc"
+scenario_id = &"scenario.duel.belt"
+mode_id = &"mode.duel.control"
+ai_archetype_id = &"faction.archetype.belligerent"
+ai_profile_id = &"ai.profile.veteran"
+match_seed = 505
+requires_mission_ids = PackedStringArray("mission.m03_sentinel_moon")

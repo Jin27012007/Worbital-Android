@@ -13,3 +13,5 @@ energy_cost = 10
 produces_resource_id = &"resource.crystal"
 production_per_round = 2
 required_structure_id = &"structure.basic_mine"
+build_rounds = 1
+integrity = 40

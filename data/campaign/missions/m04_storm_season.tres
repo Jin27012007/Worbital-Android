@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="MissionDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/mission_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"mission.m04_storm_season"
+context_key = &"content.mission.m04.context"
+briefing_key = &"content.mission.m04.briefing"
+restrictions_key = &"content.mission.m04.restrictions"
+name_key = &"content.mission.m04.name"
+description_key = &"content.mission.m04.desc"
+scenario_id = &"scenario.duel.storm"
+mode_id = &"mode.duel.classic"
+ai_archetype_id = &"faction.archetype.energetic"
+match_seed = 404
+requires_mission_ids = PackedStringArray("mission.m02_iron_belt")
+optional = true
+reward_starting_metal = 10

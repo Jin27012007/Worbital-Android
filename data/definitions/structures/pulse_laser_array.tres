@@ -14,3 +14,5 @@ crystal_cost = 8
 grants_weapon_id = &"weapon.pulse_laser"
 required_technology_id = &"technology.energy.pulse_laser_1"
 tags = PackedStringArray("weapon.advanced")
+build_rounds = 2
+integrity = 45

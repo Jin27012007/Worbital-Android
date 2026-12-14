@@ -15,3 +15,5 @@ metal_cost = 4
 min_speed_uw_s = 70.0
 max_speed_uw_s = 240.0
 projectile_lifetime_ticks = 900
+drag_factor = 1.0
+ammo_ids = PackedStringArray("ammo.kinetic.standard", "ammo.kinetic.piercing", "ammo.kinetic.explosive")
