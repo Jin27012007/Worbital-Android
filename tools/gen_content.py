@@ -338,6 +338,7 @@ mode("points", "mode.duel.points", "points", victory_kind="points", max_rounds=2
      objective_ids=["objective.first_core_hit", "objective.claim_asteroid", "objective.claim_planetoid", "objective.research_tier2", "objective.destroy_weapon", "objective.hold_two_bodies"])
 mode("control", "mode.duel.control", "control", victory_kind="control", control_rounds_to_win=6,
      objective_ids=["objective.claim_planetoid", "objective.first_core_hit", "objective.hold_two_bodies"])
+mode("free", "mode.free_combat", "free", victory_kind="core", max_rounds=999, free_fire=True, full_arsenal=True)
 
 # ============================================================ IA
 def ai(file, did, key, **kw):

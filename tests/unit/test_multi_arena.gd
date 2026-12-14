@@ -138,3 +138,51 @@ func test_ai_free_for_all_runs_without_rejections() -> void:
 		if e.event_type == &"projectile.impact_resolved" and s.owner_participant_of_planet(e.target_entity_id) != null:
 			targets[e.target_entity_id] = true
 	check(targets.size() >= 2, "a IA atinge mais de um planeta (%d)" % targets.size())
+
+
+# ---------------------------------------------------------------- Combate livre
+
+func _free(seed: int = 4, participants: int = 2, archetypes: Dictionary = BOTH_ARMED) -> MatchSession:
+	var opts := {"mode_id": "mode.free_combat"}
+	if participants != 2:
+		opts["participants"] = participants
+	return new_session(seed, archetypes, &"scenario.duel.two_planets", opts)
+
+
+func test_free_combat_full_arsenal_and_all_ammo() -> void:
+	var session := _free(4, 2, {0: &"faction.archetype.industrial", 1: &"faction.archetype.belligerent"})
+	var s := session.state
+	for part in s.participants:
+		var defs := {}
+		for w in s.weapons_of_planet(part.home_planet_id):
+			defs[w.definition_id] = true
+		check_eq(defs.size(), 5, "cinco armas instaladas (%s)" % part.entity_id)
+	var w := s.weapons_of_planet(s.participants[0].home_planet_id)[0]
+	check_eq(session.available_ammo(w.entity_id).size(), catalog.weapon(w.definition_id).ammo_ids.size(), "todas as munições")
+	check_eq(session.max_rounds(), MatchModeDefinition.UNLIMITED_ROUNDS, "sem limite de rodadas")
+
+
+func test_free_combat_fire_costs_nothing() -> void:
+	var session := _free()
+	var s := session.state
+	var planet := s.home_planet(s.active_participant().entity_id)
+	var before := planet.wallet.balances.duplicate()
+	var payload := fire_payload(session, 0.5, 0.7)
+	payload["ammo_id"] = "ammo.kinetic.piercing"
+	var w := s.get_weapon(StringName(payload["weapon_instance_id"]))
+	if not catalog.weapon(w.definition_id).ammo_ids.has("ammo.kinetic.piercing"):
+		payload.erase("ammo_id")
+	var r := session.submit(cmd(session, GameCommand.FIRE, payload))
+	check(r.accepted, "disparo aceito: %s" % r.error_code)
+	for rid in before:
+		check(int(planet.wallet.get_balance(rid)) >= int(before[rid]), "não gastou %s" % rid)
+
+
+func test_free_combat_ai_match_with_three() -> void:
+	var session := _free(13, 3, FOUR)
+	run_ai_turns(session, 30)
+	var fired := 0
+	for e in session.state.event_log:
+		if e.event_type == &"projectile.spawned":
+			fired += 1
+	check(fired >= 10, "IA dispara livremente (%d)" % fired)

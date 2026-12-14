@@ -124,6 +124,16 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 		for sid in catalog.faction(faction.definition_id).starting_structure_ids:
 			install_structure(s, catalog, scenario, planet, catalog.structure(StringName(sid)), slot)
 			slot += 1
+		# Combate livre: arsenal completo (uma estrutura de cada arma, enquanto houver slot).
+		if catalog.mode(s.mode_id).full_arsenal:
+			for sid in catalog.ids_of(StructureDefinition):
+				var sdef := catalog.structure(sid)
+				if not sdef.is_weapon() or not String(sdef.exclusive_archetype_id).is_empty() or planet.has_structure(sid):
+					continue
+				var free := planet.free_slot_index()
+				if free < 0:
+					break
+				install_structure(s, catalog, scenario, planet, sdef, free)
 		# Consequências de campanha (somente para o lado humano, com limite).
 		if not part.is_ai():
 			planet.wallet.balances[EconomyRules.METAL] = int(planet.wallet.balances[EconomyRules.METAL]) + int(options.get("bonus_metal", 0))

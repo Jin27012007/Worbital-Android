@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MatchModeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/match_mode_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"mode.free_combat"
+name_key = &"content.mode.free.name"
+description_key = &"content.mode.free.desc"
+victory_kind = &"core"
+max_rounds = 999
+free_fire = true
+full_arsenal = true

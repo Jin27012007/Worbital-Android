@@ -435,7 +435,8 @@ func _refresh_hud() -> void:
 		who = "Simulando…"
 	elif mode == Mode.FINISHED:
 		who = "Partida encerrada"
-	hud.top_label.text = "Rodada %d/%d · %s" % [s.round_number, session.max_rounds(), who]
+	var limit := "" if session.max_rounds() >= MatchModeDefinition.UNLIMITED_ROUNDS else "/%d" % session.max_rounds()
+	hud.top_label.text = "Rodada %d%s · %s" % [s.round_number, limit, who]
 	var prod := EconomyRules.production_for(cat, s, me, session.scenario)
 	var parts: PackedStringArray = []
 	for rid in EconomyRules.SLICE_RESOURCES:

@@ -13,6 +13,13 @@ const VICTORY_KINDS: Array[StringName] = [VICTORY_CORE, VICTORY_POINTS, VICTORY_
 @export var max_rounds: int = 0
 @export var control_rounds_to_win: int = 6
 @export var objective_ids: PackedStringArray = PackedStringArray()
+## Combate livre: disparos sem custo de Energia/Metal/Cristal (munições incluídas).
+@export var free_fire: bool = false
+## Combate livre: todas as estruturas de arma instaladas no início e todas as munições liberadas.
+@export var full_arsenal: bool = false
+
+## Limite de rodadas tratado como "sem limite" na interface.
+const UNLIMITED_ROUNDS: int = 999
 
 
 func expected_namespace() -> String:

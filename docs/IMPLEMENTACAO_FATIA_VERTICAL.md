@@ -393,6 +393,19 @@ Ferramenta visual: `tests/tools/screenshot_custom.gd`.
 - A campanha continua 1×1.
 - Com 5 participantes, cada IA decide em sequência (cerca de 200–400 ms cada no desktop); o tempo no navegador e no Android ainda não foi medido.
 
+### 10.1 Modo combate livre
+
+![Combate livre](img/combate_livre.png)
+
+Novo modo `mode.free_combat` ("Combate livre"), escolhido no campo **Modo** da escaramuça e combinável com qualquer mapa e com a quantidade de inimigos e de planetas.
+
+- **Arsenal completo:** cada planeta com dono começa com uma estrutura de cada arma comum (canhão, canhão pesado, foguete, míssil, laser), além das iniciais do arquétipo, enquanto houver slot. As exclusivas de arquétipo ficam de fora. Todas as munições já vêm liberadas.
+- **Disparos sem custo:** a regra está em `EconomyRules.fire_costs_with_ammo`. Recargas das armas (`cooldown_rounds`) e o limite de projéteis ativos continuam valendo, assim como a dispersão.
+- **Sem limite de rodadas:** `max_rounds` 999, e a interface mostra só "Rodada N". Vence quem destruir os núcleos inimigos.
+- **Sem objetivos secundários.** Economia, obras, reparos, pesquisa e eventos seguem normais.
+
+Campos novos em `MatchModeDefinition`: `free_fire` e `full_arsenal`. Os testes (3) verificam as cinco armas e todas as munições, o disparo sem gasto e uma partida IA × IA com 3 participantes.
+
 ## 11. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).

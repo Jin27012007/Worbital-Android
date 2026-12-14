@@ -91,6 +91,12 @@ static func structure_costs(catalog: ContentCatalog, state: MatchState, planet: 
 	return out
 
 
+## Modo de combate livre ativo (disparos sem custo).
+static func is_free_fire(catalog: ContentCatalog, state: MatchState) -> bool:
+	var m := catalog.mode(state.mode_id)
+	return m != null and m.free_fire
+
+
 static func fire_costs(catalog: ContentCatalog, state: MatchState, planet: PlanetState, wdef: WeaponDefinition) -> Dictionary:
 	var metal := apply_pct(wdef.metal_cost, mod(catalog, state, planet, FactionArchetype.MOD_FIRE_METAL))
 	var energy := wdef.energy_cost
@@ -286,6 +292,8 @@ static func recompute_derived(catalog: ContentCatalog, state: MatchState, planet
 
 ## Custo de disparo com munição (soma os extras da munição; Cristal só se houver).
 static func fire_costs_with_ammo(catalog: ContentCatalog, state: MatchState, planet: PlanetState, wdef: WeaponDefinition, ammo: AmmoDefinition) -> Dictionary:
+	if is_free_fire(catalog, state):
+		return {METAL: 0, ENERGY: 0}
 	var out := fire_costs(catalog, state, planet, wdef)
 	if ammo != null:
 		out[METAL] = int(out[METAL]) + ammo.extra_metal_cost

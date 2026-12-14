@@ -19,7 +19,7 @@ var _seed: SpinBox
 var _map_hint: Label
 var _enemies: SpinBox
 var _planets: SpinBox
-const MODES: Array[StringName] = [&"mode.duel.classic", &"mode.duel.points", &"mode.duel.control"]
+const MODES: Array[StringName] = [&"mode.duel.classic", &"mode.duel.points", &"mode.duel.control", &"mode.free_combat"]
 const DIFFICULTIES: Array[StringName] = [&"ai.profile.trainee", &"ai.profile.standard", &"ai.profile.veteran"]
 
 

@@ -13,12 +13,12 @@ Jogo original de estratégia espacial e artilharia orbital, planejado para Andro
   - 6 arquétipos planetários e 6 planetas com ficha física (composição, atmosfera, gravidade, campo magnético, rotação).
   - Armas instaladas por estruturas (5 armas, 3 munições, dispersão conhecida e reproduzível por seed); dano localizado por slot com estados de estrutura, crateras, obras com tempo e reparo de estruturas.
   - Luas, asteroides e planetoide com postos de extração; sondas e extratores com rota e ETA.
-  - Duelo clássico, por pontos e de controle, com pontuação pública e objetivos secundários.
+  - Duelo clássico, por pontos, de controle e combate livre (arsenal completo, disparos sem custo, sem limite de rodadas), com pontuação pública e objetivos secundários.
   - 7 eventos dinâmicos e trégua diplomática.
   - Escaramuça customizável: 1 a 4 inimigos (todos contra todos) e até 7 planetas, com planetas neutros.
   - Arena procedural determinística por seed e campanha de 5 missões com consequências limitadas.
   - IA por utilidade com percepção de ameaças e 3 dificuldades.
-  - Save versionado (v3) com SHA-256 e backup; 98 testes automatizados headless.
+  - Save versionado (v3) com SHA-256 e backup; 101 testes automatizados headless.
   - Simulador de balanceamento IA × IA em lote (`tests/tools/balance.gd`).
   - Detalhes e decisões em [Implementação da Fatia Vertical](docs/IMPLEMENTACAO_FATIA_VERTICAL.md) (§9: balanceamento desta iteração; §10: partida customizada; §11.1: o que falta do planejamento).
 - **Ainda não validado:** execução em aparelho Android real (a exportação exige SDK e templates instalados localmente) e balanceamento com pessoas (as simulações IA × IA estão em §9).

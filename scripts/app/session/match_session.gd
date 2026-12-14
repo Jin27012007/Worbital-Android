@@ -80,7 +80,7 @@ func available_ammo(weapon_id: StringName) -> Array[StringName]:
 	var planet := state.get_planet(w.planet_id)
 	for aid in catalog.weapon(w.definition_id).ammo_ids:
 		var a := catalog.ammo(StringName(aid))
-		if String(a.required_technology_id).is_empty() or planet.research.has_completed(a.required_technology_id):
+		if (mode != null and mode.full_arsenal) or String(a.required_technology_id).is_empty() or planet.research.has_completed(a.required_technology_id):
 			out.append(a.definition_id)
 	return out
 
@@ -478,7 +478,7 @@ func _apply(cmd: GameCommand) -> void:
 			var planet := state.get_planet(weapon.planet_id)
 			var ammo := catalog.ammo(StringName(p.get("ammo_id", "")))
 			var costs := EconomyRules.fire_costs_with_ammo(catalog, state, planet, wdef, ammo)
-			if wdef.metal_cost > 0 and int(costs[EconomyRules.METAL]) == 0:
+			if wdef.metal_cost > 0 and int(costs[EconomyRules.METAL]) == 0 and not EconomyRules.is_free_fire(catalog, state):
 				_consume_ability(planet, StructureDefinition.ABILITY_FREE_SHOT_METAL)
 			planet.wallet.debit(costs)
 			weapon.ready_round = state.round_number + 1 + wdef.cooldown_rounds

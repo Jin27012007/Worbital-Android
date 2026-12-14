@@ -228,6 +228,8 @@ const TABLE: Dictionary = {
 	"content.objective.hold_two_bodies.name": "Rede de postos",
 	"content.objective.hold_two_bodies.desc": "Mantenha dois corpos ocupados ao mesmo tempo",
 	# Modos
+	"content.mode.free.name": "Combate livre",
+	"content.mode.free.desc": "Arsenal completo desde o início, disparos sem custo e sem limite de rodadas: vence quem destruir os núcleos inimigos.",
 	"content.mode.classic.name": "Duelo clássico",
 	"content.mode.classic.desc": "Vence quem destruir o núcleo inimigo; no limite de rodadas desempata núcleo, escudo e pontuação.",
 	"content.mode.points.name": "Duelo por pontos",
