@@ -19,6 +19,8 @@ var _cmd_counter: int = 0
 var _human_id: StringName
 var _ai_delay: float = 0.0
 var _weapon_id: StringName = &""
+var _ammo_id: StringName = &""
+var _result_shown: bool = false
 var _surrender_armed_until: float = -1.0
 var _clock: float = 0.0
 
@@ -57,6 +59,12 @@ func _ready() -> void:
 	hud.menu_requested.connect(_on_menu)
 	hud.skip_requested.connect(_skip_playback)
 	hud.new_match_requested.connect(func(): AppState.go_to_archetype_select())
+	hud.campaign_requested.connect(func(): AppState.go_to_campaign())
+	hud.ammo_selected.connect(func(aid): _ammo_id = aid; _refresh_preview())
+	hud.launch_requested.connect(_on_launch)
+	hud.structure_repair_requested.connect(func(sid): _submit(GameCommand.REPAIR, {"planet_id": String(view.aim_planet_id), "structure_id": String(sid)}))
+	hud.diplomacy_requested.connect(_on_diplomacy)
+	hud.fleet_target_changed_signal.connect(_refresh_hud)
 	hud.camera_orbit_requested.connect(func(dy, dp): view.orbit_camera(dy, dp))
 	hud.camera_reset_requested.connect(func(): view.reset_camera())
 
@@ -73,6 +81,12 @@ func _ready() -> void:
 	var enemy_arch := session.catalog.faction(s.archetype_id_of_planet(enemy.entity_id))
 	_append_log("[color=#8cf]Partida %s · seed %d[/color]" % [s.match_id, s.root_seed])
 	_append_log("Você: [b]%s[/b] · IA: [b]%s[/b]" % [Loc.t(arch.name_key), Loc.t(enemy_arch.name_key)])
+	_append_log("Modo: [b]%s[/b] — %s" % [Loc.t(session.mode.name_key), Loc.t(session.mode.description_key)])
+	if s.arena_seed >= 0:
+		_append_log("Arena procedural · seed %d" % s.arena_seed)
+	var mission := AppState.active_mission()
+	if mission != null:
+		_append_log("[color=#c9f]Missão: %s[/color]" % Loc.t(mission.name_key))
 	if s.weapons_of_planet(my_planet.entity_id).is_empty():
 		_append_log("[color=#fc6]Seu planeta começa sem arma: construa uma na aba Construir.[/color]")
 	_enter_next_mode()
@@ -115,6 +129,17 @@ func _process(delta: float) -> void:
 func _run_ai() -> void:
 	var actor := session.state.active_participant()
 	var t0 := Time.get_ticks_msec()
+	var f := SimpleAI.decide_free(session, actor.entity_id)
+	if not f.is_empty():
+		var fres := session.submit(GameCommand.create(session.state, actor.entity_id, f["command_type"], f["payload"],
+			StringName("ai_free_t%d" % session.state.turn_number)))
+		if fres.accepted:
+			_append_log("[color=#f98]IA:[/color] " + _command_label(f["command_type"], f["payload"]))
+			for e in fres.events:
+				_log_event(e)
+		if session.state.is_finished():
+			_enter_next_mode()
+			return
 	var d := SimpleAI.decide(session, actor.entity_id)
 	var cmd := GameCommand.create(session.state, actor.entity_id, d["command_type"], d["payload"],
 		StringName("ai_t%d" % session.state.turn_number))
@@ -138,6 +163,11 @@ func _submit(type: StringName, payload: Dictionary) -> void:
 		hud.toast("Ação recusada: " + Loc.t(res.error_code))
 		return
 	_append_log("[color=#9f9]Você:[/color] " + label)
+	if GameCommand.FREE_TYPES.has(type):
+		for e in res.events:
+			_log_event(e)
+		_refresh_hud()
+		return
 	_after_result(res)
 
 
@@ -218,7 +248,14 @@ func _ensure_weapon_selection() -> void:
 
 func _on_weapon_selected(id: StringName) -> void:
 	_weapon_id = id
+	_ammo_id = &""
 	_refresh_preview()
+
+
+func _valid_ammo() -> StringName:
+	if _weapon_id.is_empty() or String(_ammo_id).is_empty():
+		return &""
+	return _ammo_id if session.available_ammo(_weapon_id).has(_ammo_id) else &""
 
 
 func _on_aim_from_view(angle: float, power: float) -> void:
@@ -243,17 +280,21 @@ func _refresh_preview() -> void:
 		_refresh_hud()
 		return
 	view.aim_weapon_definition_id = session.state.get_weapon(_weapon_id).definition_id
-	view.preview = session.preview_fire(view.aim_planet_id, view.aim_angle, view.aim_power, _enemy_planet_id(), false, _weapon_id)
+	view.preview = session.preview_fire(view.aim_planet_id, view.aim_angle, view.aim_power, _enemy_planet_id(), false, _weapon_id, _valid_ammo())
 	var p := view.preview
 	var txt := ""
 	match p.outcome:
 		TrajectoryResult.Outcome.HIT:
 			var planet := session.state.get_planet(p.hit_body_id)
+			var body := session.state.get_minor_body(p.hit_body_id)
 			if planet != null:
 				var name := Loc.def_name(session.catalog, planet.definition_id)
 				txt = "Impacto previsto: %s em %.1fs" % [name, p.flight_seconds()]
 				if planet.entity_id == view.aim_planet_id:
 					txt += "  (CUIDADO: seu planeta!)"
+			elif body != null:
+				txt = "Impacto em %s em %.1fs%s" % [Loc.def_name(session.catalog, body.definition_id), p.flight_seconds(),
+					" (posto inimigo)" if body.is_claimed() and body.owner_participant_id != _human_id else ""]
 			else:
 				txt = "Impacto na estrela em %.1fs" % p.flight_seconds()
 		TrajectoryResult.Outcome.HORIZON:
@@ -265,13 +306,19 @@ func _refresh_preview() -> void:
 	var wdef := session.catalog.weapon(view.aim_weapon_definition_id)
 	if wdef.interceptable:
 		txt += " · interceptável"
+	if wdef.drag_factor > 0.0:
+		txt += " · sofre arrasto atmosférico"
 	hud.preview_label.text = txt
 	_refresh_hud()
 
 
 func _fire_payload() -> Dictionary:
-	return {"weapon_instance_id": String(_weapon_id), "origin_entity_id": String(view.aim_planet_id),
+	var d := {"weapon_instance_id": String(_weapon_id), "origin_entity_id": String(view.aim_planet_id),
 		"angle_rad": view.aim_angle, "power": view.aim_power, "target_hint_id": String(_enemy_planet_id())}
+	var ammo := _valid_ammo()
+	if not String(ammo).is_empty():
+		d["ammo_id"] = String(ammo)
+	return d
 
 
 func _on_fire() -> void:
@@ -285,6 +332,18 @@ func _on_build(sid: StringName) -> void:
 	var planet := session.state.get_planet(view.aim_planet_id)
 	_submit(GameCommand.BUILD, {"planet_id": String(planet.entity_id), "structure_definition_id": String(sid),
 		"slot_id": planet.free_slot_index()})
+
+
+func _on_launch(shid: StringName, target: StringName) -> void:
+	if String(target).is_empty():
+		hud.toast("Escolha um destino")
+		return
+	_submit(GameCommand.LAUNCH_SHIP, {"planet_id": String(view.aim_planet_id), "ship_definition_id": String(shid),
+		"target_body_id": String(target)})
+
+
+func _on_diplomacy(type: StringName, payload: Dictionary) -> void:
+	_submit(type, payload)
 
 
 func _on_surrender() -> void:
@@ -347,7 +406,7 @@ func _refresh_hud() -> void:
 		who = "Simulando…"
 	elif mode == Mode.FINISHED:
 		who = "Partida encerrada"
-	hud.top_label.text = "Rodada %d/%d · %s" % [s.round_number, session.scenario.max_rounds, who]
+	hud.top_label.text = "Rodada %d/%d · %s" % [s.round_number, session.max_rounds(), who]
 	var prod := EconomyRules.production_for(cat, s, me, session.scenario)
 	var parts: PackedStringArray = []
 	for rid in EconomyRules.SLICE_RESOURCES:
@@ -359,6 +418,8 @@ func _refresh_hud() -> void:
 	_refresh_build(me)
 	_refresh_research(me)
 	_refresh_planet_tab(me, enemy)
+	_refresh_fleet(me)
+	_refresh_score(me)
 
 
 func _refresh_actions(me: PlanetState) -> void:
@@ -382,19 +443,45 @@ func _refresh_actions(me: PlanetState) -> void:
 		b.button_pressed = w.entity_id == _weapon_id
 		var ready := s.round_number >= w.ready_round
 		var state_txt := "pronta" if ready else "recarga até rodada %d" % w.ready_round
+		var host := me.get_structure(w.structure_id)
+		if host != null and host.condition() != StructureState.CONDITION_OPERATIONAL:
+			state_txt += " · " + Loc.t("condition." + String(host.condition()))
 		b.text = "%s%s · %d dano · %s" % ["» " if w.entity_id == _weapon_id else "", Loc.t(wdef.name_key),
 			CombatRules.projectile_damage(wdef, me.research, cat), state_txt]
 		var id := w.entity_id
 		b.pressed.connect(func(): hud.weapon_selected.emit(id))
 		hud.weapons_box.add_child(b)
+	for c in hud.ammo_box.get_children():
+		c.queue_free()
+	if not _weapon_id.is_empty():
+		var wdef_sel := cat.weapon(s.get_weapon(_weapon_id).definition_id)
+		if wdef_sel.ammo_ids.size() > 0:
+			var available := session.available_ammo(_weapon_id)
+			for aid_s in wdef_sel.ammo_ids:
+				var aid := StringName(aid_s)
+				var adef := cat.ammo(aid)
+				var ab := UiTheme.big_button(Loc.t(adef.name_key), 40)
+				ab.add_theme_font_size_override("font_size", 13)
+				ab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				ab.toggle_mode = true
+				var current := _valid_ammo()
+				ab.button_pressed = aid == current or (String(current).is_empty() and adef.extra_metal_cost == 0 and adef.extra_crystal_cost == 0 and adef.shield_bypass_pct == 0 and adef.damage_pct == 100)
+				ab.disabled = not available.has(aid)
+				ab.tooltip_text = Loc.t(adef.description_key) + ("" if available.has(aid) else "\nexige " + Loc.def_name(cat, adef.required_technology_id))
+				var captured := aid
+				ab.pressed.connect(func(): hud.ammo_selected.emit(captured))
+				hud.ammo_box.add_child(ab)
 	if _weapon_id.is_empty():
 		hud.fire_btn.disabled = true
 		hud.fire_btn.text = "DISPARAR\nsem arma"
 	else:
-		_set_btn(hud.fire_btn, "DISPARAR", _cost_text(session.fire_costs(me.entity_id, _weapon_id)), _probe(GameCommand.FIRE, _fire_payload()))
+		_set_btn(hud.fire_btn, "DISPARAR", _cost_text(session.fire_costs(me.entity_id, _weapon_id, _valid_ammo())), _probe(GameCommand.FIRE, _fire_payload()))
 	var rep_code := _probe(GameCommand.REPAIR, {"planet_id": String(me.entity_id)})
 	var rep_detail := "+%d núcleo · %s" % [EconomyRules.repair_amount_for(cat, s, me, session.scenario), _cost_text(CombatRules.repair_costs(session.scenario))]
-	if rep_code == &"ERR_COOLDOWN":
+	if rep_code == &"ERR_REQUIREMENT_NOT_MET" and me.combat.core >= me.combat.core_max:
+		hud.repair_btn.disabled = true
+		hud.repair_btn.text = "Reparar núcleo\nnúcleo intacto"
+	elif rep_code == &"ERR_COOLDOWN":
 		hud.repair_btn.disabled = true
 		hud.repair_btn.text = "Reparar núcleo\ndisponível na rodada %d" % me.combat.repair_ready_round
 	else:
@@ -418,9 +505,13 @@ func _refresh_build(me: PlanetState) -> void:
 	for sid in hud.build_buttons:
 		var sdef := cat.structure(sid)
 		var code := &"ERR_LIMIT_REACHED" if slot < 0 else _probe(GameCommand.BUILD, {"planet_id": String(me.entity_id), "structure_definition_id": String(sid), "slot_id": slot})
-		var built := me.count_structure(sid)
+		var built := 0
+		for st in me.structures:
+			if st.definition_id == sid and not st.is_destroyed():
+				built += 1
 		var title := Loc.def_name(cat, sid) + (" (x%d)" % built if built > 0 else "")
-		var detail := "%s · %s" % [_cost_text(session.build_costs(me.entity_id, sid)), Loc.t(sdef.description_key)]
+		var detail := "%s%s · %s" % [_cost_text(session.build_costs(me.entity_id, sid)),
+			" · obra %d rodada(s)" % sdef.build_rounds if sdef.build_rounds > 0 else "", Loc.t(sdef.description_key)]
 		if code == &"ERR_REQUIREMENT_NOT_MET":
 			detail = _requirement_text(sdef)
 			hud.build_buttons[sid].disabled = true
@@ -490,19 +581,45 @@ func _refresh_planet_tab(me: PlanetState, enemy: PlanetState) -> void:
 	lines.append("Exclusiva: [b]%s[/b] (%s)" % [Loc.t(excl.name_key), excl_state])
 	lines.append("Prévia de mira: %.1f s · Interceptações: %d" % [SimConstants.ticks_to_seconds(float(session.preview_horizon(me.entity_id))), me.combat.intercept_charges])
 	hud.doctrine_label.text = "\n".join(lines)
+	hud.planet_sheet_label.text = _planet_sheet(me)
 	for c in hud.structures_box.get_children():
 		c.queue_free()
 	for st in me.structures:
 		var sdef := cat.structure(st.definition_id)
-		var refund := EconomyRules.recycle_refund(cat, s, me, sdef)
-		var b := UiTheme.big_button("", 44)
-		b.add_theme_font_size_override("font_size", 14)
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		var code := _probe(GameCommand.RECYCLE, {"planet_id": String(me.entity_id), "structure_id": String(st.entity_id)})
-		_set_btn(b, "Slot %d · %s" % [st.slot_index + 1, Loc.t(sdef.name_key)], "Reciclar (+%d Metal)" % int(refund[EconomyRules.METAL]), code)
+		var refund := EconomyRules.recycle_refund(cat, s, me, sdef, st)
+		var cond := st.condition()
+		var head := Label.new()
+		var cond_txt := Loc.t("condition." + String(cond))
+		if cond == StructureState.CONDITION_BUILDING:
+			cond_txt += " (pronta na rodada %d)" % st.complete_round
+		elif cond != StructureState.CONDITION_DESTROYED:
+			cond_txt += " · %d/%d" % [st.integrity, st.integrity_max]
+		head.text = "Slot %d · %s — %s" % [st.slot_index + 1, Loc.t(sdef.name_key), cond_txt]
+		head.add_theme_font_size_override("font_size", 14)
+		head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		head.add_theme_color_override("font_color", _condition_color(cond))
+		hud.structures_box.add_child(head)
+		var row := HBoxContainer.new()
+		hud.structures_box.add_child(row)
 		var id := st.entity_id
+		if st.is_complete() and not st.is_destroyed() and st.integrity < st.integrity_max:
+			var rb := UiTheme.big_button("", 44)
+			rb.add_theme_font_size_override("font_size", 13)
+			rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			rb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_set_btn(rb, "Reparar", _cost_text(EconomyRules.structure_repair_costs(sdef)),
+				_probe(GameCommand.REPAIR, {"planet_id": String(me.entity_id), "structure_id": String(id)}))
+			rb.pressed.connect(func(): hud.structure_repair_requested.emit(id))
+			row.add_child(rb)
+		var b := UiTheme.big_button("", 44)
+		b.add_theme_font_size_override("font_size", 13)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var verb := "Limpar destroços" if st.is_destroyed() else ("Cancelar obra" if not st.is_complete() else "Reciclar")
+		var code := _probe(GameCommand.RECYCLE, {"planet_id": String(me.entity_id), "structure_id": String(id)})
+		_set_btn(b, verb, "+%d Metal" % int(refund[EconomyRules.METAL]), code)
 		b.pressed.connect(func(): hud.recycle_requested.emit(id))
-		hud.structures_box.add_child(b)
+		row.add_child(b)
 	var free_slots := me.build_slots - me.structures.size()
 	if free_slots > 0:
 		var l := Label.new()
@@ -517,7 +634,16 @@ func _refresh_planet_tab(me: PlanetState, enemy: PlanetState) -> void:
 	for w in s.weapons_of_planet(enemy.entity_id):
 		ew.append(Loc.def_name(cat, w.definition_id))
 	el.append("Armas visíveis: " + (", ".join(ew) if ew.size() > 0 else "nenhuma"))
-	if EconomyRules.has_ability(cat, me, StructureDefinition.ABILITY_INTEL):
+	var me_part := s.get_participant(_human_id)
+	var probe_intel := me_part.intel_until_round >= s.round_number
+	if probe_intel:
+		el.append("[color=#6ff]Sonda ativa até a rodada %d[/color]" % me_part.intel_until_round)
+		var est: PackedStringArray = []
+		for st in enemy.structures:
+			est.append("%s (%s)" % [Loc.def_name(cat, st.definition_id), Loc.t("condition." + String(st.condition()))])
+		el.append("Estruturas: " + (", ".join(est) if est.size() > 0 else "nenhuma"))
+		el.append("Núcleo %d/%d · Escudo %d/%d" % [enemy.combat.core, enemy.combat.core_max, enemy.combat.shield, enemy.combat.shield_max])
+	if probe_intel or EconomyRules.has_ability(cat, me, StructureDefinition.ABILITY_INTEL):
 		var res: PackedStringArray = []
 		for rid in EconomyRules.SLICE_RESOURCES:
 			res.append("%s %d" % [Loc.def_name(cat, rid), enemy.wallet.get_balance(rid)])
@@ -525,6 +651,160 @@ func _refresh_planet_tab(me: PlanetState, enemy: PlanetState) -> void:
 		var r := enemy.research
 		el.append("Pesquisa: " + (Loc.def_name(cat, r.active_technology_id) if not String(r.active_technology_id).is_empty() else "nenhuma"))
 	hud.intel_label.text = "\n".join(el)
+
+
+func _condition_color(cond: StringName) -> Color:
+	match cond:
+		StructureState.CONDITION_DAMAGED: return Color(1.0, 0.75, 0.4)
+		StructureState.CONDITION_CRITICAL: return Color(1.0, 0.45, 0.35)
+		StructureState.CONDITION_DESTROYED: return Color(0.6, 0.6, 0.6)
+		StructureState.CONDITION_BUILDING: return Color(0.6, 0.85, 1.0)
+	return Color(0.85, 0.95, 0.85)
+
+
+## Ficha física (FISICA_PLANETARIA §3): valores derivados e seus efeitos de jogo.
+func _planet_sheet(p: PlanetState) -> String:
+	var cat := session.catalog
+	var d := cat.planet(p.definition_id)
+	var l: PackedStringArray = []
+	var comp := Loc.t("composition." + String(d.composition))
+	if not String(d.secondary_composition).is_empty():
+		comp += " / " + Loc.t("composition." + String(d.secondary_composition))
+	l.append("[b]%s[/b] · %s" % [Loc.t(d.name_key), comp])
+	l.append("Gravidade %.2f g · densidade %.2f · raio %d UW" % [d.surface_gravity_rel(), d.density_rel(), int(p.radius_uw)])
+	l.append("Atmosfera: %s (%.1f atm)%s" % [Loc.t("atmosphere." + String(PlanetDefinition.atmosphere_category(d.atmosphere_pressure_atm))),
+		d.atmosphere_pressure_atm, " — freia projéteis rasantes" if d.atmosphere_pressure_atm > 0.0 else ""])
+	l.append("Ambiente: %s (%d °C) · água %d%%" % [Loc.t("environment." + String(PlanetDefinition.environment_category(d.temperature_c))), d.temperature_c, d.water_coverage_pct])
+	l.append("Campo magnético: %s (protege %d%% contra eventos iônicos)" % [Loc.t("magnetic." + String(d.magnetic_field)), PlanetDefinition.magnetic_protection_pct(d.magnetic_field)])
+	l.append("Rotação: %.0f s por volta · inclinação %d°" % [SimConstants.ticks_to_seconds(float(d.rotation_period_ticks)), int(d.axial_tilt_deg)])
+	var fx: PackedStringArray = []
+	if d.mine_bonus != 0: fx.append("Minas %+d" % d.mine_bonus)
+	if d.reactor_bonus != 0: fx.append("Reatores %+d" % d.reactor_bonus)
+	if d.laboratory_bonus != 0: fx.append("Laboratórios %+d" % d.laboratory_bonus)
+	if d.core_resistance_pct != 0: fx.append("Núcleo %+d%% resistência" % d.core_resistance_pct)
+	if fx.size() > 0:
+		l.append("[color=#9cf]Composição:[/color] " + ", ".join(fx))
+	if p.craters.size() > 0:
+		l.append("[color=#889]%d cratera(s) de impacto[/color]" % p.craters.size())
+	return "\n".join(l)
+
+
+func _refresh_fleet(me: PlanetState) -> void:
+	var s := session.state
+	var cat := session.catalog
+	var ids: Array[StringName] = []
+	var labels: PackedStringArray = []
+	for b in s.minor_bodies:
+		ids.append(b.entity_id)
+		var owner := ""
+		if b.is_claimed():
+			owner = " · seu posto" if b.owner_participant_id == _human_id else " · posto inimigo"
+		labels.append("%s%s" % [Loc.def_name(cat, b.definition_id), owner])
+	var enemy := s.home_planet(s.opponent_of(_human_id).entity_id)
+	ids.append(enemy.entity_id)
+	labels.append("%s (planeta inimigo)" % Loc.def_name(cat, enemy.definition_id))
+	hud.set_targets(ids, labels)
+	var target := hud.selected_target()
+	for shid in hud.launch_buttons:
+		var sdef := cat.ship(shid)
+		var btn: Button = hud.launch_buttons[shid]
+		var title := "Lançar %s" % Loc.t(sdef.name_key)
+		if mode != Mode.INPUT:
+			btn.disabled = true
+			btn.text = "%s\n%s" % [title, Loc.t(sdef.description_key)]
+			continue
+		var code := session.launch_block_reason(me.entity_id, shid, target)
+		if code == &"":
+			code = _probe(GameCommand.LAUNCH_SHIP, {"planet_id": String(me.entity_id), "ship_definition_id": String(shid), "target_body_id": String(target)})
+		var detail := "%s · ETA %d rodada(s) · %s" % [_cost_text(EconomyRules.ship_costs(sdef)), session.ship_eta(me.entity_id, shid, target), Loc.t(sdef.description_key)]
+		if code == &"ERR_REQUIREMENT_NOT_MET":
+			btn.disabled = true
+			btn.text = "%s\nexige %s" % [title, Loc.def_name(cat, sdef.required_structure_id)]
+		else:
+			_set_btn(btn, title, detail, code)
+	var tl: PackedStringArray = []
+	for ship in s.ships:
+		var mine := ship.owner_participant_id == _human_id
+		var eta := ship.eta_rounds(s.round_number)
+		tl.append("[color=%s]%s[/color] %s → %s · %s" % ["#9f9" if mine else "#f98", "Você" if mine else "IA",
+			Loc.def_name(cat, ship.definition_id), _body_name(ship.target_body_id),
+			"chega no fim desta rodada" if eta <= 1 else "chega em %d rodadas" % eta])
+	hud.transit_label.text = "\n".join(tl) if tl.size() > 0 else "[color=#889]Nenhuma nave em trânsito.[/color]"
+	var bl: PackedStringArray = []
+	for b in s.minor_bodies:
+		var bdef := cat.minor_body(b.definition_id)
+		var info := "%s (%s)" % [Loc.def_name(cat, b.definition_id), Loc.t("body_kind." + String(b.kind))]
+		var yields: PackedStringArray = []
+		if bdef.yield_per_round > 0:
+			yields.append("+%d %s" % [bdef.yield_per_round + b.bonus_yield, Loc.def_name(cat, bdef.yield_resource_id)])
+		if bdef.control_points_per_round > 0:
+			yields.append("%d ponto(s) de controle" % bdef.control_points_per_round)
+		info += " · " + (", ".join(yields) if yields.size() > 0 else "sem rendimento")
+		if b.is_claimed():
+			info += " · [color=%s]%s[/color] (posto %d, %d rodadas)" % ["#9f9" if b.owner_participant_id == _human_id else "#f98",
+				"seu" if b.owner_participant_id == _human_id else "IA", b.outpost_integrity, b.control_streak]
+		bl.append(info)
+	hud.bodies_label.text = "\n".join(bl) if bl.size() > 0 else "[color=#889]Este sistema não tem corpos menores.[/color]"
+
+
+func _body_name(id: StringName) -> String:
+	var s := session.state
+	var b := s.get_minor_body(id)
+	if b != null:
+		return Loc.def_name(session.catalog, b.definition_id)
+	var p := s.get_planet(id)
+	return Loc.def_name(session.catalog, p.definition_id) if p != null else String(id)
+
+
+func _refresh_score(me: PlanetState) -> void:
+	var s := session.state
+	var cat := session.catalog
+	var m := session.mode
+	var mode_txt := "[b]%s[/b] — %s" % [Loc.t(m.name_key), Loc.t(m.description_key)]
+	if m.victory_kind == MatchModeDefinition.VICTORY_CONTROL:
+		for b in s.minor_bodies:
+			if b.kind == MinorBodyDefinition.KIND_PLANETOID and b.is_claimed():
+				mode_txt += "\n[color=%s]%s segura há %d rodada(s)[/color]" % ["#9f9" if b.owner_participant_id == _human_id else "#f98",
+					"Você" if b.owner_participant_id == _human_id else "IA", b.control_streak]
+	hud.mode_label.text = mode_txt
+	var rows: PackedStringArray = []
+	var me_part := s.get_participant(_human_id)
+	var ai_part := s.opponent_of(_human_id)
+	rows.append("[table=3][cell][b]Categoria[/b]   [/cell][cell][b][color=#9f9]Você[/color][/b]   [/cell][cell][b][color=#f98]IA[/color][/b][/cell]")
+	for k in ScoreRules.CATEGORIES:
+		rows.append("[cell]%s[/cell][cell]%d[/cell][cell]%d[/cell]" % [Loc.t("score." + k), int(me_part.score.get(k, 0)), int(ai_part.score.get(k, 0))])
+	rows.append("[cell][b]Total[/b][/cell][cell][b]%d[/b][/cell][cell][b]%d[/b][/cell][/table]" % [me_part.score_total(), ai_part.score_total()])
+	hud.score_label.text = "".join(rows)
+	var ol: PackedStringArray = []
+	for oid in m.objective_ids:
+		var od := cat.objective(StringName(oid))
+		var who := String(s.objectives_done.get(String(oid), ""))
+		var status := "[color=#889]aberto[/color]"
+		if who == String(_human_id):
+			status = "[color=#9f9]cumprido por você[/color]"
+		elif not who.is_empty():
+			status = "[color=#f98]cumprido pela IA[/color]"
+		var reward := "+%d pts" % od.reward_score
+		if od.reward_amount > 0:
+			reward += ", +%d %s" % [od.reward_amount, Loc.def_name(cat, od.reward_resource_id)]
+		ol.append("• [b]%s[/b] — %s (%s) · %s" % [Loc.t(od.name_key), Loc.t(od.description_key), reward, status])
+	hud.objectives_label.text = "\n".join(ol) if ol.size() > 0 else "[color=#889]Sem objetivos secundários neste modo.[/color]"
+	var d := s.diplomacy
+	var dl := ""
+	if d.truce_active(s.round_number):
+		dl = "[color=#6ff]Trégua ativa até a rodada %d[/color]: disparos proibidos; economia, obras e naves continuam." % d.truce_end_round
+	else:
+		dl = "Em guerra. Trégua dura %d rodadas; nova proposta a partir da rodada %d." % [DiplomacyState.TRUCE_ROUNDS, maxi(d.next_proposal_round, s.round_number)]
+	if d.has_pending():
+		dl += "\n[color=#fc6]Proposta pendente de %s[/color]" % ("você" if d.pending_from == _human_id else "IA")
+	hud.diplomacy_label.text = dl + "\n[color=#889]Ações diplomáticas não gastam o turno.[/color]"
+	_set_btn(hud.truce_btn, "Propor trégua", "%d rodadas sem disparos" % DiplomacyState.TRUCE_ROUNDS, _probe(GameCommand.DIPLO_PROPOSE, {"kind": "truce"}))
+	hud.war_btn.visible = d.truce_active(s.round_number)
+	_set_btn(hud.war_btn, "Romper trégua", "a guerra volta na próxima rodada", _probe(GameCommand.DIPLO_DECLARE_WAR, {}))
+	var incoming := d.has_pending() and d.pending_from != _human_id and mode == Mode.INPUT
+	hud.proposal_panel.visible = incoming
+	if incoming:
+		hud.proposal_label.text = "A IA propõe uma trégua de %d rodadas (sem disparos de nenhum lado). Responder não gasta seu turno." % DiplomacyState.TRUCE_ROUNDS
 
 
 func _planet_status(p: PlanetState, color: String) -> String:
@@ -540,11 +820,21 @@ func _command_label(type: StringName, payload: Dictionary) -> String:
 		GameCommand.FIRE:
 			var w := session.state.get_weapon(StringName(payload.get("weapon_instance_id", "")))
 			return "disparou %s" % (Loc.def_name(cat, w.definition_id) if w != null else "")
-		GameCommand.REPAIR: return "reparou o núcleo"
-		GameCommand.BUILD: return "construiu %s" % Loc.def_name(cat, StringName(payload.get("structure_definition_id", "")))
+		GameCommand.REPAIR:
+			if payload.has("structure_id"):
+				var rst := session.state.get_planet(StringName(payload.get("planet_id", ""))).get_structure(StringName(payload["structure_id"]))
+				return "reparou %s" % (Loc.def_name(cat, rst.definition_id) if rst != null else "uma estrutura")
+			return "reparou o núcleo"
+		GameCommand.BUILD:
+			var bdef := cat.structure(StringName(payload.get("structure_definition_id", "")))
+			return ("iniciou a obra de %s" if bdef != null and bdef.build_rounds > 0 else "construiu %s") % Loc.def_name(cat, StringName(payload.get("structure_definition_id", "")))
 		GameCommand.RESEARCH: return "iniciou pesquisa: %s" % Loc.def_name(cat, StringName(payload.get("technology_id", "")))
 		GameCommand.RECYCLE: return "reciclou uma estrutura"
 		GameCommand.SURRENDER: return "rendeu-se"
+		GameCommand.LAUNCH_SHIP: return "lançou %s para %s" % [Loc.def_name(cat, StringName(payload.get("ship_definition_id", ""))), _body_name(StringName(payload.get("target_body_id", "")))]
+		GameCommand.DIPLO_PROPOSE: return "propôs uma trégua"
+		GameCommand.DIPLO_RESPOND: return "aceitou a trégua" if bool(payload.get("accept", false)) else "recusou a trégua"
+		GameCommand.DIPLO_DECLARE_WAR: return "rompeu a trégua"
 		GameCommand.PASS: return "passou o turno"
 	return String(type)
 
@@ -554,7 +844,10 @@ func _log_event(e: DomainEvent) -> void:
 	match e.event_type:
 		&"projectile.impact_resolved":
 			var planet := session.state.get_planet(e.target_entity_id)
-			if planet != null:
+			var mbody := session.state.get_minor_body(e.target_entity_id)
+			if mbody != null:
+				_append_log("[color=#fc6]Impacto em %s[/color]" % Loc.def_name(cat, mbody.definition_id))
+			elif planet != null:
 				var extra := ""
 				if int(e.payload.get("core_damage_prevented", 0)) > 0:
 					extra = " · Bastião evitou %d" % int(e.payload["core_damage_prevented"])
@@ -585,6 +878,51 @@ func _log_event(e: DomainEvent) -> void:
 			_append_log("[color=#fc6]Evento: %s — %s[/color]" % [Loc.t(ed.name_key), Loc.t(ed.description_key)])
 		&"dynamic_event.ended":
 			_append_log("Evento encerrado: " + Loc.def_name(cat, StringName(e.payload["definition_id"])))
+		&"structure.destroyed":
+			_append_log("[color=#f66]Estrutura destruída: %s (slot %d)[/color]" % [Loc.def_name(cat, StringName(e.payload["definition_id"])), int(e.payload["slot_id"]) + 1])
+		&"construction.started":
+			pass
+		&"construction.completed":
+			_append_log("Obra concluída: " + Loc.def_name(cat, StringName(e.payload.get("definition_id", ""))))
+		&"fleet.ship_destroyed":
+			_append_log("[color=#6ff]%s abatida pela defesa de ponto[/color]" % Loc.def_name(cat, StringName(e.payload["definition_id"])))
+		&"fleet.intel_gathered":
+			_append_log("Sonda: informações do adversário até a rodada %d" % int(e.payload["until_round"]))
+		&"fleet.body_surveyed":
+			_append_log("Sonda: %s pesquisado (+%d Dados)" % [_body_name(e.target_entity_id), int(e.payload["science"])])
+		&"fleet.ship_lost":
+			_append_log("Nave perdida: alvo já ocupado")
+		&"fleet.ship_delayed":
+			_append_log("[color=#fc6]Rota perturbada: nave atrasada até a rodada %d[/color]" % int(e.payload["arrival_round"]))
+		&"body.claimed":
+			var owner := "Você ocupou" if e.source_entity_id == _human_id else "A IA ocupou"
+			_append_log("[color=%s]%s %s[/color]" % ["#9f9" if e.source_entity_id == _human_id else "#f98", owner, _body_name(e.target_entity_id)])
+		&"body.outpost_reinforced":
+			_append_log("Posto reforçado em " + _body_name(e.target_entity_id))
+		&"body.outpost_destroyed":
+			_append_log("[color=#f66]Posto destruído em %s[/color]" % _body_name(e.target_entity_id))
+		&"objective.completed":
+			var od := cat.objective(StringName(e.payload["objective_id"]))
+			var mine := e.source_entity_id == _human_id
+			_append_log("[color=%s]Objetivo: %s — %s[/color]" % ["#9f9" if mine else "#f98", Loc.t(od.name_key), "você" if mine else "IA"])
+			hud.toast("Objetivo cumprido: %s (%s)" % [Loc.t(od.name_key), "você" if mine else "IA"])
+		&"diplomacy.proposed":
+			if e.source_entity_id != _human_id:
+				hud.toast("A IA propõe uma trégua")
+		&"diplomacy.truce_accepted":
+			_append_log("[color=#6ff]Trégua até a rodada %d[/color]" % int(e.payload["truce_end_round"]))
+		&"diplomacy.proposal_rejected":
+			_append_log("Proposta de trégua recusada")
+		&"diplomacy.proposal_expired":
+			_append_log("Proposta de trégua expirou")
+		&"diplomacy.war_declared":
+			_append_log("[color=#f66]Trégua rompida: guerra a partir da rodada %d[/color]" % int(e.payload["effective_round"]))
+		&"diplomacy.truce_ended":
+			_append_log("Trégua encerrada")
+		&"planet.meteoroid_impact":
+			_append_log("[color=#fc6]Chuva de meteoroides em %s (slot %d)[/color]" % [_body_name(e.target_entity_id), int(e.payload["slot"]) + 1])
+		&"planet.shield_drained":
+			_append_log("[color=#fc6]Escudo drenado em %s[/color]" % _body_name(e.target_entity_id))
 
 
 ## Troca IDs de conteúdo no texto de diagnóstico da IA pelos nomes localizados.
@@ -600,6 +938,9 @@ func _append_log(text: String) -> void:
 
 
 func _show_result() -> void:
+	if _result_shown:
+		return
+	_result_shown = true
 	var r := session.state.result
 	var text := ""
 	if r.outcome == MatchResult.OUTCOME_DRAW:
@@ -614,8 +955,40 @@ func _show_result() -> void:
 		MatchResult.REASON_ROUND_LIMIT_TIEBREAK: "Limite de rodadas (desempate por núcleo/escudo)",
 		MatchResult.REASON_ROUND_LIMIT_DRAW: "Limite de rodadas sem desempate",
 		MatchResult.REASON_SURRENDER: "Rendição",
+		MatchResult.REASON_CONTROL: "Controle do planetoide",
+		MatchResult.REASON_POINTS: "Maior pontuação no limite de rodadas",
 	}.get(r.reason, String(r.reason))
-	hud.result_label.text = "%s\n%s\nRodada %d" % [text, reason, r.finished_round]
+	hud.result_label.text = "%s\n%s · rodada %d" % [text, reason, r.finished_round]
+	var s := session.state
+	var me_part := s.get_participant(_human_id)
+	var ai_part := s.opponent_of(_human_id)
+	var lines: PackedStringArray = []
+	lines.append("[table=3][cell][b]Pontuação[/b]   [/cell][cell][b][color=#9f9]Você[/color][/b]   [/cell][cell][b][color=#f98]IA[/color][/b][/cell]")
+	for k in ScoreRules.CATEGORIES:
+		lines.append("[cell]%s[/cell][cell]%d[/cell][cell]%d[/cell]" % [Loc.t("score." + k), int(me_part.score.get(k, 0)), int(ai_part.score.get(k, 0))])
+	lines.append("[cell][b]Total[/b][/cell][cell][b]%d[/b][/cell][cell][b]%d[/b][/cell]" % [me_part.score_total(), ai_part.score_total()])
+	for spec in [[ScoreRules.STAT_CORE_DAMAGE, "Dano ao núcleo"], [ScoreRules.STAT_STRUCTURES_DESTROYED, "Estruturas destruídas"], [ScoreRules.STAT_MAX_BODIES, "Máx. corpos ocupados"]]:
+		lines.append("[cell]%s[/cell][cell]%d[/cell][cell]%d[/cell]" % [spec[1], ScoreRules.stat(s, _human_id, spec[0]), ScoreRules.stat(s, ai_part.entity_id, spec[0])])
+	lines.append("[/table]")
+	var table := "".join(lines)
+	lines = PackedStringArray()
+	var report := AppState.record_campaign_result(session)
+	if not report.is_empty():
+		var mission := session.catalog.mission(StringName(report["mission"]))
+		lines.append("\n[b][color=#c9f]Relatório da missão: %s[/color][/b]" % Loc.t(mission.name_key))
+		lines.append("Objetivos secundários cumpridos: %d" % int(report["secondary"]))
+		for rw in report["rewards"]:
+			match String(rw["kind"]):
+				"metal": lines.append("[color=#9f9]+%d Metal inicial nas próximas missões[/color]" % int(rw["amount"]))
+				"crystal": lines.append("[color=#9f9]+%d Cristal inicial nas próximas missões[/color]" % int(rw["amount"]))
+				"technology": lines.append("[color=#9f9]Tecnologia mantida: %s[/color]" % Loc.def_name(session.catalog, StringName(rw["id"])))
+				"capped": lines.append("[color=#889]Bônus da campanha no limite máximo.[/color]")
+		if report["outcome"] != "victory":
+			lines.append("[color=#fc6]Missão não concluída: tente de novo (sem perder o progresso anterior).[/color]")
+	hud.result_detail.text = table + "\n".join(lines)
+	var in_campaign := AppState.campaign_session
+	hud.result_campaign_btn.visible = in_campaign
+	hud.result_again_btn.visible = not in_campaign
 	hud.result_panel.visible = true
 	view.preview = null
 	# Partida terminada: o save do slot fica com o estado final (Continuar mostra o resultado).

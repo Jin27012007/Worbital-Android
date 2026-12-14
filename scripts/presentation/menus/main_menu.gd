@@ -1,5 +1,5 @@
 extends Control
-## Menu principal: nova partida, continuar.
+## Menu principal: campanha, escaramuça, continuar.
 
 var _status: Label
 
@@ -28,7 +28,10 @@ func _ready() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 	box.add_child(Control.new())
-	var new_btn := UiTheme.big_button("Nova partida (vs IA)", 72)
+	var camp_btn := UiTheme.big_button("Campanha · Fronteira de Kharon", 72)
+	camp_btn.pressed.connect(func(): AppState.go_to_campaign())
+	box.add_child(camp_btn)
+	var new_btn := UiTheme.big_button("Escaramuça (vs IA)", 72)
 	new_btn.pressed.connect(func(): AppState.go_to_archetype_select())
 	box.add_child(new_btn)
 	var cont_btn := UiTheme.big_button("Continuar", 72)

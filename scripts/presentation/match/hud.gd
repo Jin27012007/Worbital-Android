@@ -15,6 +15,11 @@ signal menu_requested
 signal skip_requested
 signal aim_slider_changed(angle_rad: float, power: float)
 signal new_match_requested
+signal ammo_selected(ammo_id: StringName)
+signal launch_requested(ship_definition_id: StringName, target_body_id: StringName)
+signal structure_repair_requested(structure_id: StringName)
+signal diplomacy_requested(command_type: StringName, payload: Dictionary)
+signal campaign_requested
 
 var top_label: Label
 var res_label: RichTextLabel
@@ -46,6 +51,25 @@ var top_panel: PanelContainer
 var result_panel: PanelContainer
 var result_label: Label
 var toast_label: Label
+var ammo_box: HBoxContainer
+var planet_sheet_label: RichTextLabel
+var fleet_box: VBoxContainer
+var transit_label: RichTextLabel
+var bodies_label: RichTextLabel
+var target_option: OptionButton
+var target_ids: Array[StringName] = []
+var launch_buttons: Dictionary = {}  # ship def id -> Button
+var mode_label: RichTextLabel
+var score_label: RichTextLabel
+var objectives_label: RichTextLabel
+var diplomacy_label: RichTextLabel
+var truce_btn: Button
+var war_btn: Button
+var proposal_panel: PanelContainer
+var proposal_label: Label
+var result_detail: RichTextLabel
+var result_again_btn: Button
+var result_campaign_btn: Button
 var _toast_time: float = 0.0
 var _suppress_slider: bool = false
 
@@ -99,8 +123,10 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	status_label.add_theme_font_size_override("normal_font_size", 15)
 	status_label.add_theme_font_size_override("bold_font_size", 15)
 	outer.add_child(status_label)
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 4)
+	var tabs := GridContainer.new()
+	tabs.columns = 3
+	tabs.add_theme_constant_override("h_separation", 4)
+	tabs.add_theme_constant_override("v_separation", 4)
 	outer.add_child(tabs)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -109,8 +135,8 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	var stack := VBoxContainer.new()
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(stack)
-	for title in ["Ações", "Construir", "Pesquisa", "Planeta"]:
-		var tb := UiTheme.big_button(title, 44)
+	for title in ["Ações", "Construir", "Pesquisa", "Planeta", "Frota", "Placar"]:
+		var tb := UiTheme.big_button(title, 40)
 		tb.add_theme_font_size_override("font_size", 15)
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tb.toggle_mode = true
@@ -128,6 +154,9 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	actions_box.add_child(_section("Arsenal"))
 	weapons_box = VBoxContainer.new()
 	actions_box.add_child(weapons_box)
+	ammo_box = HBoxContainer.new()
+	ammo_box.add_theme_constant_override("separation", 4)
+	actions_box.add_child(ammo_box)
 	fire_btn = UiTheme.big_button("DISPARAR", 66)
 	fire_btn.add_theme_font_size_override("font_size", 22)
 	fire_btn.pressed.connect(func(): fire_requested.emit())
@@ -205,6 +234,9 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 			pages[2].add_child(b)
 
 	# Planeta: doutrina, estruturas instaladas (reciclar) e informação do adversário
+	pages[3].add_child(_section("Ficha planetária"))
+	planet_sheet_label = _rich(14)
+	pages[3].add_child(planet_sheet_label)
 	pages[3].add_child(_section("Doutrina"))
 	doctrine_label = _rich(14)
 	pages[3].add_child(doctrine_label)
@@ -214,6 +246,56 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	pages[3].add_child(_section("Adversário"))
 	intel_label = _rich(14)
 	pages[3].add_child(intel_label)
+
+	# Frota: lançar sondas/extratores, naves em trânsito e corpos disputáveis
+	pages[4].add_child(_section("Destino"))
+	target_option = OptionButton.new()
+	target_option.custom_minimum_size = Vector2(0, 44)
+	target_option.focus_mode = Control.FOCUS_NONE
+	target_option.fit_to_longest_item = false
+	target_option.clip_text = true
+	target_option.add_theme_font_size_override("font_size", 15)
+	target_option.item_selected.connect(func(_i): fleet_target_changed())
+	pages[4].add_child(target_option)
+	fleet_box = VBoxContainer.new()
+	pages[4].add_child(fleet_box)
+	for shid in catalog.ids_of(ShipDefinition):
+		var b := UiTheme.big_button(Loc.def_name(catalog, shid), 54)
+		b.add_theme_font_size_override("font_size", 14)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD
+		var captured := shid
+		b.pressed.connect(func(): _emit_launch(captured))
+		launch_buttons[shid] = b
+		fleet_box.add_child(b)
+	pages[4].add_child(_section("Em trânsito"))
+	transit_label = _rich(14)
+	pages[4].add_child(transit_label)
+	pages[4].add_child(_section("Corpos do sistema"))
+	bodies_label = _rich(14)
+	pages[4].add_child(bodies_label)
+
+	# Placar: modo, pontuação pública, objetivos e diplomacia
+	mode_label = _rich(14)
+	pages[5].add_child(mode_label)
+	pages[5].add_child(_section("Pontuação"))
+	score_label = _rich(14)
+	pages[5].add_child(score_label)
+	pages[5].add_child(_section("Objetivos secundários"))
+	objectives_label = _rich(14)
+	pages[5].add_child(objectives_label)
+	pages[5].add_child(_section("Diplomacia"))
+	diplomacy_label = _rich(14)
+	pages[5].add_child(diplomacy_label)
+	truce_btn = UiTheme.big_button("Propor trégua", 50)
+	truce_btn.add_theme_font_size_override("font_size", 15)
+	truce_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	truce_btn.pressed.connect(func(): diplomacy_requested.emit(GameCommand.DIPLO_PROPOSE, {"kind": "truce"}))
+	pages[5].add_child(truce_btn)
+	war_btn = UiTheme.big_button("Romper trégua (declarar guerra)", 50)
+	war_btn.add_theme_font_size_override("font_size", 15)
+	war_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	war_btn.pressed.connect(func(): diplomacy_requested.emit(GameCommand.DIPLO_DECLARE_WAR, {}))
+	pages[5].add_child(war_btn)
 	show_tab(0)
 
 	# Rodapé: mira + log
@@ -284,17 +366,51 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(toast_label)
 
+	# Proposta diplomática recebida (ação livre: aceitar ou recusar sem gastar o turno)
+	proposal_panel = PanelContainer.new()
+	proposal_panel.anchor_left = 0.5
+	proposal_panel.anchor_right = 0.5
+	proposal_panel.offset_left = -400
+	proposal_panel.offset_right = 40
+	proposal_panel.offset_top = 104
+	proposal_panel.offset_bottom = 230
+	proposal_panel.visible = false
+	add_child(proposal_panel)
+	var pb := VBoxContainer.new()
+	proposal_panel.add_child(pb)
+	proposal_label = Label.new()
+	proposal_label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	proposal_label.add_theme_font_size_override("font_size", 16)
+	pb.add_child(proposal_label)
+	var prow := HBoxContainer.new()
+	pb.add_child(prow)
+	var acc := UiTheme.big_button("Aceitar trégua", 50)
+	acc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	acc.pressed.connect(func(): diplomacy_requested.emit(GameCommand.DIPLO_RESPOND, {"accept": true}))
+	prow.add_child(acc)
+	var rej := UiTheme.big_button("Recusar", 50)
+	rej.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rej.pressed.connect(func(): diplomacy_requested.emit(GameCommand.DIPLO_RESPOND, {"accept": false}))
+	prow.add_child(rej)
+
 	# Resultado
 	result_panel = PanelContainer.new()
 	result_panel.anchor_left = 0.5
 	result_panel.anchor_right = 0.5
 	result_panel.anchor_top = 0.5
 	result_panel.anchor_bottom = 0.5
-	result_panel.offset_left = -260
-	result_panel.offset_right = 260
-	result_panel.offset_top = -130
-	result_panel.offset_bottom = 130
+	result_panel.offset_left = -330
+	result_panel.offset_right = 330
+	result_panel.offset_top = -250
+	result_panel.offset_bottom = 250
 	result_panel.visible = false
+	var rsb := StyleBoxFlat.new()
+	rsb.bg_color = Color(0.04, 0.05, 0.1, 1.0)
+	rsb.border_color = UiTheme.ACCENT
+	rsb.set_border_width_all(2)
+	rsb.set_corner_radius_all(10)
+	rsb.set_content_margin_all(14)
+	result_panel.add_theme_stylebox_override("panel", rsb)
 	add_child(result_panel)
 	var rb := VBoxContainer.new()
 	result_panel.add_child(rb)
@@ -303,12 +419,55 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	result_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	result_label.add_theme_font_size_override("font_size", 28)
 	rb.add_child(result_label)
-	var again := UiTheme.big_button("Nova partida", 60)
-	again.pressed.connect(func(): new_match_requested.emit())
-	rb.add_child(again)
-	var menu2 := UiTheme.big_button("Menu principal", 60)
+	var rscroll := ScrollContainer.new()
+	rscroll.custom_minimum_size = Vector2(0, 230)
+	rscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rb.add_child(rscroll)
+	result_detail = _rich(15)
+	result_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rscroll.add_child(result_detail)
+	result_campaign_btn = UiTheme.big_button("Voltar à campanha", 56)
+	result_campaign_btn.pressed.connect(func(): campaign_requested.emit())
+	result_campaign_btn.visible = false
+	rb.add_child(result_campaign_btn)
+	result_again_btn = UiTheme.big_button("Nova partida", 56)
+	result_again_btn.pressed.connect(func(): new_match_requested.emit())
+	rb.add_child(result_again_btn)
+	var menu2 := UiTheme.big_button("Menu principal", 56)
 	menu2.pressed.connect(func(): menu_requested.emit())
 	rb.add_child(menu2)
+
+
+func selected_target() -> StringName:
+	if target_option.selected < 0 or target_option.selected >= target_ids.size():
+		return &""
+	return target_ids[target_option.selected]
+
+
+## O controlador reconstrói os rótulos dos botões de lançamento quando o destino muda.
+signal fleet_target_changed_signal
+
+
+func fleet_target_changed() -> void:
+	fleet_target_changed_signal.emit()
+
+
+func _emit_launch(shid: StringName) -> void:
+	launch_requested.emit(shid, selected_target())
+
+
+func set_targets(ids: Array[StringName], labels: PackedStringArray) -> void:
+	var keep := selected_target()
+	if ids == target_ids:
+		for i in labels.size():
+			target_option.set_item_text(i, labels[i])
+		return
+	target_ids = ids.duplicate()
+	target_option.clear()
+	for l in labels:
+		target_option.add_item(l)
+	var idx := target_ids.find(keep)
+	target_option.select(idx if idx >= 0 else (0 if target_ids.size() > 0 else -1))
 
 
 func show_tab(idx: int) -> void:
@@ -370,7 +529,7 @@ func set_aim(angle_rad: float, power: float) -> void:
 
 
 func blocks_point(p: Vector2) -> bool:
-	for c in [top_panel, right_panel, bottom_panel, result_panel, skip_btn]:
+	for c in [top_panel, right_panel, bottom_panel, result_panel, skip_btn, proposal_panel]:
 		if (c as Control).visible and (c as Control).get_global_rect().has_point(p):
 			return true
 	return false

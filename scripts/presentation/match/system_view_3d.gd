@@ -54,7 +54,11 @@ var _static_lines: MeshInstance3D
 var _dyn: MeshInstance3D
 var _dyn_mesh: ImmediateMesh
 var _line_mat: StandardMaterial3D
-var _planet_nodes: Dictionary = {}  # id -> {"root", "sphere", "shield", "shield_mat", "structs", "sig"}
+var _planet_nodes: Dictionary = {}  # id -> {"root", "sphere", "shield", "shield_mat", "structs", "sig", "craters", "crater_sig"}
+var _minor_nodes: Dictionary = {}  # id -> MeshInstance3D
+var _ship_nodes: Dictionary = {}  # id -> MeshInstance3D
+## Tick exibido (estado atual ou playback interpolado); dirige rotação, naves e rótulos.
+var _view_tick: float = 0.0
 var _proj_nodes: Dictionary = {}  # id -> MeshInstance3D
 var _proj_pos: Dictionary = {}  # id -> Vector2 (UW)
 var _trails: Dictionary = {}  # id -> PackedVector2Array
@@ -204,7 +208,11 @@ func _build_static() -> void:
 	var im := ImmediateMesh.new()
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _line_mat)
 	for o in s.orbits:
-		_ribbon_circle(im, s.star.position_uw, o.semi_major_axis_uw, 0.018, Color(0.4, 0.55, 0.95, 0.45))
+		if o.parent_body_id != s.star.entity_id:
+			continue
+		var is_planet := s.get_planet(o.orbiter_body_id) != null
+		_ribbon_circle(im, s.star.position_uw, o.semi_major_axis_uw, 0.018 if is_planet else 0.008,
+			Color(0.4, 0.55, 0.95, 0.45) if is_planet else Color(0.6, 0.55, 0.45, 0.25))
 	_ribbon_circle(im, Vector2.ZERO, session.scenario.region_radius_uw, 0.025, Color(0.8, 0.25, 0.25, 0.25))
 	im.surface_end()
 	_static_lines.mesh = im
@@ -240,10 +248,43 @@ func _build_static() -> void:
 		shmat.cull_mode = BaseMaterial3D.CULL_BACK
 		shield.material_override = shmat
 		root.add_child(shield)
+		# Atmosfera: casca translúcida até a altura em que o arrasto atua (FISICA_PLANETARIA §4).
+		if pdef.atmosphere_pressure_atm > 0.0:
+			var atm := MeshInstance3D.new()
+			var am := SphereMesh.new()
+			am.radius = p.radius_uw * (1.0 + PlanetDefinition.ATMOSPHERE_HEIGHT_FRACTION) * S
+			am.height = am.radius * 2.0
+			atm.mesh = am
+			var amat := StandardMaterial3D.new()
+			amat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			amat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			amat.albedo_color = Color(pdef.accent_color.lerp(Color(0.6, 0.8, 1.0), 0.5), clampf(0.04 + 0.05 * pdef.atmosphere_pressure_atm, 0.04, 0.16))
+			amat.cull_mode = BaseMaterial3D.CULL_FRONT
+			atm.material_override = amat
+			root.add_child(atm)
 		var structs := Node3D.new()
 		sphere.add_child(structs)
+		var craters := Node3D.new()
+		sphere.add_child(craters)
 		_planet_nodes[p.entity_id] = {"root": root, "sphere": sphere, "shield": shield, "shield_mat": shmat,
-			"structs": structs, "sig": ""}
+			"structs": structs, "sig": "", "craters": craters, "crater_sig": ""}
+
+	# Corpos menores: luas, asteroides e planetoide.
+	for b in s.minor_bodies:
+		var bdef := catalog.minor_body(b.definition_id)
+		var mi := MeshInstance3D.new()
+		var bm := SphereMesh.new()
+		bm.radius = b.radius_uw * S
+		bm.height = bm.radius * (2.0 if b.kind != MinorBodyDefinition.KIND_ASTEROID else 1.4)
+		bm.radial_segments = 24
+		bm.rings = 12
+		mi.mesh = bm
+		var bmat := StandardMaterial3D.new()
+		bmat.albedo_texture = _planet_texture(bdef.base_color, bdef.base_color.darkened(0.35), hash(b.entity_id))
+		bmat.roughness = 0.95
+		mi.material_override = bmat
+		add_child(mi)
+		_minor_nodes[b.entity_id] = mi
 
 
 ## Textura procedural leve (faixas + manchas) para dar leitura de rotação e volume.
@@ -351,8 +392,11 @@ func sync_from_state() -> void:
 		return
 	var s := session.state
 	_body_pos.clear()
+	_view_tick = float(s.simulation_tick)
 	for p in s.planets:
 		_body_pos[p.entity_id] = s.planet_position(p.entity_id, s.simulation_tick)
+	for b in s.minor_bodies:
+		_body_pos[b.entity_id] = s.body_position(b.entity_id, s.simulation_tick)
 	var live := {}
 	for pr in s.projectiles:
 		_proj_pos[pr.entity_id] = pr.position_uw
@@ -370,9 +414,10 @@ func _sync_structures() -> void:
 		var nodes: Dictionary = _planet_nodes.get(p.entity_id, {})
 		if nodes.is_empty():
 			continue
+		_sync_craters(p, nodes)
 		var sig := ""
 		for st in p.structures:
-			sig += "%s@%d;" % [st.definition_id, st.slot_index]
+			sig += "%s@%d:%s;" % [st.definition_id, st.slot_index, st.condition()]
 		if sig == nodes["sig"]:
 			continue
 		nodes["sig"] = sig
@@ -387,7 +432,13 @@ func _sync_structures() -> void:
 			var n := Vector3(cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon))
 			var mi := MeshInstance3D.new()
 			var col: Color = CATEGORY_COLORS.get(def.category, Color.WHITE)
-			if def.is_weapon():
+			var cond := st.condition()
+			if cond == StructureState.CONDITION_DESTROYED:
+				var rubble := BoxMesh.new()
+				rubble.size = Vector3(0.07, 0.02, 0.06)
+				mi.mesh = rubble
+				col = Color(0.25, 0.22, 0.2)
+			elif def.is_weapon():
 				var cyl := CylinderMesh.new()
 				cyl.top_radius = 0.018
 				cyl.bottom_radius = 0.03
@@ -403,9 +454,17 @@ func _sync_structures() -> void:
 				box.size = Vector3(0.06, 0.05, 0.06)
 				mi.mesh = box
 			var m := StandardMaterial3D.new()
+			match cond:
+				StructureState.CONDITION_BUILDING:
+					col = Color(col.r, col.g, col.b, 0.35)
+					m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				StructureState.CONDITION_DAMAGED:
+					col = col.lerp(Color(1.0, 0.55, 0.2), 0.45)
+				StructureState.CONDITION_CRITICAL:
+					col = col.lerp(Color(1.0, 0.15, 0.1), 0.7)
 			m.albedo_color = col
-			m.emission_enabled = true
-			m.emission = col
+			m.emission_enabled = cond != StructureState.CONDITION_DESTROYED
+			m.emission = Color(col.r, col.g, col.b)
 			m.emission_energy_multiplier = 0.6
 			mi.material_override = m
 			holder.add_child(mi)
@@ -414,8 +473,52 @@ func _sync_structures() -> void:
 			mi.rotate_object_local(Vector3.RIGHT, -PI * 0.5)
 
 
+## Crateras: manchas escuras no referencial do planeta (giram com ele).
+func _sync_craters(p: PlanetState, nodes: Dictionary) -> void:
+	var sig := str(p.craters.size()) + (str(p.craters[-1]) if p.craters.size() > 0 else "")
+	if sig == nodes["crater_sig"]:
+		return
+	nodes["crater_sig"] = sig
+	var holder: Node3D = nodes["craters"]
+	for c in holder.get_children():
+		c.queue_free()
+	var r := p.radius_uw * S
+	var i := 0
+	for c in p.craters:
+		var lon := float(c["angle"])
+		var lat := deg_to_rad(float((i * 37) % 50) - 25.0)
+		i += 1
+		var n := Vector3(cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon))
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		var size := 0.018 + 0.012 * float(c["size"])
+		cm.top_radius = size
+		cm.bottom_radius = size * 0.8
+		cm.height = 0.006
+		cm.radial_segments = 12
+		mi.mesh = cm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.08, 0.06, 0.05)
+		m.roughness = 1.0
+		mi.material_override = m
+		holder.add_child(mi)
+		mi.position = n * (r + 0.001)
+		mi.look_at_from_position(mi.position, mi.position + n, Vector3.UP if absf(n.y) < 0.99 else Vector3.FORWARD)
+		mi.rotate_object_local(Vector3.RIGHT, -PI * 0.5)
+
+
+func _owner_color(owner_id: StringName) -> Color:
+	var s := session.state
+	var home := s.home_planet(owner_id)
+	if home == null:
+		return Color(0.8, 0.8, 0.8)
+	var arch := session.catalog.faction(s.archetype_id_of_planet(home.entity_id))
+	return arch.display_color if arch != null else Color(0.8, 0.8, 0.8)
+
+
 ## Aplica um frame interpolado do playback.
 func show_frame(a: Dictionary, b: Dictionary, t: float) -> void:
+	_view_tick = lerpf(float(a["tick"]), float(b["tick"]), t)
 	var ba: Dictionary = a["bodies"]
 	var bb: Dictionary = b["bodies"]
 	for id in ba:
@@ -471,13 +574,48 @@ func _process(delta: float) -> void:
 			continue
 		var root: Node3D = nodes["root"]
 		root.position = w3(_body_pos.get(p.entity_id, Vector2.ZERO))
-		(nodes["sphere"] as Node3D).rotation.y = _time * 0.15
+		# Rotação determinística: os slots giram com o planeta (o impacto escolhe o slot pela posição).
+		var period := session.catalog.planet(p.definition_id).rotation_period_ticks
+		var whole := int(floor(_view_tick))
+		(nodes["sphere"] as Node3D).rotation.y = -PlanetSurface.rotation_angle(period, whole, _view_tick - float(whole))
 		var c := p.combat
 		var shield: MeshInstance3D = nodes["shield"]
 		shield.visible = c.shield > 0 and c.shield_max > 0
 		if shield.visible:
 			var frac := float(c.shield) / float(c.shield_max)
 			(nodes["shield_mat"] as StandardMaterial3D).albedo_color = Color(0.4, 0.85, 1.0, 0.08 + 0.22 * frac)
+	# Corpos menores
+	for id in _minor_nodes:
+		var mn: MeshInstance3D = _minor_nodes[id]
+		mn.position = w3(_body_pos.get(id, Vector2.ZERO))
+		mn.rotation.y = _time * 0.3
+	# Naves em trânsito (apresentação interpola a rota pelo tick exibido)
+	var live_ships := {}
+	for ship in session.state.ships:
+		live_ships[ship.entity_id] = true
+		var sn: MeshInstance3D = _ship_nodes.get(ship.entity_id)
+		if sn == null:
+			sn = MeshInstance3D.new()
+			var pm := PrismMesh.new()
+			pm.size = Vector3(0.07, 0.12, 0.04)
+			sn.mesh = pm
+			var sm := StandardMaterial3D.new()
+			sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			sm.albedo_color = _owner_color(ship.owner_participant_id).lightened(0.3)
+			sm.emission_enabled = true
+			sm.emission = sm.albedo_color
+			sm.emission_energy_multiplier = 2.0
+			sn.material_override = sm
+			add_child(sn)
+			_ship_nodes[ship.entity_id] = sn
+		var sp := ship.position_at(int(_view_tick))
+		sn.position = w3(sp, 0.06)
+		var heading := ship.end_uw - ship.start_uw
+		sn.rotation = Vector3(-PI * 0.5, -heading.angle() - PI * 0.5, 0.0)
+	for id in _ship_nodes.keys():
+		if not live_ships.has(id):
+			(_ship_nodes[id] as Node).queue_free()
+			_ship_nodes.erase(id)
 	# Projéteis
 	for id in _proj_nodes.keys():
 		if not _proj_pos.has(id):
@@ -524,6 +662,28 @@ func _rebuild_dynamic() -> void:
 	_dyn_mesh.clear_surfaces()
 	var any := false
 	_dyn_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _line_mat)
+	var s := session.state
+	# Órbitas das luas (acompanham o planeta hospedeiro)
+	for o in s.orbits:
+		if o.parent_body_id == s.star.entity_id or not _body_pos.has(o.parent_body_id):
+			continue
+		_ribbon_circle(_dyn_mesh, _body_pos[o.parent_body_id], o.semi_major_axis_uw, 0.008, Color(0.55, 0.6, 0.8, 0.35))
+		any = true
+	# Postos: anel na cor do dono
+	for b in s.minor_bodies:
+		if b.is_claimed() and _body_pos.has(b.entity_id):
+			var oc := _owner_color(b.owner_participant_id)
+			_ribbon_circle(_dyn_mesh, _body_pos[b.entity_id], b.radius_uw + 6.0, 0.025, Color(oc.r, oc.g, oc.b, 0.85))
+			any = true
+	# Rotas das naves
+	for ship in s.ships:
+		var oc := _owner_color(ship.owner_participant_id)
+		var route := PackedVector3Array()
+		var from := ship.position_at(int(_view_tick))
+		for k in 13:
+			route.append(w3(from.lerp(ship.end_uw, float(k) / 12.0), 0.015))
+		_ribbon(_dyn_mesh, route, 0.02, Color(oc.r, oc.g, oc.b, 0.7), Color(oc.r, oc.g, oc.b, 0.25), true)
+		any = true
 	# Rastros
 	for id in _trails:
 		var trail: PackedVector2Array = _trails[id]
@@ -599,6 +759,30 @@ func _draw_overlay() -> void:
 		_overlay.draw_rect(Rect2(top2, Vector2(w, 5)), Color(0.1, 0.1, 0.15, 0.9))
 		if c.shield_max > 0:
 			_overlay.draw_rect(Rect2(top2, Vector2(w * float(c.shield) / float(c.shield_max), 5)), Color(0.4, 0.8, 1.0))
+	var st := session.state
+	for b in st.minor_bodies:
+		var bp: Vector2 = _body_pos.get(b.entity_id, Vector2.ZERO)
+		var b3 := w3(bp)
+		if camera.is_position_behind(b3):
+			continue
+		var sp := camera.unproject_position(b3) + Vector2(0, 22)
+		var bdef := session.catalog.minor_body(b.definition_id)
+		var label := Loc.t(bdef.name_key)
+		var col := Color(0.75, 0.75, 0.8, 0.85)
+		if b.is_claimed():
+			col = _owner_color(b.owner_participant_id)
+			label += " · posto %d" % b.outpost_integrity
+		var tw := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		_overlay.draw_string(_font, sp + Vector2(-tw * 0.5, 0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, col)
+	for ship in st.ships:
+		var p3s := w3(ship.position_at(int(_view_tick)), 0.06)
+		if camera.is_position_behind(p3s):
+			continue
+		var sdef := session.catalog.ship(ship.definition_id)
+		var eta := ship.eta_rounds(st.round_number)
+		_overlay.draw_string(_font, camera.unproject_position(p3s) + Vector2(8, -6),
+			"%s · %s" % [Loc.t(sdef.name_key), "chega nesta rodada" if eta <= 1 else "%d rodadas" % eta],
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, _owner_color(ship.owner_participant_id).lightened(0.3))
 	for f in _flashes:
 		var k := float(f["age"]) / 1.2
 		var p3 := w3(f["pos"])

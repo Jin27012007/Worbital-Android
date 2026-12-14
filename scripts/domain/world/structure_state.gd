@@ -28,16 +28,23 @@ func is_operational() -> bool:
 
 
 ## Estado legível: operational / damaged (≤50%) / critical (≤25%) / destroyed / building.
+const CONDITION_OPERATIONAL: StringName = &"operational"
+const CONDITION_DAMAGED: StringName = &"damaged"
+const CONDITION_CRITICAL: StringName = &"critical"
+const CONDITION_DESTROYED: StringName = &"destroyed"
+const CONDITION_BUILDING: StringName = &"building"
+
+
 func condition() -> StringName:
 	if integrity <= 0:
-		return &"destroyed"
+		return CONDITION_DESTROYED
 	if complete_round > 0:
-		return &"building"
+		return CONDITION_BUILDING
 	if integrity * 4 <= integrity_max:
-		return &"critical"
+		return CONDITION_CRITICAL
 	if integrity * 2 <= integrity_max:
-		return &"damaged"
-	return &"operational"
+		return CONDITION_DAMAGED
+	return CONDITION_OPERATIONAL
 
 
 ## Eficiência de produção conforme o dano (Danificada 50%, Crítica 25%).
