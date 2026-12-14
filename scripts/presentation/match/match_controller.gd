@@ -69,7 +69,7 @@ func _ready() -> void:
 	hud.camera_reset_requested.connect(func(): view.reset_camera())
 
 	# Mira inicial apontando para o adversário.
-	var enemy := session.state.home_planet(session.state.opponent_of(_human_id).entity_id)
+	var enemy := session.state.get_planet(session.nearest_enemy_planet(_human_id))
 	var s := session.state
 	view.aim_angle = (s.planet_position(enemy.entity_id, s.simulation_tick) - s.planet_position(my_planet.entity_id, s.simulation_tick)).angle()
 	view.aim_power = 0.6
@@ -78,9 +78,15 @@ func _ready() -> void:
 		hud.toast(AppState.last_message)
 		AppState.last_message = ""
 	var arch := session.catalog.faction(s.archetype_id_of_planet(my_planet.entity_id))
-	var enemy_arch := session.catalog.faction(s.archetype_id_of_planet(enemy.entity_id))
+	var foes: PackedStringArray = []
+	for e in s.enemies_of(_human_id):
+		foes.append("%s (%s)" % [Loc.def_name(session.catalog, s.home_planet(e.entity_id).definition_id),
+			Loc.t(session.catalog.faction(s.archetype_id_of_planet(e.home_planet_id)).name_key)])
 	_append_log("[color=#8cf]Partida %s · seed %d[/color]" % [s.match_id, s.root_seed])
-	_append_log("Você: [b]%s[/b] · IA: [b]%s[/b]" % [Loc.t(arch.name_key), Loc.t(enemy_arch.name_key)])
+	_append_log("Você: [b]%s[/b] · %s: [b]%s[/b]" % [Loc.t(arch.name_key), "IA" if foes.size() == 1 else "%d IAs, todos contra todos" % foes.size(), ", ".join(foes)])
+	var neutral := s.planets.size() - s.participants.size()
+	if neutral > 0:
+		_append_log("%d planeta(s) neutro(s): obstáculos com gravidade, não sofrem dano." % neutral)
 	_append_log("Modo: [b]%s[/b] — %s" % [Loc.t(session.mode.name_key), Loc.t(session.mode.description_key)])
 	if s.arena_seed >= 0:
 		_append_log("Arena procedural · seed %d" % s.arena_seed)
@@ -269,8 +275,27 @@ func _on_aim_from_slider(angle: float, power: float) -> void:
 	_refresh_preview()
 
 
+## Alvo de referência da mira: o planeta inimigo ativo mais próximo.
 func _enemy_planet_id() -> StringName:
-	return session.state.home_planet(session.state.opponent_of(_human_id).entity_id).entity_id
+	return session.nearest_enemy_planet(_human_id)
+
+
+## Nome curto de um participante para HUD e placar.
+func _who(pid: StringName) -> String:
+	if pid == _human_id:
+		return "Você"
+	var s := session.state
+	var home := s.home_planet(pid)
+	return Loc.def_name(session.catalog, home.definition_id) if home != null else "IA"
+
+
+## Participantes na ordem: você primeiro, depois os adversários.
+func _ordered_participants() -> Array[ParticipantState]:
+	var out: Array[ParticipantState] = [session.state.get_participant(_human_id)]
+	for p in session.state.participants:
+		if p.entity_id != _human_id:
+			out.append(p)
+	return out
 
 
 func _refresh_preview() -> void:
@@ -404,8 +429,8 @@ func _refresh_hud() -> void:
 	var s := session.state
 	var cat := session.catalog
 	var me := s.home_planet(_human_id)
-	var enemy := s.home_planet(s.opponent_of(_human_id).entity_id)
-	var who := "Seu turno" if s.active_participant().entity_id == _human_id else "Turno da IA"
+	var who := "Seu turno" if s.active_participant().entity_id == _human_id else (
+		"Turno da IA" if not s.is_multi() else "Turno de %s" % _who(s.active_participant().entity_id))
 	if mode == Mode.PLAYBACK:
 		who = "Simulando…"
 	elif mode == Mode.FINISHED:
@@ -417,11 +442,17 @@ func _refresh_hud() -> void:
 		parts.append("[b]%s[/b] %d [color=#7c9](+%d)[/color]" % [Loc.def_name(cat, rid), me.wallet.get_balance(rid), int(prod.get(rid, 0))])
 	parts.append("[color=#889]cap. %d[/color]" % me.wallet.capacity)
 	hud.res_label.text = "  ".join(parts)
-	hud.status_label.text = "%s\n%s" % [_planet_status(me, "#9f9"), _planet_status(enemy, "#f98")]
+	var status: PackedStringArray = [_planet_status(me, "#9f9")]
+	for e in s.participants:
+		if e.entity_id != _human_id:
+			status.append(_planet_status(s.home_planet(e.entity_id), "#f98") + (" · [color=#889]eliminado[/color]" if e.is_eliminated else ""))
+	if s.is_multi():
+		status.append("[color=#889][font_size=13]N = núcleo · E = escudo[/font_size][/color]")
+	hud.status_label.text = "\n".join(status)
 	_refresh_actions(me)
 	_refresh_build(me)
 	_refresh_research(me)
-	_refresh_planet_tab(me, enemy)
+	_refresh_planet_tab(me, s.get_planet(_enemy_planet_id()))
 	_refresh_fleet(me)
 	_refresh_score(me)
 
@@ -704,9 +735,10 @@ func _refresh_fleet(me: PlanetState) -> void:
 		if b.is_claimed():
 			owner = " · seu posto" if b.owner_participant_id == _human_id else " · posto inimigo"
 		labels.append("%s%s" % [Loc.def_name(cat, b.definition_id), owner])
-	var enemy := s.home_planet(s.opponent_of(_human_id).entity_id)
-	ids.append(enemy.entity_id)
-	labels.append("%s (planeta inimigo)" % Loc.def_name(cat, enemy.definition_id))
+	for e in s.enemies_of(_human_id):
+		var enemy := s.home_planet(e.entity_id)
+		ids.append(enemy.entity_id)
+		labels.append("%s (planeta inimigo)" % Loc.def_name(cat, enemy.definition_id))
 	hud.set_targets(ids, labels)
 	var target := hud.selected_target()
 	for shid in hud.launch_buttons:
@@ -769,16 +801,10 @@ func _refresh_score(me: PlanetState) -> void:
 		for b in s.minor_bodies:
 			if b.kind == MinorBodyDefinition.KIND_PLANETOID and b.is_claimed():
 				mode_txt += "\n[color=%s]%s segura há %d rodada(s)[/color]" % ["#9f9" if b.owner_participant_id == _human_id else "#f98",
-					"Você" if b.owner_participant_id == _human_id else "IA", b.control_streak]
+					_who(b.owner_participant_id), b.control_streak]
 	hud.mode_label.text = mode_txt
 	var rows: PackedStringArray = []
-	var me_part := s.get_participant(_human_id)
-	var ai_part := s.opponent_of(_human_id)
-	rows.append("[table=3][cell][b]Categoria[/b]   [/cell][cell][b][color=#9f9]Você[/color][/b]   [/cell][cell][b][color=#f98]IA[/color][/b][/cell]")
-	for k in ScoreRules.CATEGORIES:
-		rows.append("[cell]%s[/cell][cell]%d[/cell][cell]%d[/cell]" % [Loc.t("score." + k), int(me_part.score.get(k, 0)), int(ai_part.score.get(k, 0))])
-	rows.append("[cell][b]Total[/b][/cell][cell][b]%d[/b][/cell][cell][b]%d[/b][/cell][/table]" % [me_part.score_total(), ai_part.score_total()])
-	hud.score_label.text = "".join(rows)
+	hud.score_label.text = _score_table([])
 	var ol: PackedStringArray = []
 	for oid in m.objective_ids:
 		var od := cat.objective(StringName(oid))
@@ -787,7 +813,7 @@ func _refresh_score(me: PlanetState) -> void:
 		if who == String(_human_id):
 			status = "[color=#9f9]cumprido por você[/color]"
 		elif not who.is_empty():
-			status = "[color=#f98]cumprido pela IA[/color]"
+			status = "[color=#f98]cumprido por %s[/color]" % _who(StringName(who))
 		var reward := "+%d pts" % od.reward_score
 		if od.reward_amount > 0:
 			reward += ", +%d %s" % [od.reward_amount, Loc.def_name(cat, od.reward_resource_id)]
@@ -802,6 +828,9 @@ func _refresh_score(me: PlanetState) -> void:
 	if d.has_pending():
 		dl += "\n[color=#fc6]Proposta pendente de %s[/color]" % ("você" if d.pending_from == _human_id else "IA")
 	hud.diplomacy_label.text = dl + "\n[color=#889]Ações diplomáticas não gastam o turno.[/color]"
+	hud.truce_btn.visible = not s.is_multi()
+	if s.is_multi():
+		hud.diplomacy_label.text = "[color=#889]Todos contra todos: a trégua bilateral só existe no duelo.[/color]"
 	_set_btn(hud.truce_btn, "Propor trégua", "%d rodadas sem disparos" % DiplomacyState.TRUCE_ROUNDS, _probe(GameCommand.DIPLO_PROPOSE, {"kind": "truce"}))
 	hud.war_btn.visible = d.truce_active(s.round_number)
 	_set_btn(hud.war_btn, "Romper trégua", "a guerra volta na próxima rodada", _probe(GameCommand.DIPLO_DECLARE_WAR, {}))
@@ -811,9 +840,60 @@ func _refresh_score(me: PlanetState) -> void:
 		hud.proposal_label.text = "A IA propõe uma trégua de %d rodadas (sem disparos de nenhum lado). Responder não gasta seu turno." % DiplomacyState.TRUCE_ROUNDS
 
 
+## Tabela de pontuação com uma coluna por participante (você primeiro) e estatísticas opcionais.
+func _score_table(stats: Array) -> String:
+	var s := session.state
+	var parts := _ordered_participants()
+	if parts.size() > 2:
+		return _score_table_compact(parts, stats)
+	var rows: PackedStringArray = ["[table=%d][cell][b]Pontuação[/b]   [/cell]" % (parts.size() + 1)]
+	for p in parts:
+		rows.append("[cell][b][color=%s]%s[/color][/b]   [/cell]" % ["#9f9" if p.entity_id == _human_id else "#f98", _who(p.entity_id)])
+	for k in ScoreRules.CATEGORIES:
+		rows.append("[cell]%s[/cell]" % Loc.t("score." + k))
+		for p in parts:
+			rows.append("[cell]%d[/cell]" % int(p.score.get(k, 0)))
+	rows.append("[cell][b]Total[/b][/cell]")
+	for p in parts:
+		rows.append("[cell][b]%d[/b][/cell]" % p.score_total())
+	for spec in stats:
+		rows.append("[cell]%s[/cell]" % spec[1])
+		for p in parts:
+			rows.append("[cell]%d[/cell]" % ScoreRules.stat(s, p.entity_id, spec[0]))
+	rows.append("[/table]")
+	return "".join(rows)
+
+
+## Vários participantes: uma linha por participante (Total e categorias abreviadas), legenda embaixo.
+func _score_table_compact(parts: Array[ParticipantState], stats: Array) -> String:
+	var s := session.state
+	var cols := 2 + ScoreRules.CATEGORIES.size() + stats.size()
+	var rows: PackedStringArray = ["[font_size=14][table=%d][cell expand=5][b] [/b][/cell][cell expand=3][b]Total[/b][/cell]" % cols]
+	var legend: PackedStringArray = []
+	for k in ScoreRules.CATEGORIES:
+		var name := Loc.t("score." + k)
+		rows.append("[cell expand=2][b]%s[/b][/cell]" % name.substr(0, 3))
+		legend.append("%s = %s" % [name.substr(0, 3), name])
+	for spec in stats:
+		rows.append("[cell expand=2][b]%s[/b][/cell]" % String(spec[1]).substr(0, 4))
+		legend.append("%s = %s" % [String(spec[1]).substr(0, 4), spec[1]])
+	for p in parts:
+		rows.append("[cell expand=5][color=%s]%s[/color]  [/cell][cell expand=3][b]%d[/b][/cell]" % ["#9f9" if p.entity_id == _human_id else "#f98",
+			_who(p.entity_id) + (" (elim.)" if p.is_eliminated else ""), p.score_total()])
+		for k in ScoreRules.CATEGORIES:
+			rows.append("[cell expand=2]%d[/cell]" % int(p.score.get(k, 0)))
+		for spec in stats:
+			rows.append("[cell expand=2]%d[/cell]" % ScoreRules.stat(s, p.entity_id, spec[0]))
+	rows.append("[/table][/font_size]\n[color=#889][font_size=13]%s[/font_size][/color]" % " · ".join(legend))
+	return "".join(rows)
+
+
 func _planet_status(p: PlanetState, color: String) -> String:
 	var c := p.combat
 	var arch := session.catalog.faction(session.state.archetype_id_of_planet(p.entity_id))
+	if session.state.is_multi():
+		return "[color=%s][b]%s[/b][/color] %s  N %d · E %d" % [color, Loc.def_name(session.catalog, p.definition_id),
+			Loc.t(arch.name_key).substr(0, 4) + ".", c.core, c.shield]
 	return "[color=%s][b]%s[/b][/color] (%s)  Núcleo %d/%d · Escudo %d/%d" % [color, Loc.def_name(session.catalog, p.definition_id),
 		Loc.t(arch.name_key), c.core, c.core_max, c.shield, c.shield_max]
 
@@ -964,18 +1044,9 @@ func _show_result() -> void:
 	}.get(r.reason, String(r.reason))
 	hud.result_label.text = "%s\n%s · rodada %d" % [text, reason, r.finished_round]
 	var s := session.state
-	var me_part := s.get_participant(_human_id)
-	var ai_part := s.opponent_of(_human_id)
-	var lines: PackedStringArray = []
-	lines.append("[table=3][cell][b]Pontuação[/b]   [/cell][cell][b][color=#9f9]Você[/color][/b]   [/cell][cell][b][color=#f98]IA[/color][/b][/cell]")
-	for k in ScoreRules.CATEGORIES:
-		lines.append("[cell]%s[/cell][cell]%d[/cell][cell]%d[/cell]" % [Loc.t("score." + k), int(me_part.score.get(k, 0)), int(ai_part.score.get(k, 0))])
-	lines.append("[cell][b]Total[/b][/cell][cell][b]%d[/b][/cell][cell][b]%d[/b][/cell]" % [me_part.score_total(), ai_part.score_total()])
-	for spec in [[ScoreRules.STAT_CORE_DAMAGE, "Dano ao núcleo"], [ScoreRules.STAT_STRUCTURES_DESTROYED, "Estruturas destruídas"], [ScoreRules.STAT_MAX_BODIES, "Máx. corpos ocupados"]]:
-		lines.append("[cell]%s[/cell][cell]%d[/cell][cell]%d[/cell]" % [spec[1], ScoreRules.stat(s, _human_id, spec[0]), ScoreRules.stat(s, ai_part.entity_id, spec[0])])
-	lines.append("[/table]")
-	var table := "".join(lines)
-	lines = PackedStringArray()
+	var table := _score_table([[ScoreRules.STAT_CORE_DAMAGE, "Dano ao núcleo"], [ScoreRules.STAT_STRUCTURES_DESTROYED, "Estruturas destruídas"],
+		[ScoreRules.STAT_MAX_BODIES, "Máx. corpos ocupados"]])
+	var lines := PackedStringArray()
 	var report := AppState.record_campaign_result(session)
 	if not report.is_empty():
 		var mission := session.catalog.mission(StringName(report["mission"]))

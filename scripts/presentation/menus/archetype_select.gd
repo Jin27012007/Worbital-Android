@@ -17,6 +17,8 @@ var _mode: OptionButton
 var _difficulty: OptionButton
 var _seed: SpinBox
 var _map_hint: Label
+var _enemies: SpinBox
+var _planets: SpinBox
 const MODES: Array[StringName] = [&"mode.duel.classic", &"mode.duel.points", &"mode.duel.control"]
 const DIFFICULTIES: Array[StringName] = [&"ai.profile.trainee", &"ai.profile.standard", &"ai.profile.veteran"]
 
@@ -140,6 +142,26 @@ func _ready() -> void:
 			_difficulty.add_item(Loc.t(catalog.ai_profile(pid).name_key))
 		_difficulty.select(1)
 		opts.add_child(_difficulty)
+		# Customização do sistema: quantidade de inimigos e de planetas (todos contra todos).
+		var custom := HBoxContainer.new()
+		custom.add_theme_constant_override("separation", 10)
+		root.add_child(custom)
+		root.move_child(custom, root.get_child_count() - 2)
+		custom.add_child(_lbl("Inimigos:"))
+		_enemies = _spin(1, ScenarioDefinition.MAX_PARTICIPANTS - 1, 1)
+		custom.add_child(_enemies)
+		custom.add_child(_lbl("  Planetas no sistema:"))
+		_planets = _spin(2, ScenarioDefinition.MAX_PLANETS, 2)
+		custom.add_child(_planets)
+		var custom_hint := Label.new()
+		custom_hint.text = "  Mais de um inimigo: todos contra todos. Planetas além dos participantes ficam neutros (obstáculos e gravidade)."
+		custom_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
+		custom_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		custom_hint.add_theme_font_size_override("font_size", 14)
+		custom_hint.modulate = Color(1, 1, 1, 0.65)
+		custom.add_child(custom_hint)
+		_enemies.value_changed.connect(func(_v): _on_custom_changed())
+		_planets.value_changed.connect(func(_v): _on_custom_changed())
 		_map_hint = Label.new()
 		_map_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
 		_map_hint.add_theme_font_size_override("font_size", 14)
@@ -148,7 +170,7 @@ func _ready() -> void:
 		root.move_child(_map_hint, root.get_child_count() - 2)
 		_on_map_changed()
 		var opp_label := Label.new()
-		opp_label.text = "  Adversário (IA):"
+		opp_label.text = "  Adversários (IA):"
 		bottom.add_child(opp_label)
 		_opponent = OptionButton.new()
 		_opponent.custom_minimum_size = Vector2(260, 60)
@@ -181,6 +203,29 @@ func _lbl(text: String) -> Label:
 	return l
 
 
+func _spin(lo: int, hi: int, value: int) -> SpinBox:
+	var sp := SpinBox.new()
+	sp.min_value = lo
+	sp.max_value = hi
+	sp.step = 1
+	sp.value = value
+	sp.custom_minimum_size = Vector2(130, 52)
+	return sp
+
+
+func _is_custom() -> bool:
+	return _enemies != null and (int(_enemies.value) != 1 or int(_planets.value) != 2)
+
+
+## Planetas >= participantes; mapa customizado é sempre gerado pela seed.
+func _on_custom_changed() -> void:
+	var participants := int(_enemies.value) + 1
+	_planets.min_value = participants
+	if _planets.value < participants:
+		_planets.value = participants
+	_on_map_changed()
+
+
 func _option(w: int) -> OptionButton:
 	var o := OptionButton.new()
 	o.custom_minimum_size = Vector2(w, 52)
@@ -190,10 +235,15 @@ func _option(w: int) -> OptionButton:
 
 func _on_map_changed() -> void:
 	var sid := AppState.SKIRMISH_SCENARIOS[_map.selected]
-	_seed.visible = sid == AppState.PROCEDURAL_SCENARIO
+	var custom := _is_custom()
+	_map.disabled = custom
+	_seed.visible = custom or sid == AppState.PROCEDURAL_SCENARIO
 	_map_hint.text = Loc.t(AppState.catalog.scenario(sid).description_key)
+	if custom:
+		_map_hint.text = "Sistema customizado, gerado pela seed: %d participantes (você e %d IA) e %d planeta(s) neutro(s), com cinturão e planetoide." % [
+			int(_enemies.value) + 1, int(_enemies.value), int(_planets.value) - int(_enemies.value) - 1]
 	# Controle exige planetoide: o duelo clássico não tem corpos menores.
-	_mode.set_item_disabled(2, sid == &"scenario.duel.two_planets" or sid == &"scenario.duel.storm")
+	_mode.set_item_disabled(2, not custom and (sid == &"scenario.duel.two_planets" or sid == &"scenario.duel.storm"))
 	if _mode.is_item_disabled(_mode.selected):
 		_mode.select(0)
 
@@ -243,6 +293,10 @@ func _on_start() -> void:
 	var sid := AppState.SKIRMISH_SCENARIOS[_map.selected]
 	var options := {"mode_id": String(MODES[_mode.selected]), "ai_profile_id": String(DIFFICULTIES[_difficulty.selected])}
 	var root_seed := -1
+	if _is_custom():
+		sid = AppState.PROCEDURAL_SCENARIO
+		options["participants"] = int(_enemies.value) + 1
+		options["neutral_planets"] = int(_planets.value) - int(_enemies.value) - 1
 	if sid == AppState.PROCEDURAL_SCENARIO:
 		root_seed = int(_seed.value)
 		options["arena_seed"] = root_seed

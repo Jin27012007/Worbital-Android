@@ -338,7 +338,62 @@ Com 72 partidas o erro é de cerca de ±6 pontos, e a vantagem de jogar primeiro
 - Fazer a IA considerar a dispersão ao escolher o tiro (preferir soluções robustas).
 - Medir com pessoas: a IA ainda acerta cerca de 90%, bem mais que um jogador médio.
 
-## 10. Pendências conhecidas
+## 10. Partida customizada: quantidade de inimigos e de planetas
+
+![Escaramuça customizada](img/escaramuca_customizada.png)
+
+**Configuração.** Na tela de escaramuça há dois campos novos: **Inimigos** (1 a 4) e **Planetas no sistema** (do número de participantes até 7). Com mais de um inimigo a partida é todos contra todos. Os planetas além dos participantes são **neutros**. Qualquer configuração diferente de 1 inimigo e 2 planetas gera o sistema pela seed: o mapa fixo fica desativado e a seed aparece. No menu de adversários, "Aleatório" sorteia um arquétipo para cada IA (reproduzível pela seed); um arquétipo escolhido vale para todas.
+
+**Geração (`ArenaGenerator._roll_custom`).**
+
+- As órbitas começam em 380–440 UW e se espaçam de 175 a 215 UW.
+- Quem fica em cada órbita é sorteado (Fisher–Yates com o RNG da arena), e as fases dos participantes se espalham em volta da estrela.
+- Luas: a mesma quantidade para todos os participantes.
+- Cinturão entre duas órbitas vizinhas, com mais asteroides quando há mais participantes.
+- Planetoide além da última órbita.
+- A região de combate cresce com o sistema.
+- A validação exige órbitas separadas, mesmos slots e mesmas luas para todos os participantes; os neutros ficam fora dessa regra.
+- Com 2 participantes e 0 neutros, a geração continua a mesma do duelo, então as arenas e o balanceamento da seção 9 não mudam.
+- O save não ganhou campos: as contagens são deduzidas do próprio estado, e a arena é reconstruída pela seed.
+
+**Regras com N participantes.**
+
+- **Ordem de turnos:** é a ordem estável da partida, e eliminados saem dela (CONTRATOS_OPERACIONAIS §4.3).
+- **Núcleo destruído:** elimina o participante; a partida segue até restar um. Destruições no mesmo passo que eliminam todos dão empate.
+- **Rendição:** elimina quem se rendeu; com um único ativo restante, ele vence.
+- **Limite de rodadas:** compara as chaves de desempate do modo entre os ativos e vence quem ficar sozinho no topo.
+- **Diplomacia:** a trégua é bilateral e só existe no duelo. Com mais participantes, a proposta é recusada (`ERR_REQUIREMENT_NOT_MET`) e a interface explica.
+- **Planetas neutros:** sem dono, escudo, estruturas nem economia, e fora dos eventos dinâmicos. São obstáculos com gravidade: um impacto deixa a cratera, mas não causa dano.
+- **IA:** ordena os inimigos ativos por distância × integridade do núcleo (mais perto e mais avariado primeiro) e avalia a mira contra os 2 primeiros e contra postos inimigos. Usa só dados públicos.
+
+**Interface.**
+
+- Painel de status compacto, uma linha por planeta (♥ núcleo, ◈ escudo).
+- Placar com uma linha por participante e legenda das categorias.
+- Na vista, os neutros aparecem em cinza ("neutro"), sem barras, e os eliminados são marcados.
+- O alvo das naves inclui todos os planetas inimigos.
+
+![Todos contra todos](img/partida_todos_contra_todos.png)
+
+**Testes** (`tests/unit/test_multi_arena.gd`, 8):
+
+- arenas válidas e reproduzíveis de 2 a 5 participantes, com 0 a 2 neutros
+- neutros sem dono e inertes
+- save e load com 3 participantes e 1 neutro
+- eliminação no meio da partida e rendição final
+- desempate entre três
+- diplomacia bloqueada
+- partida IA × IA com 4 participantes sem comandos rejeitados, atingindo mais de um planeta
+
+Ferramenta visual: `tests/tools/screenshot_custom.gd`.
+
+**Limites conhecidos.**
+
+- O balanceamento de todos contra todos não foi medido; o simulador da seção 9 cobre só o duelo.
+- A campanha continua 1×1.
+- Com 5 participantes, cada IA decide em sequência (cerca de 200–400 ms cada no desktop); o tempo no navegador e no Android ainda não foi medido.
+
+## 11. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).
 - Continuar o balanceamento (seção 9) com mais partidas e com pessoas: dano às estruturas, rendimento dos postos, ETA das naves, limites de rodadas dos modos e tetos da campanha.
@@ -347,7 +402,7 @@ Com 72 partidas o erro é de cerca de ±6 pontos, e a vantagem de jogar primeiro
 - Interpolação visual de trilhas de projétil após pular a animação (é cosmético).
 - Localização por arquivos de tradução (hoje há uma tabela pt-BR em `scripts/presentation/common/loc.gd`).
 
-### 10.1 O que ainda falta do planejamento (por documento e fase)
+### 11.1 O que ainda falta do planejamento (por documento e fase)
 
 | Documento | Feito | Falta |
 |---|---|---|
@@ -358,7 +413,7 @@ Com 72 partidas o erro é de cerca de ±6 pontos, e a vantagem de jogar primeiro
 | ECONOMIA_E_PROGRESSAO | P0, P1 e parte de P2 (12 tecnologias de nível 1–2) | Pesquisa pausável, níveis mais altos e quatro ramos completos. P3: logística, manutenção e abastecimento. P4: economia de sistemas |
 | EVENTOS_DINAMICOS | P0, P1 e atividade estelar | P2: anomalia gravitacional, cometa, perturbação orbital e cadeias. P3: crise de fronteira, piratas, mobilização e conferência de paz |
 | DIPLOMACIA_ESPIONAGEM_E_POLITICA | P0 (trégua, guerra e histórico) | P1: comércio, contratos e passagem. P2: alianças (exige mais de 2 participantes). P3: espionagem (infiltração, sabotagem, contraespionagem) |
-| CONDICOES_DE_VITORIA_E_MODOS | P0, P1 e P2 (controle) | P3: guerra de sistemas (vários planetas por lado, domínio econômico). P4: diplomacia e sobrevivência |
+| CONDICOES_DE_VITORIA_E_MODOS | P0, P1, P2 (controle) e todos contra todos com até 5 participantes | P3: guerra de sistemas (vários planetas por lado, domínio econômico). P4: diplomacia e sobrevivência |
 | CAMPANHA_MISSOES_E_NARRATIVA | P0 e P1 (5 missões lineares, bônus, histórico) | Território e frotas persistentes. P2: ramificações, escolhas e finais alternativos com validação do grafo. P3: facções persistentes |
 | GERACAO_PROCEDURAL_E_SIMULACAO | Arena de um sistema reproduzível | Mapa de vários sistemas com conectividade, distribuição territorial, simulação estratégica agregada, diretor de eventos e missões emergentes |
 | IA_E_FACOES | 3 dificuldades e 6 arquétipos | Personalidades e memória diplomática, IA de frota e planejamento de longo prazo |

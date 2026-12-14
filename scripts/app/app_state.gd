@@ -45,12 +45,16 @@ func start_new_match(root_seed: int = -1, player_archetype: StringName = &"", ai
 		options["arena_seed"] = root_seed
 	campaign_session = false
 	pending_mission = null
-	session = MatchSession.new_match(catalog, scenario_id, root_seed, archetype_choice(root_seed, player_archetype, ai_archetype, scenario_id), options)
+	var choice := archetype_choice(root_seed, player_archetype, ai_archetype, scenario_id, int(options.get("participants", 2)))
+	session = MatchSession.new_match(catalog, scenario_id, root_seed, choice, options)
 	get_tree().change_scene_to_file(MATCH_SCENE)
 
 
 ## Monta {ordem: arquétipo}. O sorteio da IA é determinístico pela seed (reproduzível).
-func archetype_choice(root_seed: int, player_archetype: StringName, ai_archetype: StringName, scenario_id: StringName = DEFAULT_SCENARIO) -> Dictionary:
+## Com vários adversários (`participants` > 2), "random" sorteia um arquétipo para cada IA;
+## um arquétipo escolhido vale para todas.
+func archetype_choice(root_seed: int, player_archetype: StringName, ai_archetype: StringName,
+		scenario_id: StringName = DEFAULT_SCENARIO, participants: int = 2) -> Dictionary:
 	var out := {}
 	var scenario := catalog.scenario(scenario_id)
 	var order := 0
@@ -61,6 +65,10 @@ func archetype_choice(root_seed: int, player_archetype: StringName, ai_archetype
 		elif setup.participant_kind == ParticipantState.KIND_LOCAL_AI and not String(ai_archetype).is_empty():
 			out[order] = ids[posmod(hash("ai_archetype:%d" % root_seed), ids.size())] if ai_archetype == &"random" else ai_archetype
 		order += 1
+	for extra in range(2, participants):
+		if String(ai_archetype).is_empty():
+			break
+		out[extra] = ids[posmod(hash("ai_archetype:%d:%d" % [root_seed, extra]), ids.size())] if ai_archetype == &"random" else ai_archetype
 	return out
 
 

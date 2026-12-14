@@ -758,8 +758,14 @@ func _draw_overlay() -> void:
 		var top := sp + Vector2(-w * 0.5, -26.0)
 		var c := p.combat
 		var name := Loc.t(def.name_key)
+		if p.is_neutral():
+			_overlay.draw_string(_font, top + Vector2(0, 4), name + " · neutro", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.75, 0.78, 0.85, 0.85))
+			continue
 		if arch != null:
 			name += " · " + Loc.t(arch.name_key)
+		var owner := session.state.owner_participant_of_planet(p.entity_id)
+		if owner != null and owner.is_eliminated:
+			name += " (eliminado)"
 		_overlay.draw_string(_font, top + Vector2(0, -6), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16,
 			arch.display_color if arch != null else Color(0.9, 0.95, 1.0))
 		_overlay.draw_rect(Rect2(top, Vector2(w, 7)), Color(0.1, 0.1, 0.15, 0.9))
