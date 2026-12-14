@@ -74,7 +74,7 @@ static func validate(s: MatchState, catalog: ContentCatalog) -> ValidationResult
 			r.add_error(&"ERR_BROKEN_REFERENCE", path + ".definition_id", p.definition_id)
 		if not orbit_by_id.has(p.orbit_id) or (orbit_by_id[p.orbit_id] as OrbitState).orbiter_body_id != p.entity_id:
 			r.add_error(&"ERR_BROKEN_REFERENCE", path + ".orbit_id")
-		if s.get_faction(p.owner_faction_id) == null:
+		if not p.is_neutral() and s.get_faction(p.owner_faction_id) == null:
 			r.add_error(&"ERR_BROKEN_REFERENCE", path + ".owner_faction_id")
 		r.check_positive(p.mass_um, path + ".mass_um")
 		r.check_positive(p.radius_uw, path + ".radius_uw")

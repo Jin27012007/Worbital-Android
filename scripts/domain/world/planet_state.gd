@@ -18,6 +18,11 @@ var structures: Array[StructureState] = []
 var craters: Array = []
 
 
+## Planeta neutro: sem dono, sem economia; é obstáculo e fonte de gravidade (partidas customizadas).
+func is_neutral() -> bool:
+	return String(owner_faction_id).is_empty()
+
+
 func free_slot_index() -> int:
 	var used := {}
 	for s in structures:

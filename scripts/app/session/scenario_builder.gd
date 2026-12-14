@@ -6,11 +6,16 @@ extends RefCounted
 
 
 ## `archetypes`: índice de ordem do participante (int) -> definition_id de FactionArchetype.
-## `options`: mode_id, arena_seed, ai_profile_id, bonus_metal, bonus_crystal, bonus_techs (aplicados ao humano).
+## `options`: mode_id, arena_seed, ai_profile_id, bonus_metal, bonus_crystal, bonus_techs (aplicados ao humano),
+## participants (2–5, humano incluso) e neutral_planets: partida customizada, sempre em arena gerada.
 static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: int, archetypes: Dictionary = {},
 		options: Dictionary = {}) -> MatchState:
 	var arena_seed := int(options.get("arena_seed", -1))
-	var scenario := ArenaGenerator.resolve(catalog, scenario_id, arena_seed)
+	var n_participants := int(options.get("participants", 2))
+	var n_neutrals := int(options.get("neutral_planets", 0))
+	if (n_participants != 2 or n_neutrals != 0) and arena_seed < 0:
+		arena_seed = root_seed  # customizar exige arena gerada (reproduzível pela seed)
+	var scenario := ArenaGenerator.resolve(catalog, scenario_id, arena_seed, n_participants, n_neutrals)
 	assert(scenario != null, "cenário inexistente")
 	var s := MatchState.new()
 	s.match_id = StringName("match_%d" % root_seed)
@@ -71,6 +76,16 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 		planet.combat.shield_max = scenario.shield_max
 		planet.wallet.entity_id = s.allocate_entity_id()
 		planet.wallet.holder_entity_id = planet.entity_id
+		if setup.participant_kind == ScenarioDefinition.KIND_NEUTRAL:
+			# Planeta neutro: sem dono, sem escudo e sem economia; obstáculo e fonte de gravidade.
+			planet.combat.shield = 0
+			planet.combat.shield_max = 0
+			planet.wallet.capacity = scenario.storage_capacity
+			s.planets.append(planet)
+			planet_ids.append(planet.entity_id)
+			s.orbits.append(orbit)
+			system.body_ids.append(planet.entity_id)
+			continue
 		planet.wallet.capacity = scenario.storage_capacity
 		planet.wallet.balances = {
 			EconomyRules.ENERGY: scenario.starting_energy,
@@ -141,7 +156,7 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 		s.minor_bodies.append(body)
 		s.orbits.append(orbit)
 		system.body_ids.append(body.entity_id)
-	for planet in s.planets:
+	for planet in s.owned_planets():
 		EconomyRules.recompute_derived(catalog, s, planet, scenario)
 		planet.combat.shield = planet.combat.shield_max
 	s.rng_states["scenario_layout"] = rng.state

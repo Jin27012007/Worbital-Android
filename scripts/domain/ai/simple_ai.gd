@@ -25,6 +25,27 @@ class Candidate:
 
 ## Máximo de armas avaliadas por decisão (custo de CPU da busca de mira em Android/web).
 const MAX_WEAPONS_EVALUATED: int = 2
+## Máximo de planetas inimigos avaliados por arma quando há vários adversários.
+const MAX_ENEMIES_EVALUATED: int = 2
+
+
+## Adversários ativos ordenados por prioridade: distância atual × integridade do núcleo
+## (mais perto e mais avariado primeiro); desempate estável pela ordem da partida.
+static func rank_enemies(session: MatchSession, participant_id: StringName) -> Array[ParticipantState]:
+	var state := session.state
+	var home := state.home_planet(participant_id)
+	var here := state.planet_position(home.entity_id, state.simulation_tick)
+	var scored := []
+	for e in state.enemies_of(participant_id):
+		var p := state.get_planet(e.home_planet_id)
+		var d := here.distance_to(state.planet_position(p.entity_id, state.simulation_tick))
+		var frac := float(p.combat.core) / float(maxi(p.combat.core_max, 1))
+		scored.append([d * (0.55 + 0.45 * frac), e.turn_order_index, e])
+	scored.sort_custom(func(x, y): return x[0] < y[0] if x[0] != y[0] else x[1] < y[1])
+	var out: Array[ParticipantState] = []
+	for row in scored:
+		out.append(row[2])
+	return out
 
 
 ## Retorna {"command_type", "payload", "reason", "candidates": [...]} para o participante ativo.
@@ -37,8 +58,15 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 	var profile := catalog.ai_profile(me.ai_profile_id)
 	var planet := state.get_planet(me.home_planet_id)
 	var archetype := catalog.faction(state.archetype_id_of_planet(planet.entity_id))
-	var enemy_part := state.opponent_of(participant_id)
+	# Com vários adversários, prioriza o mais próximo e mais avariado (só dados públicos).
+	var enemies := rank_enemies(session, participant_id)
+	var enemy_part: ParticipantState = enemies[0] if not enemies.is_empty() else state.opponent_of(participant_id)
 	var enemy := state.get_planet(enemy_part.home_planet_id)
+	var enemy_planets: Array[StringName] = []
+	for e in enemies.slice(0, MAX_ENEMIES_EVALUATED):
+		enemy_planets.append(e.home_planet_id)
+	if enemy_planets.is_empty():
+		enemy_planets.append(enemy.entity_id)
 	var energy := planet.wallet.get_balance(EconomyRules.ENERGY)
 	var metal := planet.wallet.get_balance(EconomyRules.METAL)
 	var under_pressure := planet.combat.last_damaged_round >= state.round_number - 2
@@ -69,14 +97,16 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 	# Alvo secundário: posto inimigo no planetoide (controle) ou o mais valioso (pontos).
 	var outpost_target: MinorBodyState = null
 	if control_mode or points_mode:
-		for b in state.bodies_owned_by(enemy_part.entity_id):
+		for b in state.minor_bodies:
+			if not b.is_claimed() or b.owner_participant_id == participant_id:
+				continue
 			if outpost_target == null or (b.kind == MinorBodyDefinition.KIND_PLANETOID and outpost_target.kind != MinorBodyDefinition.KIND_PLANETOID):
 				outpost_target = b
 	for wi in (0 if truce else mini(weapons.size(), MAX_WEAPONS_EVALUATED)):
 		var weapon: WeaponState = weapons[wi]
 		var wdef := catalog.weapon(weapon.definition_id)
 		var ammo_id := choose_ammo(session, weapon, enemy)
-		var targets: Array[StringName] = [enemy.entity_id]
+		var targets: Array[StringName] = enemy_planets.duplicate()
 		if outpost_target != null and wi == 0:
 			targets.append(outpost_target.entity_id)
 		for target_id in targets:
@@ -86,9 +116,12 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 			var dmg_factor := float(wdef.base_damage) / 25.0
 			var u := 0.0
 			var why := ""
-			var is_outpost := target_id != enemy.entity_id
+			var is_outpost := not enemy_planets.has(target_id)
+			var target_planet := state.get_planet(target_id)
 			if aim["hit"]:
-				u = profile.weight_fire_hit * (0.75 + 0.25 * dmg_factor) + (15.0 if enemy.combat.shield == 0 and not is_outpost else 0.0)
+				u = profile.weight_fire_hit * (0.75 + 0.25 * dmg_factor) + (15.0 if target_planet != null and target_planet.combat.shield == 0 else 0.0)
+				if target_planet != null and target_id != enemy.entity_id:
+					u -= 3.0  # alvo secundário: leve preferência pelo prioritário
 				if is_outpost:
 					u *= 1.25 if control_mode and outpost_target.control_streak >= mode.control_rounds_to_win - 3 else 0.8
 				why = ("%s: trajetória confirmada até o alvo, %.1fs" if aim["confirmed"] else "%s: estimativa de acerto em %.1fs") % [wdef.definition_id, aim["flight_s"]]
@@ -244,6 +277,8 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 ## Aceita trégua quando está em desvantagem clara ou desarmada; propõe quando perde muito.
 static func decide_free(session: MatchSession, participant_id: StringName) -> Dictionary:
 	var state := session.state
+	if state.is_multi():
+		return {}  # trégua bilateral só existe no duelo
 	var d := state.diplomacy
 	var me := state.get_participant(participant_id)
 	var mine := state.get_planet(me.home_planet_id).combat

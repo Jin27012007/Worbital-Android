@@ -42,7 +42,11 @@ extends ContentDefinition
 @export var repair_energy_cost: int = 10
 @export var repair_cooldown_rounds: int = 3
 
-const PARTICIPANT_KINDS: Array[StringName] = [&"human", &"local_ai"]
+const PARTICIPANT_KINDS: Array[StringName] = [&"human", &"local_ai", &"neutral"]
+const KIND_NEUTRAL: StringName = &"neutral"
+## Limites da partida customizada (todos contra todos): participantes e planetas no total.
+const MAX_PARTICIPANTS: int = 5
+const MAX_PLANETS: int = 7
 
 
 func expected_namespace() -> String:
@@ -84,8 +88,12 @@ func _validate_specific(r: ValidationResult, c: ContentCatalog, p: String) -> vo
 		r.add_error(&"ERR_OUT_OF_RANGE", p + ".preview_horizon_ticks")
 	if max_rounds <= 0:
 		r.add_error(&"ERR_OUT_OF_RANGE", p + ".max_rounds")
-	if planets.size() != 2:
-		r.add_error(&"ERR_UNSUPPORTED_SCENARIO", p + ".planets", "a fatia atual exige exatamente 2 planetas")
+	var n_part := 0
+	for res in planets:
+		if res is ScenarioPlanetSetup and (res as ScenarioPlanetSetup).participant_kind != KIND_NEUTRAL:
+			n_part += 1
+	if n_part < 2 or n_part > MAX_PARTICIPANTS or planets.size() > MAX_PLANETS:
+		r.add_error(&"ERR_UNSUPPORTED_SCENARIO", p + ".planets", "de 2 a %d participantes e até %d planetas" % [MAX_PARTICIPANTS, MAX_PLANETS])
 	for value in [starting_energy, starting_metal, starting_science_data, starting_crystal, base_energy_per_round,
 			base_metal_per_round, shield_recharge_per_round, shield_recharge_energy_cost,
 			repair_amount, repair_metal_cost, repair_energy_cost, repair_cooldown_rounds]:
@@ -119,7 +127,7 @@ func _validate_specific(r: ValidationResult, c: ContentCatalog, p: String) -> vo
 			continue
 		if not c.has_definition_of(setup.planet_definition_id, PlanetDefinition):
 			r.add_error(&"ERR_BROKEN_REFERENCE", pp + ".planet_definition_id", setup.planet_definition_id)
-		if not c.has_definition_of(setup.faction_archetype_id, FactionArchetype):
+		if setup.participant_kind != KIND_NEUTRAL and not c.has_definition_of(setup.faction_archetype_id, FactionArchetype):
 			r.add_error(&"ERR_BROKEN_REFERENCE", pp + ".faction_archetype_id", setup.faction_archetype_id)
 		if not PARTICIPANT_KINDS.has(setup.participant_kind):
 			r.add_error(&"ERR_UNKNOWN_ENUM", pp + ".participant_kind", setup.participant_kind)

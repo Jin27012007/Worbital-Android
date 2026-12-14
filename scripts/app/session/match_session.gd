@@ -20,7 +20,8 @@ var mode: MatchModeDefinition
 func _init(p_state: MatchState, p_catalog: ContentCatalog) -> void:
 	state = p_state
 	catalog = p_catalog
-	scenario = ArenaGenerator.resolve(catalog, state.scenario_id, state.arena_seed)
+	scenario = ArenaGenerator.resolve(catalog, state.scenario_id, state.arena_seed,
+		state.participants.size(), state.planets.size() - state.participants.size())
 	mode = catalog.mode(state.mode_id)
 	simulator = ProjectileSimulator.from_match(state, catalog, scenario.gravitational_constant, scenario.region_radius_uw)
 
@@ -286,6 +287,8 @@ func _validate_domain(cmd: GameCommand) -> StringName:
 			return &""
 		GameCommand.DIPLO_PROPOSE:
 			var d := state.diplomacy
+			if state.is_multi():
+				return &"ERR_REQUIREMENT_NOT_MET"  # trégua bilateral só no duelo
 			if StringName(p["kind"]) != DiplomacyState.PROPOSAL_TRUCE:
 				return &"ERR_INVALID_PAYLOAD"
 			if d.has_pending() or d.relation != DiplomacyState.RELATION_WAR:
@@ -466,7 +469,9 @@ func _apply(cmd: GameCommand) -> void:
 		GameCommand.SURRENDER:
 			actor.is_eliminated = true
 			_emit(&"faction.surrendered", actor.entity_id, actor.faction_id, {})
-			_finish(MatchResult.OUTCOME_VICTORY, state.opponent_of(actor.entity_id).entity_id, MatchResult.REASON_SURRENDER)
+			var alive := state.enemies_of(actor.entity_id)
+			if alive.size() == 1:
+				_finish(MatchResult.OUTCOME_VICTORY, alive[0].entity_id, MatchResult.REASON_SURRENDER)
 		GameCommand.FIRE:
 			var weapon := state.get_weapon(StringName(p["weapon_instance_id"]))
 			var wdef := catalog.weapon(weapon.definition_id)
@@ -479,7 +484,7 @@ func _apply(cmd: GameCommand) -> void:
 			weapon.ready_round = state.round_number + 1 + wdef.cooldown_rounds
 			var target := StringName(p.get("target_hint_id", ""))
 			if String(target).is_empty():
-				target = state.opponent_of(actor.entity_id).home_planet_id
+				target = nearest_enemy_planet(actor.entity_id)
 			var deviation := _roll_dispersion(planet, wdef)
 			var proj := _make_projectile(planet.entity_id, wdef, float(p["angle_rad"]) + deviation, float(p["power"]),
 					actor.entity_id, state.allocate_entity_id(), target, ammo)
@@ -591,6 +596,20 @@ static func _string_keys(d: Dictionary) -> Dictionary:
 	for k in d:
 		out[String(k)] = d[k]
 	return out
+
+
+## Planeta inimigo ativo mais próximo do planeta do participante (alvo padrão de um disparo).
+func nearest_enemy_planet(participant_id: StringName) -> StringName:
+	var home := state.home_planet(participant_id)
+	var best := &""
+	var best_d := INF
+	for e in state.enemies_of(participant_id):
+		var d := state.planet_position(e.home_planet_id, state.simulation_tick).distance_to(
+			state.planet_position(home.entity_id, state.simulation_tick)) if home != null else 0.0
+		if d < best_d:
+			best_d = d
+			best = e.home_planet_id
+	return best
 
 
 ## Semiângulo de dispersão efetivo (rad) da arma neste planeta: valor da arma ajustado por modificadores.
@@ -741,7 +760,13 @@ func _resolve_impact(hit: Dictionary, tick: int) -> void:
 	var planet := state.get_planet(body_id)
 	var payload := {"body_id": String(body_id), "position_uw": CanonicalJson.vec_to_array(hit["position"]), "damage": 0}
 	var dealt := 0
-	if planet != null:
+	if planet != null and planet.is_neutral():
+		# Planeta neutro: obstáculo inerte; só marca a cratera.
+		var npdef := catalog.planet(planet.definition_id)
+		var ncenter := state.body_position(body_id, tick, hit["fraction"])
+		var nwhere := PlanetSurface.impact_slot(ncenter, hit["position"], planet.build_slots, npdef.rotation_period_ticks, tick, hit["fraction"])
+		_add_crater(planet, float(nwhere["local_angle"]), proj.damage)
+	elif planet != null:
 		var pdef := catalog.planet(planet.definition_id)
 		var center := state.body_position(body_id, tick, hit["fraction"])
 		var where := PlanetSurface.impact_slot(center, hit["position"], planet.build_slots, pdef.rotation_period_ticks, tick, hit["fraction"])
@@ -863,16 +888,25 @@ func _check_round_limit() -> void:
 	if state.round_number < max_rounds():
 		return
 	# CONDICOES_DE_VITORIA §7: regra do modo primeiro; integridade só onde o modo define.
-	var a := state.participants[0]
-	var b := state.participants[1]
-	var keys_a := _limit_keys(a)
-	var keys_b := _limit_keys(b)
-	for i in keys_a.size():
-		if keys_a[i] != keys_b[i]:
-			var winner := a if keys_a[i] > keys_b[i] else b
+	# Vários participantes: chaves comparadas em ordem; vence quem ficar sozinho no topo.
+	var contenders: Array = []
+	for part in state.participants:
+		if not part.is_eliminated:
+			contenders.append(part)
+	var keys := {}
+	for part in contenders:
+		keys[part.entity_id] = _limit_keys(part)
+	var n_keys: int = (keys[contenders[0].entity_id] as Array).size() if not contenders.is_empty() else 0
+	for i in n_keys:
+		var best := -INF
+		for part in contenders:
+			best = maxf(best, float(keys[part.entity_id][i]))
+		var top: Array = contenders.filter(func(part): return float(keys[part.entity_id][i]) == best)
+		if top.size() == 1:
 			var reason := MatchResult.REASON_POINTS if _victory_kind() == MatchModeDefinition.VICTORY_POINTS and i == 0 else MatchResult.REASON_ROUND_LIMIT_TIEBREAK
-			_finish(MatchResult.OUTCOME_VICTORY, winner.entity_id, reason)
+			_finish(MatchResult.OUTCOME_VICTORY, top[0].entity_id, reason)
 			return
+		contenders = top
 	_finish(MatchResult.OUTCOME_DRAW, &"", MatchResult.REASON_ROUND_LIMIT_DRAW)
 
 
@@ -955,7 +989,7 @@ func _end_turn() -> void:
 
 
 func _sorted_planets() -> Array:
-	var planets := state.planets.duplicate()
+	var planets := state.owned_planets().duplicate()
 	planets.sort_custom(func(a, b): return String(a.entity_id) < String(b.entity_id))
 	return planets
 
@@ -1243,7 +1277,7 @@ func _event_applicable(ed: DynamicEventDefinition) -> bool:
 		DynamicEventDefinition.EFFECT_DEPOSIT_DISCOVERY:
 			return not _bodies_of_kind(MinorBodyDefinition.KIND_ASTEROID).is_empty()
 		DynamicEventDefinition.EFFECT_VOLCANIC_ACTIVITY:
-			for planet in state.planets:
+			for planet in state.owned_planets():
 				if EconomyRules.is_volcanic(catalog, planet):
 					return true
 			return false

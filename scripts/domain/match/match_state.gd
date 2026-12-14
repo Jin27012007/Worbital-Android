@@ -149,11 +149,38 @@ func owner_participant_of_planet(planet_id: StringName) -> ParticipantState:
 	return null
 
 
+## Primeiro adversário ainda ativo (no duelo, o único). Com vários, prefira `enemies_of`.
 func opponent_of(participant_id: StringName) -> ParticipantState:
+	var alive := enemies_of(participant_id)
+	if not alive.is_empty():
+		return alive[0]
 	for p in participants:
 		if p.entity_id != participant_id:
 			return p
 	return null
+
+
+## Adversários ainda não eliminados, na ordem estável da partida.
+func enemies_of(participant_id: StringName) -> Array[ParticipantState]:
+	var out: Array[ParticipantState] = []
+	for p in participants:
+		if p.entity_id != participant_id and not p.is_eliminated:
+			out.append(p)
+	return out
+
+
+## Partida com mais de dois participantes (todos contra todos): diplomacia bilateral desativada.
+func is_multi() -> bool:
+	return participants.size() > 2
+
+
+## Planetas com dono (os neutros ficam fora de economia, eventos e reparos).
+func owned_planets() -> Array[PlanetState]:
+	var out: Array[PlanetState] = []
+	for p in planets:
+		if not p.is_neutral():
+			out.append(p)
+	return out
 
 
 func planet_position(planet_id: StringName, tick: int, frac: float = 0.0) -> Vector2:
