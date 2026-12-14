@@ -22,11 +22,12 @@ const MOD_RESEARCH_TIER1_COST: StringName = &"research.tier1_data_cost_pct"
 const MOD_RECYCLE_REFUND: StringName = &"recycle.refund_pct"
 const MOD_REACTOR_DAMAGE: StringName = &"defense.reactor_damage_pct"   # dano recebido por Reatores
 const MOD_SHIP_SPEED: StringName = &"logistics.ship_speed_pct"         # velocidade de naves
+const MOD_DISPERSION_PCT: StringName = &"combat.dispersion_pct"        # dispersão das armas (negativo = mais precisa)
 const KNOWN_MODIFIERS: Array[StringName] = [
 	MOD_PRODUCTION_METAL, MOD_PRODUCTION_ENERGY, MOD_PRODUCTION_SCIENCE, MOD_COST_WEAPON_METAL, MOD_COST_ADV_WEAPON_METAL,
 	MOD_COST_ECONOMIC_METAL, MOD_COST_DEFENSE_METAL, MOD_COST_RESEARCH_METAL, MOD_FIRE_METAL,
 	MOD_ACTIVE_ENERGY, MOD_SHIELD_ABSORB, MOD_REPAIR, MOD_STORAGE, MOD_RESEARCH_TIER1_COST,
-	MOD_RECYCLE_REFUND, MOD_REACTOR_DAMAGE, MOD_SHIP_SPEED,
+	MOD_RECYCLE_REFUND, MOD_REACTOR_DAMAGE, MOD_SHIP_SPEED, MOD_DISPERSION_PCT,
 ]
 ## Limite absoluto de cada modificador (anti-snowball).
 const MAX_ABS_MODIFIER: int = 25

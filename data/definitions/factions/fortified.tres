@@ -9,8 +9,8 @@ doctrine_id = &"doctrine.fortified"
 display_color = Color(0.45, 0.85, 1.0, 1)
 prototype_core = true
 modifiers = {
-"defense.shield_absorb_pct": 10,
-"defense.repair_pct": 10,
+"defense.shield_absorb_pct": 5,
+"defense.repair_pct": 5,
 "cost.weapon_metal_pct": 10
 }
 exclusive_structure_id = &"structure.exclusive.defense_bastion"

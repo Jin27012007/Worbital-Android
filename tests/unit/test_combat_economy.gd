@@ -43,11 +43,11 @@ func test_repair_cost_limit_and_cooldown() -> void:
 	var session := new_session()
 	var s := session.state
 	var p := s.home_planet(s.active_participant().entity_id)
-	p.combat.core = 90
+	p.combat.core = p.combat.core_max - 10
 	var m0 := p.wallet.get_balance(EconomyRules.METAL)
 	var res := session.submit(cmd(session, GameCommand.REPAIR, {"planet_id": String(p.entity_id)}))
 	check(res.accepted, "reparo aceito")
-	check_eq(p.combat.core, 100, "não ultrapassa máximo")
+	check_eq(p.combat.core, p.combat.core_max, "não ultrapassa máximo")
 	check_eq(p.wallet.get_balance(EconomyRules.METAL), m0 - session.scenario.repair_metal_cost, "metal debitado")
 	session.submit(cmd(session, GameCommand.PASS))
 	p.combat.core = 50

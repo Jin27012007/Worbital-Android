@@ -304,6 +304,10 @@ func _refresh_preview() -> void:
 		_:
 			txt = "Expira sem impacto em %.1fs" % p.flight_seconds()
 	var wdef := session.catalog.weapon(view.aim_weapon_definition_id)
+	var me_planet := session.state.get_planet(view.aim_planet_id)
+	view.aim_dispersion_rad = session.dispersion_rad(me_planet, wdef)
+	if view.aim_dispersion_rad > 0.0:
+		txt += " · dispersão ±%s°" % String.num(rad_to_deg(view.aim_dispersion_rad), 1).replace(".", ",")
 	if wdef.interceptable:
 		txt += " · interceptável"
 	if wdef.drag_factor > 0.0:

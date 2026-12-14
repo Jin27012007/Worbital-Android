@@ -9,7 +9,7 @@ doctrine_id = &"doctrine.industrial"
 display_color = Color(1.0, 0.68, 0.3, 1)
 prototype_core = true
 modifiers = {
-"production.metal_pct": 15,
+"production.metal_pct": 20,
 "recycle.refund_pct": 10,
 "cost.advanced_weapon_metal_pct": 10
 }

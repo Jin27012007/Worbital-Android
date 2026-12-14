@@ -35,6 +35,8 @@ var aim_enabled: bool = false
 var aim_angle: float = 0.0
 var aim_power: float = 0.6
 var preview: TrajectoryResult = null
+## Semiângulo da dispersão conhecida da arma selecionada (rad); desenhado como cone na seta de mira.
+var aim_dispersion_rad: float = 0.0
 var aim_planet_id: StringName = &""
 ## Arma usada na prévia (só para a cor da linha).
 var aim_weapon_definition_id: StringName = &""
@@ -723,6 +725,13 @@ func _rebuild_dynamic() -> void:
 		var dir := Vector2(cos(aim_angle), sin(aim_angle))
 		var arrow := PackedVector3Array([w3(origin + dir * (r + 4.0), 0.02), w3(origin + dir * (r + 25.0 + 70.0 * aim_power), 0.02)])
 		_ribbon(_dyn_mesh, arrow, 0.06, UiTheme.OK, UiTheme.OK, false)
+		if aim_dispersion_rad > 0.0:
+			var cone_len := r + 60.0 + 110.0 * aim_power
+			var cone_col := Color(UiTheme.OK.r, UiTheme.OK.g, UiTheme.OK.b, 0.35)
+			for sgn in [-1.0, 1.0]:
+				var edge := dir.rotated(sgn * aim_dispersion_rad)
+				_ribbon(_dyn_mesh, PackedVector3Array([w3(origin + edge * (r + 4.0), 0.02), w3(origin + edge * cone_len, 0.02)]),
+					0.03, cone_col, Color(cone_col, 0.0), false)
 		var pulse := 0.5 + 0.3 * sin(_time * 4.0)
 		_ribbon_circle(_dyn_mesh, origin, r + 14.0, 0.025, Color(0.55, 0.95, 0.6, pulse))
 		any = true

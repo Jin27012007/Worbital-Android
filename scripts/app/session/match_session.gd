@@ -480,12 +480,14 @@ func _apply(cmd: GameCommand) -> void:
 			var target := StringName(p.get("target_hint_id", ""))
 			if String(target).is_empty():
 				target = state.opponent_of(actor.entity_id).home_planet_id
-			var proj := _make_projectile(planet.entity_id, wdef, float(p["angle_rad"]), float(p["power"]),
+			var deviation := _roll_dispersion(planet, wdef)
+			var proj := _make_projectile(planet.entity_id, wdef, float(p["angle_rad"]) + deviation, float(p["power"]),
 					actor.entity_id, state.allocate_entity_id(), target, ammo)
 			state.projectiles.append(proj)
 			_emit(&"projectile.spawned", planet.entity_id, proj.entity_id, {
 				"weapon_definition_id": String(wdef.definition_id), "ammo_id": String(proj.ammo_id),
 				"angle_rad": float(p["angle_rad"]), "power": float(p["power"]), "damage": proj.damage,
+				"deviation_rad": deviation,
 				"position_uw": CanonicalJson.vec_to_array(proj.position_uw),
 				"velocity_uw_s": CanonicalJson.vec_to_array(proj.velocity_uw_s)})
 		GameCommand.REPAIR:
@@ -589,6 +591,29 @@ static func _string_keys(d: Dictionary) -> Dictionary:
 	for k in d:
 		out[String(k)] = d[k]
 	return out
+
+
+## Semiângulo de dispersão efetivo (rad) da arma neste planeta: valor da arma ajustado por modificadores.
+func dispersion_rad(planet: PlanetState, wdef: WeaponDefinition) -> float:
+	if wdef.dispersion_deg <= 0.0:
+		return 0.0
+	var pct := EconomyRules.mod(catalog, state, planet, FactionArchetype.MOD_DISPERSION_PCT)
+	return deg_to_rad(wdef.dispersion_deg) * maxf(0.0, 1.0 + float(pct) / 100.0)
+
+
+## Desvio do disparo: distribuição triangular em [-d, +d] (mais provável perto do centro), fluxo próprio.
+func _roll_dispersion(planet: PlanetState, wdef: WeaponDefinition) -> float:
+	var d := dispersion_rad(planet, wdef)
+	if d <= 0.0:
+		return 0.0
+	var rng := RandomNumberGenerator.new()
+	if state.rng_states.has("dispersion"):
+		rng.state = int(state.rng_states["dispersion"])
+	else:
+		rng.seed = hash("weapon_dispersion:%d" % state.root_seed)
+	var u := (rng.randf() + rng.randf()) - 1.0
+	state.rng_states["dispersion"] = rng.state
+	return u * d
 
 
 func _make_projectile(planet_id: StringName, wdef: WeaponDefinition, angle_rad: float, power: float,

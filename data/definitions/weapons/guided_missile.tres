@@ -9,6 +9,7 @@ name_key = &"content.weapon.guided_missile.name"
 description_key = &"content.weapon.guided_missile.desc"
 weapon_class = &"guided"
 damage_type = &"explosive"
+dispersion_deg = 1.8
 base_damage = 30
 energy_cost = 8
 metal_cost = 8

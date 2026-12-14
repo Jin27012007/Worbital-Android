@@ -7,8 +7,8 @@
 [sub_resource type="Resource" id="planet_0"]
 script = ExtResource("2_sub")
 planet_definition_id = &"planet.oceanic.thalassa"
-orbit_radius_uw = 330.0
-period_ticks = 5655
+orbit_radius_uw = 445.0
+period_ticks = 5685
 initial_phase_rad = 0.4
 participant_kind = &"human"
 faction_archetype_id = &"faction.archetype.belligerent"
@@ -16,8 +16,8 @@ faction_archetype_id = &"faction.archetype.belligerent"
 [sub_resource type="Resource" id="planet_1"]
 script = ExtResource("2_sub")
 planet_definition_id = &"planet.icy.glacies"
-orbit_radius_uw = 580.0
-period_ticks = 13177
+orbit_radius_uw = 785.0
+period_ticks = 13320
 initial_phase_rad = 2.5
 participant_kind = &"local_ai"
 faction_archetype_id = &"faction.archetype.energetic"
@@ -27,16 +27,16 @@ ai_profile_id = &"ai.profile.standard"
 script = ExtResource("3_sub")
 body_definition_id = &"body.asteroid.rocky"
 parent = "star"
-orbit_radius_uw = 455.0
-period_ticks = 9156
+orbit_radius_uw = 615.0
+period_ticks = 9236
 initial_phase_rad = 1.2
 
 [sub_resource type="Resource" id="body_1"]
 script = ExtResource("3_sub")
 body_definition_id = &"body.asteroid.crystal"
 parent = "star"
-orbit_radius_uw = 450.0
-period_ticks = 9005
+orbit_radius_uw = 608.0
+period_ticks = 9079
 initial_phase_rad = 4.3
 
 [resource]
@@ -46,7 +46,7 @@ name_key = &"content.scenario.storm.name"
 description_key = &"content.scenario.storm.desc"
 star_definition_id = &"star.main_sequence.white"
 gravitational_constant = 1.0
-region_radius_uw = 1400.0
+region_radius_uw = 1850.0
 turn_physics_ticks = 120
 initial_phase_jitter_rad = 0.35
 preview_horizon_ticks = 150
@@ -54,6 +54,9 @@ max_rounds = 40
 planets = Array[Resource]([SubResource("planet_0"), SubResource("planet_1")])
 minor_bodies = Array[Resource]([SubResource("body_0"), SubResource("body_1")])
 starting_crystal = 10
+core_max = 200
+shield_max = 60
+shield_recharge_per_round = 15
 event_first_round = 2
 event_min_gap_rounds = 2
 event_chance_pct = 75

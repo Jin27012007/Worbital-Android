@@ -7,7 +7,7 @@
 [sub_resource type="Resource" id="planet_0"]
 script = ExtResource("2_sub")
 planet_definition_id = &"planet.terrestrial.terra_nova"
-orbit_radius_uw = 320.0
+orbit_radius_uw = 430.0
 period_ticks = 5400
 initial_phase_rad = 0.0
 participant_kind = &"human"
@@ -16,7 +16,7 @@ faction_archetype_id = &"faction.archetype.belligerent"
 [sub_resource type="Resource" id="planet_1"]
 script = ExtResource("2_sub")
 planet_definition_id = &"planet.rocky.kharon"
-orbit_radius_uw = 560.0
+orbit_radius_uw = 760.0
 period_ticks = 9000
 initial_phase_rad = 1.9
 participant_kind = &"local_ai"
@@ -43,32 +43,32 @@ initial_phase_rad = 2.4
 script = ExtResource("3_sub")
 body_definition_id = &"body.asteroid.metallic"
 parent = "star"
-orbit_radius_uw = 440.0
-period_ticks = 8707
+orbit_radius_uw = 595.0
+period_ticks = 8790
 initial_phase_rad = 0.9
 
 [sub_resource type="Resource" id="body_3"]
 script = ExtResource("3_sub")
 body_definition_id = &"body.asteroid.rocky"
 parent = "star"
-orbit_radius_uw = 446.0
-period_ticks = 8885
+orbit_radius_uw = 603.0
+period_ticks = 8967
 initial_phase_rad = 3.0
 
 [sub_resource type="Resource" id="body_4"]
 script = ExtResource("3_sub")
 body_definition_id = &"body.asteroid.crystal"
 parent = "star"
-orbit_radius_uw = 436.0
-period_ticks = 8588
+orbit_radius_uw = 588.0
+period_ticks = 8635
 initial_phase_rad = 5.0
 
 [sub_resource type="Resource" id="body_5"]
 script = ExtResource("3_sub")
 body_definition_id = &"body.planetoid.carbonaceous"
 parent = "star"
-orbit_radius_uw = 760.0
-period_ticks = 19765
+orbit_radius_uw = 1025.0
+period_ticks = 19874
 initial_phase_rad = 4.2
 
 [resource]
@@ -78,7 +78,7 @@ name_key = &"content.scenario.belt.name"
 description_key = &"content.scenario.belt.desc"
 star_definition_id = &"star.main_sequence.yellow"
 gravitational_constant = 1.0
-region_radius_uw = 1400.0
+region_radius_uw = 1850.0
 turn_physics_ticks = 120
 initial_phase_jitter_rad = 0.35
 preview_horizon_ticks = 150
@@ -86,6 +86,9 @@ max_rounds = 40
 planets = Array[Resource]([SubResource("planet_0"), SubResource("planet_1")])
 minor_bodies = Array[Resource]([SubResource("body_0"), SubResource("body_1"), SubResource("body_2"), SubResource("body_3"), SubResource("body_4"), SubResource("body_5")])
 starting_crystal = 10
+core_max = 200
+shield_max = 60
+shield_recharge_per_round = 15
 event_first_round = 3
 event_min_gap_rounds = 4
 event_chance_pct = 45

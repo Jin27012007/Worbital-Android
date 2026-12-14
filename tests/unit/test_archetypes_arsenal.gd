@@ -68,8 +68,8 @@ func test_modifiers_are_additive_and_rounded() -> void:
 	var pi := ind.state.planets[0]
 	var pb := ind.state.planets[1]
 	var base := ind.scenario.base_metal_per_round
-	# Industrial começa com Mina (+15%); Bélica não tem mina: compara a contribuição de uma mina.
-	check_eq(int(EconomyRules.production_for(catalog, ind.state, pi, ind.scenario)[EconomyRules.METAL]) - base, 9, "mina industrial")
+	# Industrial começa com Mina (+20%); Bélica não tem mina: compara a contribuição de uma mina.
+	check_eq(int(EconomyRules.production_for(catalog, ind.state, pi, ind.scenario)[EconomyRules.METAL]) - base, 10, "mina industrial (8 +20%)")
 	var wdef := catalog.weapon(&"weapon.kinetic_cannon")
 	check_eq(int(EconomyRules.fire_costs(catalog, ind.state, pb, wdef)[EconomyRules.METAL]), 3, "munição bélica mais barata")
 	check_eq(int(EconomyRules.fire_costs(catalog, ind.state, pi, wdef)[EconomyRules.METAL]), 4, "munição industrial normal")

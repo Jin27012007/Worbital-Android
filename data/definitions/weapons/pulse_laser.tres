@@ -9,6 +9,7 @@ name_key = &"content.weapon.pulse_laser.name"
 description_key = &"content.weapon.pulse_laser.desc"
 weapon_class = &"energy"
 damage_type = &"energy"
+dispersion_deg = 0.2
 base_damage = 20
 energy_cost = 16
 metal_cost = 0

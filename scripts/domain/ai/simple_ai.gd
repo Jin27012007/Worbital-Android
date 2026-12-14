@@ -4,6 +4,7 @@ extends RefCounted
 ## (mesma prévia de trajetória do jogador) e emite comandos pelo mesmo validador.
 ## Determinística: sem RNG, desempates por ordem fixa de prioridade.
 
+const OPENING_ROUNDS: int = 3
 const PRIORITY: Array[StringName] = [GameCommand.FIRE, GameCommand.REPAIR, GameCommand.BUILD, GameCommand.LAUNCH_SHIP,
 	GameCommand.RECYCLE, GameCommand.RESEARCH, GameCommand.PASS]
 ## Nunca escolhida pela IA: SURRENDER. RECYCLE apenas para limpar destroços.
@@ -106,7 +107,7 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 	var core_frac := float(planet.combat.core) / float(planet.combat.core_max)
 	if core_frac < profile.repair_core_threshold:
 		candidates.append(Candidate.new(GameCommand.REPAIR, {"planet_id": String(planet.entity_id)},
-			profile.weight_repair * (1.0 - core_frac), "núcleo em %d%%" % int(core_frac * 100.0)))
+			profile.weight_repair * (1.2 - core_frac), "núcleo em %d%%" % int(core_frac * 100.0)))
 
 	# --- Reparo de estruturas danificadas (armas e produção primeiro).
 	for st in planet.structures:
@@ -196,6 +197,10 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 				w += 0.9
 			if sdef.category == StructureDefinition.CATEGORY_RESEARCH and state.round_number > 15:
 				w *= 0.3
+			# Abertura: nas primeiras rodadas, sem pressão, investir rende mais que um disparo isolado.
+			if state.round_number <= OPENING_ROUNDS and not under_pressure:
+				w *= 3.0
+				why += " (abertura)"
 			candidates.append(Candidate.new(GameCommand.BUILD, {"planet_id": String(planet.entity_id),
 				"structure_definition_id": String(sid), "slot_id": slot}, profile.weight_build * w, why))
 
@@ -326,7 +331,7 @@ static func find_best_shot(session: MatchSession, planet_id: StringName, target_
 				miss = INF
 			elif traj.outcome == TrajectoryResult.Outcome.HORIZON:
 				# Além do horizonte a IA só estima (linha reta + órbita pública do alvo), como o jogador.
-				var est := estimate_beyond_horizon(session, traj, target_id)
+				var est := estimate_beyond_horizon(session, traj, target_id, profile.estimate_with_star_gravity)
 				miss = est[0]
 				eta = traj.flight_ticks + int(est[1])
 				score = (5000.0 - float(eta)) if miss <= 0.0 else -miss
@@ -351,21 +356,37 @@ static func find_best_shot(session: MatchSession, planet_id: StringName, target_
 	return best
 
 
-## Estimativa grosseira após o horizonte: extrapola em linha reta e compara com a posição orbital
-## futura do alvo. Retorna [distância à superfície (<=0 = provável acerto), ticks adicionais].
-static func estimate_beyond_horizon(session: MatchSession, traj: TrajectoryResult, target_id: StringName) -> Array:
+## Estimativa após o horizonte, só com dados públicos: continua o voo sob a gravidade da estrela
+## (ou em linha reta, na dificuldade mais baixa) e compara com a posição orbital futura do alvo.
+## Retorna [distância à superfície (<=0 = provável acerto), ticks adicionais].
+static func estimate_beyond_horizon(session: MatchSession, traj: TrajectoryResult, target_id: StringName,
+		star_gravity: bool = true) -> Array:
+	const STEP := 4
+	const MAX_TICKS := 480
+	var state := session.state
 	var p := traj.impact_position
 	var v := traj.impact_velocity
 	var t0 := traj.end_tick + 1
-	var radius := session.state.body_radius(target_id)
+	var radius := state.body_radius(target_id)
+	var gm := session.scenario.gravitational_constant * state.star.mass_um if star_gravity else 0.0
+	var star_pos := state.star.position_uw
+	var dt := SimConstants.ticks_to_seconds(float(STEP))
 	var best := INF
 	var best_k := 0
 	var k := 0
-	while k <= 360:
-		var tp := session.state.body_position(target_id, t0 + k)
-		var d := (p + v * SimConstants.ticks_to_seconds(float(k))).distance_to(tp) - radius
+	while k <= MAX_TICKS:
+		var d := p.distance_to(state.body_position(target_id, t0 + k)) - radius
 		if d < best:
 			best = d
 			best_k = k
-		k += 6
+		if d <= 0.0:
+			break
+		var rel := p - star_pos
+		var r := rel.length()
+		if r <= state.star.radius_uw:
+			break
+		# Euler semi-implícito: barato e suficiente para uma estimativa.
+		v -= rel * (gm / (r * r * r)) * dt
+		p += v * dt
+		k += STEP
 	return [best, best_k]

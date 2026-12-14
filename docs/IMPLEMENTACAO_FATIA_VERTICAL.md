@@ -64,19 +64,20 @@ Todos ficam em `data/scenarios/duel_two_planets.tres` e nas definições de cont
 
 | Parâmetro | Valor inicial |
 |---|---|
-| G interno / massa da estrela / raio | 1,0 / 3 000 000 UM / 55 UW |
-| Terra Nova: órbita, período, massa, raio | 320 UW, 90 s, 30 000 UM, 26 UW |
-| Kharon: órbita, período, massa, raio | 560 UW, 150 s, 40 000 UM, 32 UW |
+| G interno / massa da estrela / raio | 1,0 / 5 400 000 UM / 110 UW (anã vermelha 4 000 000 / 85; branca 6 900 000 / 125) |
+| Terra Nova: órbita, período, massa, raio | 430 UW, 90 s, 30 000 UM, 26 UW |
+| Kharon: órbita, período, massa, raio | 760 UW, 150 s, 40 000 UM, 32 UW |
+| Região de combate | raio de 1 850 UW |
 | T_turn | 120 ticks (2 s) |
-| Canhão cinético | 25 de dano, 8 Energia + 4 Metal, 70–240 UW/s, vida útil de 15 s, até 3 projéteis ativos por lado |
+| Canhão cinético | 25 de dano, 8 Energia + 4 Metal, 70–240 UW/s, vida útil de 15 s, até 3 projéteis ativos por lado, dispersão ±1,0° |
 | Slots / Cristal inicial | 6 por planeta / 10 |
 | Eventos dinâmicos | a partir da rodada 3, 45% de chance por rodada, intervalo mínimo de 4 rodadas |
-| Núcleo / escudo | 100 / 40; recarga de 10 por rodada por 5 Energia |
+| Núcleo / escudo | 200 / 60; recarga de 15 por rodada por 5 Energia |
 | Reparo | +20 núcleo, 25 Metal + 10 Energia, intervalo de 3 rodadas |
 | Economia inicial | 30 Energia (+15/rodada), 60 Metal (+5/rodada), capacidade de 200 |
 | Limite de rodadas | 40 |
 
-Medição atual: uma partida IA × IA (seed 99) termina na rodada 8 por destruição de núcleo. É uma partida curta, e o balanceamento precisa ser ajustado em partidas com pessoas.
+Medição atual: ver a seção 10 (simulações em lote IA × IA).
 
 ## 5. Desempenho medido (desktop, headless)
 
@@ -103,10 +104,10 @@ Esses números ainda precisam ser medidos em aparelho Android de referência. Se
 
 | Arquétipo | Começa com | Modificadores (pontos percentuais, aditivos) | Exclusiva (habilidade) |
 |---|---|---|---|
-| Industrial | Mina (sem arma) | Metal das minas +15; reciclar +10; armas avançadas +10 de Metal | Complexo de Manufatura: −20% de Metal na próxima construção, a cada 3 rodadas |
+| Industrial | Mina (sem arma) | Metal das minas +20; reciclar +10; armas avançadas +10 de Metal | Complexo de Manufatura: −20% de Metal na próxima construção, a cada 3 rodadas |
 | Energética | Reator (sem arma) | Energia dos reatores +15; escudo e armas de energia −5 de Energia | Banco de Capacitores: +25 Energia a cada 3 rodadas |
-| Bélica | Bateria cinética | munição −15 de Metal; minas −10; estruturas econômicas +5 | Arsenal de Campanha: um disparo sem Metal a cada 2 rodadas |
-| Fortificada | Antiaéreo (sem arma) | escudo absorve +10; reparo +10; armas +10 de Metal | Bastião de Defesa: −15% no dano de núcleo de um impacto a cada 3 rodadas |
+| Bélica | Bateria cinética | munição −15 de Metal; dispersão −20; minas −10; estruturas econômicas +5 | Arsenal de Campanha: um disparo sem Metal a cada 2 rodadas |
+| Fortificada | Antiaéreo (sem arma) | escudo absorve +5; reparo +5; armas +10 de Metal | Bastião de Defesa: −15% no dano de núcleo de um impacto a cada 3 rodadas |
 | Científica | Laboratório (sem arma) | Dados +20; tecnologias de nível I −10; laboratório +10 e defesas +5 de Metal | Observatório Tático: revela recursos e pesquisa do adversário; prévia +0,5 s |
 | Logística | Bateria cinética | capacidade +20; reciclar +5 | Centro de Logística: reciclagem com 100% do Metal a cada 2 rodadas |
 

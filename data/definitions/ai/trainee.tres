@@ -10,6 +10,7 @@ description_key = &"content.ai.trainee.desc"
 aim_angle_samples = 8
 aim_power_samples = 3
 aim_refine_passes = 1
+estimate_with_star_gravity = false
 weight_fire_hit = 55.0
 weight_build = 34.0
 weight_research = 30.0

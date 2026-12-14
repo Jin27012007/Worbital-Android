@@ -10,6 +10,7 @@ display_color = Color(1.0, 0.45, 0.35, 1)
 prototype_core = true
 modifiers = {
 "cost.fire_metal_pct": -15,
+"combat.dispersion_pct": -20,
 "production.metal_pct": -10,
 "cost.economic_metal_pct": 5
 }

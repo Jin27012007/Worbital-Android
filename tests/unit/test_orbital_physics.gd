@@ -29,8 +29,14 @@ func test_preview_equals_real_resolution() -> void:
 	var me := s.active_participant()
 	var planet := s.home_planet(me.entity_id)
 	var enemy := s.home_planet(s.opponent_of(me.entity_id).entity_id)
-	var preview := session.preview_fire(planet.entity_id, 0.7, 0.8, enemy.entity_id, true)
+	# A dispersão é reproduzível: uma sessão gêmea (mesma seed) revela o desvio deste disparo,
+	# e a prévia com o ângulo desviado deve coincidir bit a bit com a resolução real.
+	var twin := new_session(3)
+	twin.submit(cmd(twin, GameCommand.FIRE, fire_payload(twin, 0.7, 0.8)))
+	var deviation := float(_spawn_event(twin).payload["deviation_rad"])
+	var preview := session.preview_fire(planet.entity_id, 0.7 + deviation, 0.8, enemy.entity_id, true)
 	var res := session.submit(cmd(session, GameCommand.FIRE, fire_payload(session, 0.7, 0.8)))
+	check_eq(float(_spawn_event(session).payload["deviation_rad"]), deviation, "mesmo desvio com a mesma seed")
 	check(res.accepted, "disparo aceito")
 	# Continua passando até o projétil terminar.
 	var guard := 0
@@ -50,6 +56,29 @@ func test_preview_equals_real_resolution() -> void:
 		check_eq(end_event.target_entity_id, preview.hit_body_id, "mesmo corpo atingido")
 		var pos := CanonicalJson.array_to_vec(end_event.payload["position_uw"])
 		check(pos == preview.impact_position, "mesma posição de impacto (bit a bit)")
+
+
+func _spawn_event(session: MatchSession) -> DomainEvent:
+	for e in session.state.event_log:
+		if e.event_type == &"projectile.spawned":
+			return e
+	return null
+
+
+func test_weapon_dispersion_is_known_bounded_and_seeded() -> void:
+	var limit := 0.0
+	var seen := {}
+	for sd in [5, 6, 7, 8, 9, 10]:
+		var session := new_session(sd)
+		var planet := session.state.home_planet(session.state.active_participant().entity_id)
+		var weapon := session.state.weapon_of_planet(planet.entity_id)
+		limit = session.dispersion_rad(planet, catalog.weapon(weapon.definition_id))
+		session.submit(cmd(session, GameCommand.FIRE, fire_payload(session, 0.4, 0.6)))
+		var dev := float(_spawn_event(session).payload["deviation_rad"])
+		check(absf(dev) <= limit, "desvio dentro da faixa conhecida")
+		seen[snappedf(dev, 0.0001)] = true
+	check(limit > 0.0, "canhão tem dispersão")
+	check(seen.size() > 1, "sementes diferentes, desvios diferentes")
 
 
 func test_fast_projectile_does_not_tunnel() -> void:

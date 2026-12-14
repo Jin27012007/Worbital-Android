@@ -109,14 +109,14 @@ def star(file, did, key, **kw):
     definition("definitions/stars/%s.tres" % file, "StarDefinition", "star_definition.gd", did, "star", key, **kw)
 
 
-star("yellow_main_sequence", "star.main_sequence.yellow", "yellow", spectral_class="G", base_mass_um=3000000.0,
-     base_radius_uw=55.0, base_temperature_k=5780.0, base_luminosity=1.0,
+star("yellow_main_sequence", "star.main_sequence.yellow", "yellow", spectral_class="G", base_mass_um=5400000.0,
+     base_radius_uw=110.0, base_temperature_k=5780.0, base_luminosity=1.0,
      core_color=color(1, 0.88, 0.55, 1), glow_color=color(1, 0.62, 0.22, 0.35))
-star("red_dwarf", "star.main_sequence.red", "red", spectral_class="M", base_mass_um=2200000.0,
-     base_radius_uw=42.0, base_temperature_k=3400.0, base_luminosity=0.3,
+star("red_dwarf", "star.main_sequence.red", "red", spectral_class="M", base_mass_um=4000000.0,
+     base_radius_uw=85.0, base_temperature_k=3400.0, base_luminosity=0.3,
      core_color=color(1, 0.55, 0.38, 1), glow_color=color(1, 0.3, 0.18, 0.38))
-star("white_main_sequence", "star.main_sequence.white", "white", spectral_class="F", base_mass_um=3800000.0,
-     base_radius_uw=62.0, base_temperature_k=7000.0, base_luminosity=2.0,
+star("white_main_sequence", "star.main_sequence.white", "white", spectral_class="F", base_mass_um=6900000.0,
+     base_radius_uw=125.0, base_temperature_k=7000.0, base_luminosity=2.0,
      core_color=color(0.92, 0.95, 1, 1), glow_color=color(0.6, 0.75, 1, 0.35))
 
 # ============================================================ Planetas (ficha física)
@@ -222,20 +222,20 @@ def weapon(file, did, key, **kw):
     definition("definitions/weapons/%s.tres" % file, "WeaponDefinition", "weapon_definition.gd", did, "weapon", key, **kw)
 
 
-weapon("kinetic_cannon", "weapon.kinetic_cannon", "kinetic_cannon", weapon_class="ballistic", damage_type="kinetic", base_damage=25, energy_cost=8, metal_cost=4, min_speed_uw_s=70.0, max_speed_uw_s=240.0, projectile_lifetime_ticks=900, drag_factor=1.0, ammo_ids=KINETIC_AMMO)
-weapon("heavy_cannon", "weapon.heavy_cannon", "heavy_cannon", weapon_class="ballistic", damage_type="kinetic", base_damage=45, energy_cost=8, metal_cost=10, min_speed_uw_s=50.0, max_speed_uw_s=170.0, projectile_lifetime_ticks=1000, cooldown_rounds=1, drag_factor=1.2, ammo_ids=KINETIC_AMMO)
-weapon("unguided_rocket", "weapon.unguided_rocket", "unguided_rocket", weapon_class="rocket", damage_type="explosive", base_damage=32, energy_cost=4, metal_cost=7, min_speed_uw_s=40.0, max_speed_uw_s=150.0, projectile_lifetime_ticks=900, thrust_accel_uw_s2=60.0, thrust_ticks=60, interceptable=True, drag_factor=0.6)
-weapon("guided_missile", "weapon.guided_missile", "guided_missile", weapon_class="guided", damage_type="explosive", base_damage=30, energy_cost=8, metal_cost=8, min_speed_uw_s=50.0, max_speed_uw_s=160.0, projectile_lifetime_ticks=900, thrust_accel_uw_s2=40.0, thrust_ticks=90, guidance_turn_rate_rad_s=0.8, interceptable=True, max_active_projectiles_per_owner=3, drag_factor=0.5)
-weapon("pulse_laser", "weapon.pulse_laser", "pulse_laser", weapon_class="energy", damage_type="energy", base_damage=20, energy_cost=16, metal_cost=0, min_speed_uw_s=800.0, max_speed_uw_s=900.0, projectile_lifetime_ticks=150, gravity_scale=0.0, drag_factor=0.0)
+weapon("kinetic_cannon", "weapon.kinetic_cannon", "kinetic_cannon", weapon_class="ballistic", damage_type="kinetic", dispersion_deg=1.0, base_damage=25, energy_cost=8, metal_cost=4, min_speed_uw_s=70.0, max_speed_uw_s=240.0, projectile_lifetime_ticks=900, drag_factor=1.0, ammo_ids=KINETIC_AMMO)
+weapon("heavy_cannon", "weapon.heavy_cannon", "heavy_cannon", weapon_class="ballistic", damage_type="kinetic", dispersion_deg=1.5, base_damage=45, energy_cost=8, metal_cost=10, min_speed_uw_s=50.0, max_speed_uw_s=170.0, projectile_lifetime_ticks=1000, cooldown_rounds=1, drag_factor=1.2, ammo_ids=KINETIC_AMMO)
+weapon("unguided_rocket", "weapon.unguided_rocket", "unguided_rocket", weapon_class="rocket", damage_type="explosive", dispersion_deg=2.2, base_damage=32, energy_cost=4, metal_cost=7, min_speed_uw_s=40.0, max_speed_uw_s=150.0, projectile_lifetime_ticks=900, thrust_accel_uw_s2=60.0, thrust_ticks=60, interceptable=True, drag_factor=0.6)
+weapon("guided_missile", "weapon.guided_missile", "guided_missile", weapon_class="guided", damage_type="explosive", dispersion_deg=1.8, base_damage=30, energy_cost=8, metal_cost=8, min_speed_uw_s=50.0, max_speed_uw_s=160.0, projectile_lifetime_ticks=900, thrust_accel_uw_s2=40.0, thrust_ticks=90, guidance_turn_rate_rad_s=0.8, interceptable=True, max_active_projectiles_per_owner=3, drag_factor=0.5)
+weapon("pulse_laser", "weapon.pulse_laser", "pulse_laser", weapon_class="energy", damage_type="energy", dispersion_deg=0.2, base_damage=20, energy_cost=16, metal_cost=0, min_speed_uw_s=800.0, max_speed_uw_s=900.0, projectile_lifetime_ticks=150, gravity_scale=0.0, drag_factor=0.0)
 
 # ============================================================ Naves
 def ship(file, did, key, **kw):
     definition("definitions/ships/%s.tres" % file, "ShipDefinition", "ship_definition.gd", did, "ship", key, **kw)
 
 
-ship("probe", "ship.probe", "probe", role="probe", metal_cost=10, energy_cost=10, speed_uw_per_round=260.0,
+ship("probe", "ship.probe", "probe", role="probe", metal_cost=10, energy_cost=10, speed_uw_per_round=350.0,
      required_structure_id="structure.orbital_dock", intel_rounds=4, max_active_per_owner=1)
-ship("extractor", "ship.extractor", "extractor", role="extractor", metal_cost=30, energy_cost=10, speed_uw_per_round=200.0,
+ship("extractor", "ship.extractor", "extractor", role="extractor", metal_cost=30, energy_cost=10, speed_uw_per_round=270.0,
      required_structure_id="structure.orbital_dock", max_active_per_owner=2)
 
 # ============================================================ Tecnologias
@@ -270,7 +270,7 @@ def arch(file, did, key, col, core, mods, excl, sig, start, build_bias, research
 
 
 arch("industrial", "faction.archetype.industrial", "industrial", (1.0, 0.68, 0.3, 1), True,
-     {"production.metal_pct": 15, "recycle.refund_pct": 10, "cost.advanced_weapon_metal_pct": 10},
+     {"production.metal_pct": 20, "recycle.refund_pct": 10, "cost.advanced_weapon_metal_pct": 10},
      "structure.exclusive.manufacturing_complex", ["technology.industry.precision_metallurgy_1"], ["structure.basic_mine"],
      ["structure.weapon.kinetic_battery", "structure.basic_mine", "structure.exclusive.manufacturing_complex", "structure.orbital_dock", "structure.workshop", "structure.weapon.heavy_cannon_battery"],
      ["technology.industry.precision_metallurgy_1", "technology.ballistics.kinetic_artillery_1", "technology.industry.orbital_logistics_1"])
@@ -280,12 +280,12 @@ arch("energetic", "faction.archetype.energetic", "energetic", (1.0, 0.9, 0.35, 1
      ["structure.weapon.kinetic_battery", "structure.basic_laboratory", "structure.basic_mine", "structure.refinery", "structure.weapon.pulse_laser_array", "structure.exclusive.capacitor_bank"],
      ["technology.energy.high_density_reactors_1", "technology.energy.pulse_laser_1", "technology.defense.shield_harmonics_1"])
 arch("belligerent", "faction.archetype.belligerent", "belligerent", (1.0, 0.45, 0.35, 1), True,
-     {"cost.fire_metal_pct": -15, "production.metal_pct": -10, "cost.economic_metal_pct": 5},
+     {"cost.fire_metal_pct": -15, "combat.dispersion_pct": -20, "production.metal_pct": -10, "cost.economic_metal_pct": 5},
      "structure.exclusive.campaign_arsenal", ["technology.ballistics.kinetic_artillery_1", "technology.artillery.guidance_1"], ["structure.weapon.kinetic_battery"],
      ["structure.basic_mine", "structure.weapon.rocket_launcher", "structure.basic_laboratory", "structure.exclusive.campaign_arsenal", "structure.radar", "structure.weapon.missile_silo"],
      ["technology.ballistics.kinetic_artillery_1", "technology.artillery.guidance_1", "technology.artillery.advanced_ordnance_1"])
 arch("fortified", "faction.archetype.fortified", "fortified", (0.45, 0.85, 1.0, 1), True,
-     {"defense.shield_absorb_pct": 10, "defense.repair_pct": 10, "cost.weapon_metal_pct": 10},
+     {"defense.shield_absorb_pct": 5, "defense.repair_pct": 5, "cost.weapon_metal_pct": 10},
      "structure.exclusive.defense_bastion", ["technology.defense.shield_harmonics_1", "technology.defense.interception_1"], ["structure.point_defense"],
      ["structure.weapon.kinetic_battery", "structure.basic_mine", "structure.workshop", "structure.refinery", "structure.shield_generator", "structure.exclusive.defense_bastion"],
      ["technology.defense.shield_harmonics_1", "technology.defense.structural_armor_1", "technology.ballistics.kinetic_artillery_1"])
@@ -344,7 +344,7 @@ def ai(file, did, key, **kw):
     definition("definitions/ai/%s.tres" % file, "AIProfileDefinition", "ai_profile_definition.gd", did, "ai", key, **kw)
 
 
-ai("trainee", "ai.profile.trainee", "trainee", aim_angle_samples=8, aim_power_samples=3, aim_refine_passes=1,
+ai("trainee", "ai.profile.trainee", "trainee", aim_angle_samples=8, aim_power_samples=3, aim_refine_passes=1, estimate_with_star_gravity=False,
    weight_fire_hit=55.0, weight_build=34.0, weight_research=30.0)
 ai("standard", "ai.profile.standard", "standard")
 ai("veteran", "ai.profile.veteran", "veteran", aim_angle_samples=24, aim_power_samples=5, aim_refine_passes=3,
@@ -365,7 +365,7 @@ def body_setup(bdef, parent, r, period, phase):
 
 
 def kepler(r):
-    return int(round(5400 * (r / 320.0) ** 1.5))
+    return int(round(5400 * (r / 430.0) ** 1.5))
 
 
 def scenario(file, did, key, planets, bodies, **kw):
@@ -381,31 +381,32 @@ def scenario(file, did, key, planets, bodies, **kw):
     props = {"definition_id": sn(did)}
     props.update(keys("scenario", key))
     props.update({"star_definition_id": sn("star.main_sequence.yellow"), "gravitational_constant": 1.0,
-                  "region_radius_uw": 1400.0, "turn_physics_ticks": 120, "initial_phase_jitter_rad": 0.35,
+                  "region_radius_uw": 1850.0, "turn_physics_ticks": 120, "initial_phase_jitter_rad": 0.35,
                   "preview_horizon_ticks": 150, "max_rounds": 40,
                   "planets": ("raw", "Array[Resource]([%s])" % ", ".join(refs)),
                   "minor_bodies": ("raw", "Array[Resource]([%s])" % ", ".join(brefs)),
-                  "starting_crystal": 10, "event_first_round": 3, "event_min_gap_rounds": 4, "event_chance_pct": 45})
+                  "starting_crystal": 10, "core_max": 200, "shield_max": 60, "shield_recharge_per_round": 15,
+                  "event_first_round": 3, "event_min_gap_rounds": 4, "event_chance_pct": 45})
     props.update(kw)
     write("scenarios/%s.tres" % file, "ScenarioDefinition", "scenario_definition.gd", props, subs)
 
 
-DUEL_PLANETS = [planet_setup("planet.terrestrial.terra_nova", 320, 5400, 0.0, "human", "faction.archetype.belligerent"),
-                planet_setup("planet.rocky.kharon", 560, 9000, 1.9, "local_ai", "faction.archetype.fortified", "ai.profile.standard")]
+DUEL_PLANETS = [planet_setup("planet.terrestrial.terra_nova", 430, 5400, 0.0, "human", "faction.archetype.belligerent"),
+                planet_setup("planet.rocky.kharon", 760, 9000, 1.9, "local_ai", "faction.archetype.fortified", "ai.profile.standard")]
 scenario("duel_two_planets", "scenario.duel.two_planets", "duel", DUEL_PLANETS, [],
          event_definition_ids=["event.orbital.ion_storm", "event.orbital.metal_meteors", "event.star.solar_flare", "event.planetary.meteoroid_strike", "event.planetary.volcanic_activity"])
 scenario("duel_belt", "scenario.duel.belt", "belt", DUEL_PLANETS, [
     body_setup("body.moon.rocky", "planet:0", 45.0, 1200, 0.5),
     body_setup("body.moon.icy", "planet:1", 60.0, 1680, 2.4),
-    body_setup("body.asteroid.metallic", "star", 440.0, kepler(440), 0.9),
-    body_setup("body.asteroid.rocky", "star", 446.0, kepler(446), 3.0),
-    body_setup("body.asteroid.crystal", "star", 436.0, kepler(436), 5.0),
-    body_setup("body.planetoid.carbonaceous", "star", 760.0, kepler(760), 4.2),
+    body_setup("body.asteroid.metallic", "star", 595.0, kepler(595), 0.9),
+    body_setup("body.asteroid.rocky", "star", 603.0, kepler(603), 3.0),
+    body_setup("body.asteroid.crystal", "star", 588.0, kepler(588), 5.0),
+    body_setup("body.planetoid.carbonaceous", "star", 1025.0, kepler(1025), 4.2),
 ], event_definition_ids=ALL_EVENTS)
 scenario("duel_storm", "scenario.duel.storm", "storm", [
-    planet_setup("planet.oceanic.thalassa", 330, kepler(330), 0.4, "human", "faction.archetype.belligerent"),
-    planet_setup("planet.icy.glacies", 580, kepler(580), 2.5, "local_ai", "faction.archetype.energetic", "ai.profile.standard")],
-    [body_setup("body.asteroid.rocky", "star", 455.0, kepler(455), 1.2), body_setup("body.asteroid.crystal", "star", 450.0, kepler(450), 4.3)],
+    planet_setup("planet.oceanic.thalassa", 445, kepler(445), 0.4, "human", "faction.archetype.belligerent"),
+    planet_setup("planet.icy.glacies", 785, kepler(785), 2.5, "local_ai", "faction.archetype.energetic", "ai.profile.standard")],
+    [body_setup("body.asteroid.rocky", "star", 615.0, kepler(615), 1.2), body_setup("body.asteroid.crystal", "star", 608.0, kepler(608), 4.3)],
     event_definition_ids=ALL_EVENTS, event_first_round=2, event_min_gap_rounds=2, event_chance_pct=75,
     star_definition_id=sn("star.main_sequence.white"))
 scenario("arena_procedural", "scenario.arena.procedural", "arena", DUEL_PLANETS, [], event_definition_ids=ALL_EVENTS)

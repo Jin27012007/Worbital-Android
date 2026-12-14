@@ -6,6 +6,9 @@ extends ContentDefinition
 @export var aim_angle_samples: int = 16
 @export var aim_power_samples: int = 4
 @export var aim_refine_passes: int = 2
+## Estimativa após o horizonte da prévia: true = segue a gravidade (pública) da estrela; false = linha reta.
+## A dificuldade melhora a estimativa, não a precisão (IA_E_FACOES §13).
+@export var estimate_with_star_gravity: bool = true
 @export var repair_core_threshold: float = 0.6
 @export var weight_fire_hit: float = 70.0
 @export var weight_fire_near_miss: float = 15.0

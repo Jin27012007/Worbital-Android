@@ -19,6 +19,9 @@ const DAMAGE_TYPES: Array[StringName] = [&"kinetic", &"explosive", &"energy"]
 @export var max_active_projectiles_per_owner: int = 3
 ## Rodadas de espera após um disparo desta instância (0 = pode disparar toda rodada).
 @export var cooldown_rounds: int = 0
+## Dispersão conhecida (SISTEMA_DE_COMBATE §93, ESPECIFICACOES §117): semiângulo máximo, em graus,
+## somado ao ângulo escolhido. O desvio sai de um fluxo de RNG da partida, registrado e reproduzível.
+@export var dispersion_deg: float = 0.0
 @export_group("Voo")
 ## Fração da gravidade sentida (1 = balístico; 0 = feixe em linha reta).
 @export var gravity_scale: float = 1.0

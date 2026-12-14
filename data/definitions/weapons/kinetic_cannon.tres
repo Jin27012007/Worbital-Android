@@ -9,6 +9,7 @@ name_key = &"content.weapon.kinetic_cannon.name"
 description_key = &"content.weapon.kinetic_cannon.desc"
 weapon_class = &"ballistic"
 damage_type = &"kinetic"
+dispersion_deg = 1.0
 base_damage = 25
 energy_cost = 8
 metal_cost = 4

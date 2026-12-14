@@ -34,7 +34,7 @@ func test_roundtrip_preserves_state_with_projectile_in_flight() -> void:
 func test_checksum_tamper_rejected() -> void:
 	var session := new_session()
 	var text := SaveService.serialize(session)
-	var tampered := text.replace("\"core\":100", "\"core\":99")
+	var tampered := text.replace("\"core\":200", "\"core\":199")
 	check(tampered != text, "texto adulterado")
 	var out := SaveService.parse_text(tampered, catalog)
 	check(not out.ok(), "rejeitado")
