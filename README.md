@@ -11,15 +11,16 @@ Jogo original de estratégia espacial e artilharia orbital, planejado para Andro
   - RK4 de passo fixo com gravidade, arrasto atmosférico e colisão contínua; órbitas hierárquicas (luas orbitam planetas).
   - Vista 3D ¾ com câmera orbitável.
   - 6 arquétipos planetários e 6 planetas com ficha física (composição, atmosfera, gravidade, campo magnético, rotação).
-  - Armas instaladas por estruturas (5 armas, 3 munições); dano localizado por slot com estados de estrutura, crateras, obras com tempo e reparo de estruturas.
+  - Armas instaladas por estruturas (5 armas, 3 munições, dispersão conhecida e reproduzível por seed); dano localizado por slot com estados de estrutura, crateras, obras com tempo e reparo de estruturas.
   - Luas, asteroides e planetoide com postos de extração; sondas e extratores com rota e ETA.
   - Duelo clássico, por pontos e de controle, com pontuação pública e objetivos secundários.
   - 7 eventos dinâmicos e trégua diplomática.
   - Arena procedural determinística por seed e campanha de 5 missões com consequências limitadas.
   - IA por utilidade com percepção de ameaças e 3 dificuldades.
-  - Save versionado (v3) com SHA-256 e backup; 89 testes automatizados headless.
-  - Detalhes e decisões em [Implementação da Fatia Vertical](docs/IMPLEMENTACAO_FATIA_VERTICAL.md) (§8 para esta iteração).
-- **Ainda não validado:** execução em aparelho Android real (a exportação exige SDK e templates instalados localmente) e balanceamento por partidas de teste.
+  - Save versionado (v3) com SHA-256 e backup; 90 testes automatizados headless.
+  - Simulador de balanceamento IA × IA em lote (`tests/tools/balance.gd`).
+  - Detalhes e decisões em [Implementação da Fatia Vertical](docs/IMPLEMENTACAO_FATIA_VERTICAL.md) (§9: balanceamento desta iteração; §10.1: o que falta do planejamento).
+- **Ainda não validado:** execução em aparelho Android real (a exportação exige SDK e templates instalados localmente) e balanceamento com pessoas (as simulações IA × IA estão em §9).
 - Visão do jogo e escopo conceitual documentados.
 - Sistemas de física planetária, dinâmica orbital, combate, economia, frotas, IA, diplomacia, eventos, campanha e geração procedural especificados.
 - Contratos técnicos centrais consolidados para escala física, trajetórias, colisões, defesa, vitória e IA.
@@ -34,7 +35,7 @@ Jogo original de estratégia espacial e artilharia orbital, planejado para Andro
 4. Web (versão provisória): com os export templates do Godot 4.5.1 instalados, rode `GODOT=/caminho/godot tools/build_web.sh`. A saída fica em `export/web/` e pode ser servida por qualquer servidor estático. O build usa o preset **Web** (sem threads, renderer Compatibility), divide o `.wasm` em partes de até 20 MB e grava o `.pck` como JSON, para caber em hosts com limite de tamanho e de tipos de arquivo.
 5. Android: instale os export templates e o Android SDK no editor e use o preset **Android** em `export_presets.cfg`.
 
-**Controles:** em *Escaramuça*, escolha o arquétipo do seu planeta, o da IA, o mapa (inclusive a arena procedural com seed), o modo e a dificuldade. Em *Campanha*, escolha uma missão liberada, leia o briefing e escolha entre as doutrinas permitidas. Se começar sem arma, construa uma na aba **Construir**. Na aba **Frota**, com uma Doca orbital, lance sondas e extratores. Na aba **Placar**, acompanhe pontos e objetivos e proponha trégua (não gasta o turno). Com uma arma selecionada na aba **Ações**, arraste a partir do seu planeta (anel verde) para definir direção e potência, ou use os controles deslizantes. A linha tracejada mostra a prévia até o horizonte do cenário; confirme com **DISPARAR**. Câmera: arraste em área vazia para mover, pinça ou roda do mouse para zoom, dois dedos girando (ou botão direito do mouse) para orbitar. Os botões *Gira/Alto/Baixo/¾* ficam na aba Ações.
+**Controles:** em *Escaramuça*, escolha o arquétipo do seu planeta, o da IA, o mapa (inclusive a arena procedural com seed), o modo e a dificuldade. Em *Campanha*, escolha uma missão liberada, leia o briefing e escolha entre as doutrinas permitidas. Se começar sem arma, construa uma na aba **Construir**. Na aba **Frota**, com uma Doca orbital, lance sondas e extratores. Na aba **Placar**, acompanhe pontos e objetivos e proponha trégua (não gasta o turno). Com uma arma selecionada na aba **Ações**, arraste a partir do seu planeta (anel verde) para definir direção e potência, ou use os controles deslizantes. A linha tracejada mostra a prévia nominal até o horizonte do cenário, e o cone mostra a dispersão da arma; confirme com **DISPARAR**. Câmera: arraste em área vazia para mover, pinça ou roda do mouse para zoom, dois dedos girando (ou botão direito do mouse) para orbitar. Os botões *Gira/Alto/Baixo/¾* ficam na aba Ações.
 
 ## Por onde começar
 

@@ -295,19 +295,71 @@ A vitória concede Metal, Cristal ou tecnologia inicial para as missões seguint
 
 **Formato de save 3.** Inclui corpos menores, naves, diplomacia, modo, seed da arena, objetivos e estatísticas. Saves 2 são recusados com `ERR_MIGRATION_MISSING`.
 
-## 9. Pendências conhecidas
+## 9. Quarta iteração: estrela maior, órbitas afastadas e balanceamento
+
+**Geometria.** As estrelas têm o dobro do raio (amarela 110 UW) e massa proporcional. As órbitas foram afastadas cerca de 35%: Terra Nova a 430 UW e Kharon a 760 UW, com o mesmo período de jogo. Os corpos menores, os cenários de tempestade e cinturão e o gerador procedural (`REFERENCE_RADIUS_UW` 430) acompanham. A região de combate cresceu para 1 850 UW, e as naves ficaram mais rápidas (sonda 350, extrator 270 UW por rodada) para manter o ETA.
+
+**Simulador de balanceamento.** `tests/tools/balance.gd` joga partidas IA × IA em lote e grava uma linha JSON por partida (disparos, acertos, perdas, interceptações, dano, reparos, obras, motivo e rodada do fim). Os conjuntos são:
+
+- `matrix`: 6 × 6 arquétipos no duelo clássico. Seeds ímpares invertem os planetas, o que separa a vantagem de jogar primeiro da vantagem de órbita e de planeta.
+- `modes`: mapas e modos.
+
+```
+godot --headless --path . -s res://tests/tools/balance.gd -- saida.jsonl <shard> <shards> <seeds> matrix
+```
+
+**O que as simulações mostraram e o que mudou:**
+
+| Achado | Causa | Mudança |
+|---|---|---|
+| Lado 0 venceu 144/144; quem atirava de fora acertava 5% | A IA estimava o voo após o horizonte da prévia em linha reta, e a curva da estrela grande desviava os tiros | A estimativa segue a gravidade pública da estrela (`estimate_with_star_gravity`). O Recruta mantém a linha reta: a dificuldade melhora a estimativa, não dá bônus (IA_E_FACOES §13). Precisão do lado externo: 5% → 91% |
+| Duelo decidido por um tiro em cerca de 6 rodadas, com 100% de acerto dos dois lados | Mira sem erro e núcleo baixo | **Dispersão conhecida** por arma (SISTEMA_DE_COMBATE §93, ESPECIFICACOES §117): canhão ±1,0°, pesado ±1,5°, foguete ±2,2°, míssil ±1,8°, laser ±0,2°. O desvio é triangular, vem do fluxo de RNG `dispersion` (salvo no snapshot, reproduzível) e é registrado em `projectile.spawned`. O HUD mostra a faixa e um cone na seta de mira. Bélica tem dispersão −20%. Núcleo/escudo passaram a 200/60, com recarga de 15 |
+| A IA nunca reparava nem construía | O peso do disparo (≈85) superava reparo e obra | Reparo vale `peso × (1,2 − núcleo)` e entra perto de 25% do núcleo. Nas 3 primeiras rodadas, sem pressão, a IA faz uma abertura econômica (obra ×3) |
+| O planeta interno vencia 65%, depois Kharon 70% | Assimetrias de planeta: Kharon é maior e menos protegido, mas tinha mais economia | Kharon passou de +2/+2 para +1/+1 (mina/reator). Terra Nova ganhou +1 laboratório e +1 reator |
+| Industrial 33%, Fortificada 65–70% | Modificadores | Industrial passou a +20% de Metal; Fortificada a +5% de absorção e +5% de reparo |
+
+O encerramento imediato por núcleo foi mantido. CONTRATOS_OPERACIONAIS §4 (passos 11 e 4.3) manda avaliar a vitória no mesmo instante; só impactos no mesmo passo viram empate. Adiar a vitória para o fim da rodada foi testado e descartado, porque contraria o contrato.
+
+**Última medição** (matriz, 72 partidas, metade invertida):
+
+- Rodadas: média 25, mediana 19 (antes: 8).
+- Fim: 75% por núcleo, 25% no limite com desempate.
+- Precisão: 87–92%.
+- Ações: 597 reparos e 296 obras.
+- Quem joga primeiro venceu 69%; Terra Nova venceu 36%.
+- Arquétipos: 25–71%, com Logística mais fraca e Fortificada e Bélica mais fortes.
+
+Com 72 partidas o erro é de cerca de ±6 pontos, e a vantagem de jogar primeiro oscilou entre 52% e 69% em três rodadas seguidas. Por isso esses números orientam ajustes, mas não encerram o balanceamento. Cada lote de 144 partidas leva 20–60 min em 4 núcleos.
+
+**Próximos ajustes sugeridos (não aplicados):**
+
+- Compensar quem joga em segundo (por exemplo, +escudo inicial ou recarga extra na primeira rodada), se a vantagem de iniciativa se confirmar acima de 55%.
+- Dar à Logística um efeito que importe no duelo, já que naves quase não decidem.
+- Fazer a IA considerar a dispersão ao escolher o tiro (preferir soluções robustas).
+- Medir com pessoas: a IA ainda acerta cerca de 90%, bem mais que um jogador médio.
+
+## 10. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).
-- Balancear com partidas reais: dano às estruturas, rendimento dos postos, ETA das naves, limites de rodadas dos modos e tetos da campanha.
-- Validar se o horizonte da prévia de 2,5 s deixa a mira legível e desafiadora.
+- Continuar o balanceamento (seção 9) com mais partidas e com pessoas: dano às estruturas, rendimento dos postos, ETA das naves, limites de rodadas dos modos e tetos da campanha.
+- Validar se o horizonte da prévia de 2,5 s, com a dispersão, deixa a mira legível e desafiadora.
 - Modo local de dois jogadores (a sessão já suporta; falta a interface).
 - Interpolação visual de trilhas de projétil após pular a animação (é cosmético).
 - Localização por arquivos de tradução (hoje há uma tabela pt-BR em `scripts/presentation/common/loc.gd`).
-- Fora do protótipo, ainda só especificado:
-  - frotas com combate entre naves, escolta e bloqueio
-  - comércio e espionagem ativa
-  - campanha ramificada P2 com facções persistentes
-  - galáxia procedural com vários sistemas
-  - multijogador online
-  - EMP e armas gravitacionais
-  - cometas e órbitas excêntricas
+
+### 10.1 O que ainda falta do planejamento (por documento e fase)
+
+| Documento | Feito | Falta |
+|---|---|---|
+| SISTEMA_DE_COMBATE | P0, P1 e dispersão | P2: satélite de reconhecimento, interceptor, minas e plataformas orbitais. P3: frotas e escoltas. Armas de área, EMP, bomba gravitacional, fragmentação, morteiro e campo de dispersão |
+| NAVES_FROTAS_E_GUERRA_ORBITAL | P0 (sonda e extrator com rota e ETA) | P1: corveta, fragata, cargueiro e interceptor, com ordens. P2: combate de frota (detecção, salvas, relatório). P3: carga, rotas, manutenção e bloqueio |
+| FISICA_PLANETARIA | P0–P2; P3 parcial (slots e crateras) | Tipos de terreno por slot e compatibilidade de estruturas |
+| DINAMICA_ORBITAL_E_CORPOS_MENORES | P0, P1 e P2 parcial (extração e disputa) | Transporte de carga. P3: órbitas elípticas, inclinações, cometas, aproximações e perturbações |
+| ECONOMIA_E_PROGRESSAO | P0, P1 e parte de P2 (12 tecnologias de nível 1–2) | Pesquisa pausável, níveis mais altos e quatro ramos completos. P3: logística, manutenção e abastecimento. P4: economia de sistemas |
+| EVENTOS_DINAMICOS | P0, P1 e atividade estelar | P2: anomalia gravitacional, cometa, perturbação orbital e cadeias. P3: crise de fronteira, piratas, mobilização e conferência de paz |
+| DIPLOMACIA_ESPIONAGEM_E_POLITICA | P0 (trégua, guerra e histórico) | P1: comércio, contratos e passagem. P2: alianças (exige mais de 2 participantes). P3: espionagem (infiltração, sabotagem, contraespionagem) |
+| CONDICOES_DE_VITORIA_E_MODOS | P0, P1 e P2 (controle) | P3: guerra de sistemas (vários planetas por lado, domínio econômico). P4: diplomacia e sobrevivência |
+| CAMPANHA_MISSOES_E_NARRATIVA | P0 e P1 (5 missões lineares, bônus, histórico) | Território e frotas persistentes. P2: ramificações, escolhas e finais alternativos com validação do grafo. P3: facções persistentes |
+| GERACAO_PROCEDURAL_E_SIMULACAO | Arena de um sistema reproduzível | Mapa de vários sistemas com conectividade, distribuição territorial, simulação estratégica agregada, diretor de eventos e missões emergentes |
+| IA_E_FACOES | 3 dificuldades e 6 arquétipos | Personalidades e memória diplomática, IA de frota e planejamento de longo prazo |
+| Plataforma | Web provisória | APK Android testado, multijogador local com interface e online |
