@@ -127,12 +127,12 @@ def planet(file, did, key, **kw):
 
 planet("terra_nova", "planet.terrestrial.terra_nova", "terra_nova", base_mass_um=30000.0, base_radius_uw=26.0,
        composition="rocky", atmosphere_pressure_atm=1.0, temperature_c=15, magnetic_field="moderate",
-       water_coverage_pct=60, axial_tilt_deg=23.0, rotation_period_ticks=2400,
+       water_coverage_pct=60, axial_tilt_deg=23.0, rotation_period_ticks=2400, laboratory_bonus=1, reactor_bonus=1,
        base_color=color(0.22, 0.52, 0.95, 1), accent_color=color(0.55, 0.9, 0.6, 1))
 planet("kharon", "planet.rocky.kharon", "kharon", base_mass_um=40000.0, base_radius_uw=32.0,
        composition="volcanic", secondary_composition="rocky", atmosphere_pressure_atm=0.6, temperature_c=120,
        magnetic_field="weak", water_coverage_pct=0, axial_tilt_deg=8.0, rotation_period_ticks=3000,
-       mine_bonus=2, reactor_bonus=2,
+       mine_bonus=1, reactor_bonus=1,
        base_color=color(0.85, 0.36, 0.25, 1), accent_color=color(1, 0.75, 0.45, 1))
 planet("ferrum", "planet.metallic.ferrum", "ferrum", base_mass_um=28000.0, base_radius_uw=22.0,
        composition="metallic", atmosphere_pressure_atm=0.0, temperature_c=-40, magnetic_field="strong",
