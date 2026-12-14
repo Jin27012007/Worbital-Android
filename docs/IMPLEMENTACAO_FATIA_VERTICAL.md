@@ -82,7 +82,14 @@ Medição atual: uma partida IA × IA (seed 99) termina na rodada 8 por destrui�
 
 Esses números ainda precisam ser medidos em aparelho Android de referência. Se a IA ficar lenta, há duas opções: reduzir `aim_angle_samples`/`aim_power_samples` no perfil da IA, ou mover a busca para uma thread. A busca é uma consulta sem efeitos, permitida pelo contrato.
 
-## 6. Pendências conhecidas
+## 6. Versão web provisória
+
+- Preset **Web** em `export_presets.cfg`: sem threads (dispensa os cabeçalhos COOP/COEP e o SharedArrayBuffer) e renderer `gl_compatibility` no web (`rendering_method.web`). As outras plataformas continuam com o renderer Mobile.
+- `tools/build_web.sh` exporta, divide o `index.wasm` (cerca de 38 MB) em partes e converte o `index.pck` em `index.pck.json` (base64). Um pequeno script no `index.html` intercepta o `fetch` do carregador do Godot e remonta os dois arquivos.
+- Testada no Chromium headless (WebGL por software): o menu, uma nova partida, um disparo e a resposta da IA funcionam. A decisão da IA leva cerca de 240 ms em WebAssembly.
+- No navegador, o save usa o armazenamento local (IndexedDB). Ele pode não persistir em visualizadores com armazenamento restrito.
+
+## 7. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).
 - Validar se o horizonte da prévia de 2,5 s deixa a mira legível e desafiadora.

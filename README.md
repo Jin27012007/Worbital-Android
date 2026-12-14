@@ -19,7 +19,8 @@ Jogo original de estratégia espacial e artilharia orbital, planejado para Andro
 1. Instale o [Godot 4.5.1-stable](https://godotengine.org/download/archive/4.5.1-stable/) (versão fixada do projeto).
 2. Abra a pasta do repositório no editor e pressione F5, ou rode `godot --path .`.
 3. Testes headless: `godot --headless --path . --import` (primeira vez) e depois `godot --headless --path . -s res://tests/run_tests.gd`.
-4. Android: instale os export templates e o Android SDK no editor e use o preset **Android** em `export_presets.cfg`.
+4. Web (versão provisória): com os export templates do Godot 4.5.1 instalados, rode `GODOT=/caminho/godot tools/build_web.sh`. A saída fica em `export/web/` e pode ser servida por qualquer servidor estático. O build usa o preset **Web** (sem threads, renderer Compatibility), divide o `.wasm` em partes de até 20 MB e grava o `.pck` como JSON, para caber em hosts com limite de tamanho e de tipos de arquivo.
+5. Android: instale os export templates e o Android SDK no editor e use o preset **Android** em `export_presets.cfg`.
 
 **Controles:** arraste a partir do seu planeta (Terra Nova, contorno verde) para definir direção e potência, ou use os controles deslizantes. A linha pontilhada mostra a prévia até o horizonte do cenário. Confirme com **DISPARAR**. Arraste em área vazia para mover a câmera; pinça ou roda do mouse para zoom.
 
