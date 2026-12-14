@@ -7,5 +7,7 @@ var end_tick: int
 var sample_every: int = 2
 ## Cada frame: {"tick": int, "bodies": {id: Vector2}, "projectiles": {id: Vector2}}
 var frames: Array[Dictionary] = []
-## Cada impacto: {"tick": int, "position": Vector2, "body_id": StringName, "projectile_id": StringName, "damage": int}
+## Cada impacto: {"tick", "position", "body_id", "projectile_id", "damage", "kind": "impact"|"intercept"}
 var impacts: Array[Dictionary] = []
+## projectile_id -> weapon_definition_id (para a apresentação escolher o visual).
+var projectile_weapons: Dictionary = {}

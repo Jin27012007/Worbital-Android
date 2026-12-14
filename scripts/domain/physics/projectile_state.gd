@@ -12,6 +12,14 @@ var spawn_tick: int
 var age_ticks: int = 0
 var lifetime_ticks: int
 var damage: int
+var damage_type: StringName = &"kinetic"
+## Parâmetros de voo copiados da arma no disparo (o simulador não consulta o catálogo).
+var gravity_scale: float = 1.0
+var thrust_accel_uw_s2: float = 0.0
+var thrust_ticks: int = 0
+var guidance_turn_rate_rad_s: float = 0.0
+var guidance_target_id: StringName = &""
+var interceptable: bool = false
 
 
 func duplicate_state() -> ProjectileState:
@@ -23,7 +31,10 @@ func to_dict() -> Dictionary:
 		"origin_planet_id": String(origin_planet_id), "weapon_definition_id": String(weapon_definition_id),
 		"position_uw": CanonicalJson.vec_to_array(position_uw),
 		"velocity_uw_s": CanonicalJson.vec_to_array(velocity_uw_s),
-		"spawn_tick": spawn_tick, "age_ticks": age_ticks, "lifetime_ticks": lifetime_ticks, "damage": damage}
+		"spawn_tick": spawn_tick, "age_ticks": age_ticks, "lifetime_ticks": lifetime_ticks, "damage": damage,
+		"damage_type": String(damage_type), "gravity_scale": gravity_scale, "thrust_accel_uw_s2": thrust_accel_uw_s2,
+		"thrust_ticks": thrust_ticks, "guidance_turn_rate_rad_s": guidance_turn_rate_rad_s,
+		"guidance_target_id": String(guidance_target_id), "interceptable": interceptable}
 
 
 static func from_dict(d: Dictionary) -> ProjectileState:
@@ -38,4 +49,11 @@ static func from_dict(d: Dictionary) -> ProjectileState:
 	p.age_ticks = int(d.get("age_ticks", -1))
 	p.lifetime_ticks = int(d.get("lifetime_ticks", 0))
 	p.damage = int(d.get("damage", 0))
+	p.damage_type = StringName(d.get("damage_type", "kinetic"))
+	p.gravity_scale = float(d.get("gravity_scale", 1.0))
+	p.thrust_accel_uw_s2 = float(d.get("thrust_accel_uw_s2", 0.0))
+	p.thrust_ticks = int(d.get("thrust_ticks", 0))
+	p.guidance_turn_rate_rad_s = float(d.get("guidance_turn_rate_rad_s", 0.0))
+	p.guidance_target_id = StringName(d.get("guidance_target_id", ""))
+	p.interceptable = bool(d.get("interceptable", false))
 	return p

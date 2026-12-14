@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.weapon.pulse_laser_array"
+name_key = &"content.structure.pulse_laser_array.name"
+description_key = &"content.structure.pulse_laser_array.desc"
+category = &"weapon"
+metal_cost = 45
+energy_cost = 15
+crystal_cost = 8
+grants_weapon_id = &"weapon.pulse_laser"
+required_technology_id = &"technology.energy.pulse_laser_1"
+tags = PackedStringArray("weapon.advanced")

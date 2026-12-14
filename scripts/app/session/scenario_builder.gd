@@ -1,9 +1,12 @@
 class_name ScenarioBuilder
 extends RefCounted
-## Monta a partida inicial a partir do cenário e da seed. A seed reconstrói somente o estado inicial.
+## Monta a partida inicial a partir do cenário, da seed e dos arquétipos escolhidos.
+## A seed reconstrói somente o estado inicial. Armas não são automáticas: só existem
+## se o arquétipo começar com uma estrutura de arma.
 
 
-static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: int) -> MatchState:
+## `archetypes`: índice de ordem do participante (int) -> definition_id de FactionArchetype.
+static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: int, archetypes: Dictionary = {}) -> MatchState:
 	var scenario := catalog.scenario(scenario_id)
 	assert(scenario != null, "cenário inexistente")
 	var s := MatchState.new()
@@ -66,11 +69,13 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 			EconomyRules.ENERGY: scenario.starting_energy,
 			EconomyRules.METAL: scenario.starting_metal,
 			EconomyRules.SCIENCE: scenario.starting_science_data,
+			EconomyRules.CRYSTAL: scenario.starting_crystal,
 		}
 
 		var faction := FactionState.new()
 		faction.entity_id = s.allocate_entity_id()
-		faction.definition_id = setup.faction_archetype_id
+		faction.definition_id = StringName(archetypes.get(order, setup.faction_archetype_id))
+		assert(catalog.faction(faction.definition_id) != null, "arquétipo inexistente")
 		planet.owner_faction_id = faction.entity_id
 
 		var part := ParticipantState.new()
@@ -82,18 +87,51 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 		part.ai_profile_id = setup.ai_profile_id
 		faction.participant_id = part.entity_id
 
-		var weapon := WeaponState.new()
-		weapon.entity_id = s.allocate_entity_id()
-		weapon.definition_id = scenario.weapon_definition_id
-		weapon.planet_id = planet.entity_id
-
 		s.planets.append(planet)
 		s.orbits.append(orbit)
 		s.factions.append(faction)
 		s.participants.append(part)
-		s.weapons.append(weapon)
 		system.body_ids.append(planet.entity_id)
+
+		var slot := 0
+		for sid in catalog.faction(faction.definition_id).starting_structure_ids:
+			install_structure(s, catalog, scenario, planet, catalog.structure(StringName(sid)), slot)
+			slot += 1
+		EconomyRules.recompute_derived(catalog, s, planet, scenario)
+		planet.combat.shield = planet.combat.shield_max
+		planet.combat.intercept_charges = EconomyRules.intercept_charges_for(catalog, planet)
 		order += 1
 	s.rng_states["scenario_layout"] = rng.state
+	var events_rng := RandomNumberGenerator.new()
+	events_rng.seed = hash("dynamic_events:%d" % root_seed)
+	s.rng_states["events"] = events_rng.state
+	s.next_event_round = scenario.event_first_round
 	s.phase = MatchState.Phase.AWAITING_COMMAND
 	return s
+
+
+## Instala uma estrutura num slot livre (custo já pago ou concessão inicial). Estruturas de arma
+## criam a instância de arma correspondente; atributos derivados são recalculados.
+static func install_structure(s: MatchState, catalog: ContentCatalog, scenario: ScenarioDefinition,
+		planet: PlanetState, sdef: StructureDefinition, slot: int) -> StructureState:
+	var st := StructureState.new()
+	st.entity_id = s.allocate_entity_id()
+	st.definition_id = sdef.definition_id
+	st.planet_id = planet.entity_id
+	st.slot_index = slot
+	st.built_at_tick = s.simulation_tick
+	st.ability_ready_round = s.round_number + 1
+	planet.structures.append(st)
+	planet.structures.sort_custom(func(a, b): return a.slot_index < b.slot_index)
+	if sdef.is_weapon():
+		var w := WeaponState.new()
+		w.entity_id = s.allocate_entity_id()
+		w.definition_id = sdef.grants_weapon_id
+		w.planet_id = planet.entity_id
+		w.structure_id = st.entity_id
+		w.ready_round = s.round_number
+		s.weapons.append(w)
+	if sdef.is_interceptor():
+		planet.combat.intercept_charges += sdef.intercept_charges_per_round
+	EconomyRules.recompute_derived(catalog, s, planet, scenario)
+	return st

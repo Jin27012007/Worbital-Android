@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="TechnologyDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/technology_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"technology.industry.precision_metallurgy_1"
+name_key = &"content.technology.metallurgy_1.name"
+description_key = &"content.technology.metallurgy_1.desc"
+branch = &"industry"
+tier = 1
+data_cost = 18
+max_data_per_round = 6
+energy_start_cost = 5
+effect_kind = &"economy.metal_per_producer_bonus"
+effect_value = 3

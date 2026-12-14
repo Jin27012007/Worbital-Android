@@ -1,6 +1,6 @@
 # ASTRAL FRONT — Implementação da Fatia Vertical
 
-> Registro da primeira implementação executável. Descreve o que existe em código, como está organizado e quais decisões foram tomadas durante a implementação onde os documentos deixavam espaço. **Status: fatia vertical jogável no desktop e verificada por testes headless; ainda não testada em aparelho Android real.**
+> Registro da primeira implementação executável. Descreve o que existe em código, como está organizado e quais decisões foram tomadas durante a implementação onde os documentos deixavam espaço. **Status: fatia vertical jogável no desktop e na web, com vista 3D em ¾, seleção de arquétipo e arsenal construível; verificada por 64 testes headless; ainda não testada em aparelho Android real.**
 
 ## 1. O que foi implementado
 
@@ -12,12 +12,14 @@
 | Órbitas | Circulares, coplanares, analíticas; fase calculada por ticks inteiros módulo período (sem deriva) | `scripts/domain/orbital/orbital_model.gd` |
 | Física | RK4 com passo fixo de 1/60 s; gravidade somada da estrela e dos dois planetas avaliada nos subinstantes; colisão contínua segmento × corpo em movimento; limites de vida e região | `scripts/domain/physics/projectile_simulator.gd` |
 | Turnos | Máquina de fases, envelope de comando, validação estrutural/operacional/de domínio, transação atômica, idempotência por `command_id`, revisão de estado, eventos com sequência, T_turn em ticks inteiros, fechamento de rodada na ordem do contrato | `scripts/app/session/match_session.gd` |
-| Combate | Escudo antes do núcleo, recarga após rodada completa sem dano consumindo Energia, reparo manual com custo/limite/intervalo, vitória por núcleo, empate simultâneo, desempate no limite de rodadas | `scripts/domain/combat/`, `match_session.gd` |
-| Economia | Energia, Metal e Dados (inteiros, com capacidade); Reator, Mina e Laboratório instantâneos; duas pesquisas (Artilharia cinética I, Harmônicos de escudo I) | `scripts/domain/economy/`, `data/definitions/` |
+| Combate | 5 armas (canhão cinético, canhão pesado, foguete, míssil guiado, laser de pulso) instaladas por estruturas; defesa automática (antiaéreo) que intercepta foguetes e mísseis; escudo antes do núcleo, recarga após rodada completa sem dano consumindo Energia, reparo manual com custo/limite/intervalo, vitória por núcleo, empate simultâneo, desempate no limite de rodadas | `scripts/domain/combat/`, `match_session.gd` |
+| Economia | Energia, Metal, Cristal e Dados (inteiros, com capacidade); 20 estruturas instantâneas em 6 slots (econômicas, pesquisa, suporte, defesa, armas e uma exclusiva por arquétipo); reciclagem; 8 tecnologias em 4 ramos e 2 níveis | `scripts/domain/economy/`, `data/definitions/` |
 | IA | Utilidade + busca limitada de mira com a mesma prévia do jogador; passa pelo mesmo validador; determinística; registra motivo da escolha | `scripts/domain/ai/simple_ai.gd` |
 | Persistência | Snapshot versionado, payload JSON canônico com SHA-256, floats exatos, gravação via temporário + revalidação + backup + substituição, carregamento em sessão temporária com validação de invariantes, migrações sequenciais | `scripts/infrastructure/persistence/` |
-| Apresentação | Menu, vista 2D do sistema, HUD de toque, prévia pontilhada, playback do intervalo T_turn com opção de pular, resultado, salvamento automático no início do turno do jogador | `scripts/presentation/`, `scenes/` |
-| Testes | 50 testes headless (conteúdo, órbitas, física, turnos, combate, economia, save, IA, determinismo de partida completa) | `tests/` |
+| Apresentação | Menu, seleção de arquétipo, vista 3D em perspectiva ¾ (câmera orbitável), HUD de toque em abas (Ações, Construir, Pesquisa, Planeta), prévia pontilhada, playback do intervalo T_turn com opção de pular, resultado, salvamento automático no início do turno do jogador | `scripts/presentation/`, `scenes/` |
+| Arquétipos | 6 especializações planetárias (Industrial, Energética, Bélica, Fortificada, Científica, Logística) com modificadores aditivos limitados, estruturas iniciais, estrutura exclusiva com habilidade e vieses de IA | `faction_archetype.gd`, `data/definitions/factions/` |
+| Eventos | Eventos dinâmicos com aviso prévio (erupção solar, tempestade iônica, chuva de meteoros), sorteados por fluxo RNG salvo e sempre simétricos | `dynamic_event_definition.gd`, `match_session.gd` |
+| Testes | 64 testes headless (conteúdo, órbitas, física, turnos, combate, economia, save, IA, determinismo, arquétipos, arsenal, interceptação, eventos, rendição) | `tests/` |
 
 ## 2. Estrutura
 
@@ -44,10 +46,10 @@ A estrutura segue a Arquitetura Técnica, com pastas criadas apenas para módulo
 Estas decisões preenchem lacunas dos documentos. Todas são revisáveis; as marcadas como parâmetro estão no cenário e não exigem mudança de código.
 
 1. **Versão do motor:** Godot 4.5.1-stable. Resolve a pendência "Engine e versão" das Regras Fundamentais.
-2. **Apresentação 2D:** a fatia desenha o sistema em 2D (vista superior), pois o modelo é coplanar. A física não depende disso; a troca para esferas 3D é uma mudança só de apresentação.
+2. **Apresentação 3D em ¾ sobre física coplanar:** a simulação continua 2D (plano orbital). A vista mapeia (x, y) do domínio para o plano XZ do mundo 3D, com 1 UW = 0,01 unidade e câmera inclinada a 52°. Os planetas são desenhados no raio físico real, para que o visual corresponda à colisão. A primeira versão usava vista superior 2D.
 3. **Horizonte da prévia (parâmetro `preview_horizon_ticks`, inicial 150 = 2,5 s):** com a prévia completa e determinística, todo tiro acertaria. A prévia mostra o caminho exato apenas até o horizonte; depois disso, a pessoa vê somente a direção. A IA recebe exatamente a mesma prévia e, além do horizonte, só pode estimar em linha reta usando a órbita pública do alvo. Isso preserva "prévia = resolução real" (dentro do horizonte, o resultado é idêntico bit a bit) e "IA sem informação extra". O Conceito Base já previa "limite de pontos e duração" para a prévia.
 4. **Simultaneidade:** colisões detectadas no mesmo passo físico de 1/60 s formam um lote. O dano do lote é aplicado e só depois se verifica vitória/empate, de modo que a ordem dos arrays não altera o resultado (há teste com a ordem invertida).
-5. **Recursos inteiros:** saldos são inteiros com capacidade (`storage_capacity`). Cristal está no catálogo, mas não é usado nesta fatia.
+5. **Recursos inteiros:** saldos são inteiros com uma capacidade única para todos os recursos (`storage_capacity` + Reator/Depósito + modificador). Cristal começa em 10 e vem da Refinaria (+2 por rodada).
 6. **Escudo sem Energia suficiente:** a recarga não ocorre (regra única, sem redução proporcional).
 7. **Perfis planetários** (composição, atmosfera, superfície) ainda não existem como Resources; `PlanetDefinition` tem somente propriedades físicas e visuais. Ficam para a etapa de Física Planetária.
 8. **Projétil herda a velocidade orbital** do planeta de origem e nasce na superfície, mais `spawn_offset_uw`, na direção da mira. O ângulo é medido no referencial do sistema (0° = +X).
@@ -66,7 +68,9 @@ Todos ficam em `data/scenarios/duel_two_planets.tres` e nas definições de cont
 | Terra Nova: órbita, período, massa, raio | 320 UW, 90 s, 30 000 UM, 26 UW |
 | Kharon: órbita, período, massa, raio | 560 UW, 150 s, 40 000 UM, 32 UW |
 | T_turn | 120 ticks (2 s) |
-| Canhão cinético | 25 de dano, 10 Energia, 70–240 UW/s, vida útil de 15 s, até 3 projéteis ativos por lado |
+| Canhão cinético | 25 de dano, 8 Energia + 4 Metal, 70–240 UW/s, vida útil de 15 s, até 3 projéteis ativos por lado |
+| Slots / Cristal inicial | 6 por planeta / 10 |
+| Eventos dinâmicos | a partir da rodada 3, 45% de chance por rodada, intervalo mínimo de 4 rodadas |
 | Núcleo / escudo | 100 / 40; recarga de 10 por rodada por 5 Energia |
 | Reparo | +20 núcleo, 25 Metal + 10 Energia, intervalo de 3 rodadas |
 | Economia inicial | 30 Energia (+15/rodada), 60 Metal (+5/rodada), capacidade de 200 |
@@ -89,7 +93,73 @@ Esses números ainda precisam ser medidos em aparelho Android de referência. Se
 - Testada no Chromium headless (WebGL por software): o menu, uma nova partida, um disparo e a resposta da IA funcionam. A decisão da IA leva cerca de 240 ms em WebAssembly.
 - No navegador, o save usa o armazenamento local (IndexedDB). Ele pode não persistir em visualizadores com armazenamento restrito.
 
-## 7. Pendências conhecidas
+## 7. Segunda iteração: ¾, arquétipos e esqueletos de gameplay
+
+![Seleção de arquétipo](img/selecao_arquetipo.png)
+
+**Arquétipo antes da partida.** A tela de seleção (`scenes/menus/archetype_select.tscn`) mostra os dados pedidos em CONCEITO_BASE §7.6.3: bônus, limitação, estrutura exclusiva com custo, tecnologias características, estilo e contrajogo. O arquétipo da IA pode ser escolhido ou sorteado pela seed, de forma reproduzível. Os seis arquétipos estão disponíveis. Industrial, Bélica e Fortificada são o núcleo do protótipo; os outros três aparecem como "experimental".
+
+**Nem todos começam armados.** Armas deixaram de ser automáticas: cada `WeaponState` nasce de uma estrutura de arma (`grants_weapon_id`) e some se ela for reciclada.
+
+| Arquétipo | Começa com | Modificadores (pontos percentuais, aditivos) | Exclusiva (habilidade) |
+|---|---|---|---|
+| Industrial | Mina (sem arma) | Metal das minas +15; reciclar +10; armas avançadas +10 de Metal | Complexo de Manufatura: −20% de Metal na próxima construção, a cada 3 rodadas |
+| Energética | Reator (sem arma) | Energia dos reatores +15; escudo e armas de energia −5 de Energia | Banco de Capacitores: +25 Energia a cada 3 rodadas |
+| Bélica | Bateria cinética | munição −15 de Metal; minas −10; estruturas econômicas +5 | Arsenal de Campanha: um disparo sem Metal a cada 2 rodadas |
+| Fortificada | Antiaéreo (sem arma) | escudo absorve +10; reparo +10; armas +10 de Metal | Bastião de Defesa: −15% no dano de núcleo de um impacto a cada 3 rodadas |
+| Científica | Laboratório (sem arma) | Dados +20; tecnologias de nível I −10; laboratório +10 e defesas +5 de Metal | Observatório Tático: revela recursos e pesquisa do adversário; prévia +0,5 s |
+| Logística | Bateria cinética | capacidade +20; reciclar +5 | Centro de Logística: reciclagem com 100% do Metal a cada 2 rodadas |
+
+Regras gerais dos modificadores:
+
+- Cada modificador é limitado a ±25 pontos e validado no catálogo.
+- Todos os modificadores são aplicados em `EconomyRules` com uma única regra de arredondamento inteiro ("meio para cima").
+- A limitação da Energética ligada a dano em reatores depende de dano localizado em estruturas, que ainda não existe.
+
+**Arsenal (CONCEITO_BASE §8.8, primeira versão de combate).** Os parâmetros de cada arma são independentes:
+
+- `gravity_scale`
+- propulsão inicial (`thrust_accel_uw_s2`/`thrust_ticks`)
+- guiagem limitada por passo (`guidance_turn_rate_rad_s`, em direção ao `target_hint_id`)
+- interceptabilidade
+- recarga em rodadas
+
+Esses parâmetros são copiados para o projétil no disparo. Assim, o simulador continua sem depender do catálogo, e a prévia segue idêntica à resolução real.
+
+| Arma | Instalada por | Exige |
+|---|---|---|
+| Canhão pesado | Bateria pesada | Oficina |
+| Foguete | Lançador de foguetes | — |
+| Míssil guiado | Silo de mísseis | Guiagem I e Radar |
+| Laser de pulso | Matriz de laser | Laser de pulso I e Cristal |
+
+O laser usa `gravity_scale = 0`: o feixe é rápido, viaja em linha reta e é bloqueado pela estrela e pelos planetas.
+
+**Defesa automática.** O Antiaéreo tem uma carga por rodada, recarregada no fechamento da rodada. Ele destrói foguetes e mísseis inimigos que entram a 90 UW do planeta e custa 4 de Energia por interceptação. Projéteis cinéticos e o laser não são interceptáveis. A prévia do atacante não considera a interceptação e mostra "interceptável".
+
+**Outros sistemas em esqueleto:**
+
+- **Suporte:** Radar e Rastreamento I aumentam o horizonte da prévia. A regra vale igualmente para a IA, porque ela usa `session.preview_fire`.
+- **Estruturas:** Oficina (+10 no reparo), Gerador de escudo, Depósito e Refinaria.
+- **Ações:** `construction.recycle` devolve 50% do Metal (Cristal e Dados não são devolvidos, §7.4). `match.surrender` dá a vitória ao adversário.
+- **Eventos dinâmicos (EVENTOS_DINAMICOS P0/P1):** todo evento é anunciado uma rodada antes, tem duração em rodadas e é simétrico. O sorteio usa o fluxo `rng_states.events`, salvo no save (formato v2).
+- **IA:** usa `ai_build_bias`/`ai_research_bias` do arquétipo. Sem arma, prioriza construir uma. Avalia no máximo duas armas prontas por decisão.
+
+**Ainda não implementado.** Estes sistemas dependem de modos ou mapas que ainda não existem:
+
+- dano localizado em estruturas
+- luas, asteroides e cometas com função tática
+- frotas e unidades
+- diplomacia
+- campanha
+- geração procedural
+- modos de vitória além do duelo
+- munições especiais e EMP
+- armas gravitacionais
+
+**Formato de save:** passou para a versão 2. Saves da versão 1 são recusados com `ERR_MIGRATION_MISSING`, porque o conteúdo mudou e o hash não confere.
+
+## 8. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).
 - Validar se o horizonte da prévia de 2,5 s deixa a mira legível e desafiadora.

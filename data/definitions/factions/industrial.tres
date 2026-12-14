@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="FactionArchetype" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/faction_archetype.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"faction.archetype.industrial"
+name_key = &"content.archetype.industrial.name"
+description_key = &"content.archetype.industrial.desc"
+doctrine_id = &"doctrine.industrial"
+display_color = Color(1.0, 0.68, 0.3, 1)
+prototype_core = true
+modifiers = {
+"production.metal_pct": 15,
+"recycle.refund_pct": 10,
+"cost.advanced_weapon_metal_pct": 10
+}
+exclusive_structure_id = &"structure.exclusive.manufacturing_complex"
+signature_technology_ids = PackedStringArray("technology.industry.precision_metallurgy_1")
+starting_structure_ids = PackedStringArray("structure.basic_mine")
+bonus_key = &"content.archetype.industrial.bonus"
+limitation_key = &"content.archetype.industrial.limitation"
+playstyle_key = &"content.archetype.industrial.style"
+counterplay_key = &"content.archetype.industrial.counter"
+ai_build_bias = PackedStringArray("structure.weapon.kinetic_battery", "structure.basic_mine", "structure.exclusive.manufacturing_complex", "structure.workshop", "structure.weapon.heavy_cannon_battery", "structure.basic_reactor")
+ai_research_bias = PackedStringArray("technology.industry.precision_metallurgy_1", "technology.ballistics.kinetic_artillery_1", "technology.defense.shield_harmonics_1")

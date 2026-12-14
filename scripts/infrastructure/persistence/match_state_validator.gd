@@ -87,6 +87,7 @@ static func validate(s: MatchState, catalog: ContentCatalog) -> ValidationResult
 		if p.structures.size() > p.build_slots:
 			r.add_error(&"ERR_LIMIT_REACHED", path + ".structures")
 		var slots := {}
+		var archetype_id := s.archetype_id_of_planet(p.entity_id)
 		for j in p.structures.size():
 			var st := p.structures[j]
 			add_id.call(st.entity_id, "%s.structures[%d]" % [path, j])
@@ -95,6 +96,14 @@ static func validate(s: MatchState, catalog: ContentCatalog) -> ValidationResult
 			if st.planet_id != p.entity_id or st.slot_index < 0 or st.slot_index >= p.build_slots or slots.has(st.slot_index):
 				r.add_error(&"ERR_RELATION", "%s.structures[%d]" % [path, j])
 			slots[st.slot_index] = true
+			var sdef := catalog.structure(st.definition_id)
+			if sdef != null:
+				if sdef.max_per_planet > 0 and p.count_structure(sdef.definition_id) > sdef.max_per_planet:
+					r.add_error(&"ERR_LIMIT_REACHED", "%s.structures[%d]" % [path, j])
+				if not String(sdef.exclusive_archetype_id).is_empty() and sdef.exclusive_archetype_id != archetype_id:
+					r.add_error(&"ERR_RELATION", "%s.structures[%d].exclusive" % [path, j])
+		if c.intercept_charges < 0:
+			r.add_error(&"ERR_OUT_OF_RANGE", path + ".combat.intercept_charges")
 		var rs := p.research
 		if not String(rs.active_technology_id).is_empty() and not catalog.has_definition_of(rs.active_technology_id, TechnologyDefinition):
 			r.add_error(&"ERR_BROKEN_REFERENCE", path + ".research.active_technology_id")
@@ -133,6 +142,10 @@ static func validate(s: MatchState, catalog: ContentCatalog) -> ValidationResult
 		add_id.call(w.entity_id, "weapons[%d].entity_id" % i)
 		if not catalog.has_definition_of(w.definition_id, WeaponDefinition) or not planet_ids.has(w.planet_id):
 			r.add_error(&"ERR_BROKEN_REFERENCE", "weapons[%d]" % i)
+			continue
+		var host := (planet_ids[w.planet_id] as PlanetState).get_structure(w.structure_id)
+		if host == null or catalog.structure(host.definition_id).grants_weapon_id != w.definition_id:
+			r.add_error(&"ERR_RELATION", "weapons[%d].structure_id" % i)
 	for i in s.projectiles.size():
 		var pr := s.projectiles[i]
 		var path := "projectiles[%d]" % i
@@ -145,6 +158,11 @@ static func validate(s: MatchState, catalog: ContentCatalog) -> ValidationResult
 		r.check_vector(pr.velocity_uw_s, path + ".velocity_uw_s")
 		if pr.age_ticks < 0 or pr.age_ticks >= pr.lifetime_ticks or pr.damage <= 0:
 			r.add_error(&"ERR_OUT_OF_RANGE", path + ".age_ticks")
+	for i in s.dynamic_events.size():
+		var e := s.dynamic_events[i]
+		add_id.call(e.entity_id, "dynamic_events[%d].entity_id" % i)
+		if not catalog.has_definition_of(e.definition_id, DynamicEventDefinition) or e.start_round > e.end_round or e.announced_round > e.start_round:
+			r.add_error(&"ERR_BROKEN_REFERENCE", "dynamic_events[%d]" % i)
 	var serial_ok := true
 	for id in ids:
 		var t := String(id)

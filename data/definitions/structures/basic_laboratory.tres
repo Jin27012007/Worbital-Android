@@ -7,6 +7,7 @@ script = ExtResource("1_script")
 definition_id = &"structure.basic_laboratory"
 name_key = &"content.structure.laboratory.name"
 description_key = &"content.structure.laboratory.desc"
+category = &"research"
 metal_cost = 30
 energy_cost = 10
 produces_resource_id = &"resource.science_data"

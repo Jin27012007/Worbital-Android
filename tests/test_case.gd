@@ -17,8 +17,12 @@ func check_eq(a: Variant, b: Variant, msg: String) -> void:
 		failures.append("%s: %s (esperado %s, obtido %s)" % [current_test, msg, str(b), str(a)])
 
 
-func new_session(root_seed: int = 42) -> MatchSession:
-	return MatchSession.new_match(catalog, &"scenario.duel.two_planets", root_seed)
+## Padrão dos testes: ambos Bélicos (começam com Canhão cinético instalado).
+const BOTH_ARMED: Dictionary = {0: &"faction.archetype.belligerent", 1: &"faction.archetype.belligerent"}
+
+
+func new_session(root_seed: int = 42, archetypes: Dictionary = BOTH_ARMED) -> MatchSession:
+	return MatchSession.new_match(catalog, &"scenario.duel.two_planets", root_seed, archetypes)
 
 
 var _cmd_counter: int = 0

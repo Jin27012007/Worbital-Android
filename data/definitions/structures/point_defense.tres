@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.point_defense"
+name_key = &"content.structure.point_defense.name"
+description_key = &"content.structure.point_defense.desc"
+category = &"defense"
+metal_cost = 35
+energy_cost = 5
+intercept_range_uw = 90.0
+intercept_charges_per_round = 1
+intercept_energy_cost = 4
+max_per_planet = 2

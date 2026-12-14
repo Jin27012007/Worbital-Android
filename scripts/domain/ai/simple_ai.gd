@@ -5,6 +5,7 @@ extends RefCounted
 ## Determinística: sem RNG, desempates por ordem fixa de prioridade.
 
 const PRIORITY: Array[StringName] = [GameCommand.FIRE, GameCommand.REPAIR, GameCommand.BUILD, GameCommand.RESEARCH, GameCommand.PASS]
+## Nunca escolhidas pela IA: RECYCLE e SURRENDER.
 
 
 class Candidate:
@@ -20,37 +21,55 @@ class Candidate:
 		reason = r
 
 
+## Máximo de armas avaliadas por decisão (custo de CPU da busca de mira em Android/web).
+const MAX_WEAPONS_EVALUATED: int = 2
+
+
 ## Retorna {"command_type", "payload", "reason", "candidates": [...]} para o participante ativo.
+## Preferências de construção/pesquisa vêm do arquétipo (ai_build_bias/ai_research_bias);
+## a IA nunca recebe recursos ou informação extra.
 static func decide(session: MatchSession, participant_id: StringName) -> Dictionary:
 	var state := session.state
 	var catalog := session.catalog
-	var scenario := session.scenario
 	var me := state.get_participant(participant_id)
 	var profile := catalog.ai_profile(me.ai_profile_id)
 	var planet := state.get_planet(me.home_planet_id)
+	var archetype := catalog.faction(state.archetype_id_of_planet(planet.entity_id))
 	var enemy_part := state.opponent_of(participant_id)
 	var enemy := state.get_planet(enemy_part.home_planet_id)
 	var energy := planet.wallet.get_balance(EconomyRules.ENERGY)
 	var metal := planet.wallet.get_balance(EconomyRules.METAL)
+	var under_pressure := planet.combat.last_damaged_round >= state.round_number - 2
 	var candidates: Array[Candidate] = []
 
 	candidates.append(Candidate.new(GameCommand.PASS, {}, 1.0, "sem ação melhor"))
 
-	# --- Disparo: busca em grade + refinamento com o mesmo simulador do jogador.
-	var weapon := state.weapon_of_planet(planet.entity_id)
-	var aim := find_best_shot(session, planet.entity_id, enemy.entity_id, profile)
-	if not aim.is_empty():
+	# --- Disparo: avalia as armas prontas de maior dano com o mesmo simulador do jogador.
+	var weapons := state.weapons_of_planet(planet.entity_id).filter(
+		func(w: WeaponState) -> bool: return state.round_number >= w.ready_round)
+	weapons.sort_custom(func(a: WeaponState, b: WeaponState) -> bool:
+		var da := catalog.weapon(a.definition_id).base_damage
+		var db := catalog.weapon(b.definition_id).base_damage
+		return da > db if da != db else String(a.entity_id) < String(b.entity_id))
+	var has_weapon := not state.weapons_of_planet(planet.entity_id).is_empty()
+	for wi in mini(weapons.size(), MAX_WEAPONS_EVALUATED):
+		var weapon: WeaponState = weapons[wi]
+		var wdef := catalog.weapon(weapon.definition_id)
+		var aim := find_best_shot(session, planet.entity_id, enemy.entity_id, profile, weapon.entity_id)
+		if aim.is_empty():
+			continue
+		var dmg_factor := float(wdef.base_damage) / 25.0
 		var u := 0.0
 		var why := ""
 		if aim["hit"]:
-			u = profile.weight_fire_hit + (15.0 if enemy.combat.shield == 0 else 0.0)
-			why = ("trajetória confirmada até o alvo, %.1fs" if aim["confirmed"] else "estimativa de acerto em %.1fs") % aim["flight_s"]
+			u = profile.weight_fire_hit * (0.75 + 0.25 * dmg_factor) + (15.0 if enemy.combat.shield == 0 else 0.0)
+			why = ("%s: trajetória confirmada até o alvo, %.1fs" if aim["confirmed"] else "%s: estimativa de acerto em %.1fs") % [wdef.definition_id, aim["flight_s"]]
 		else:
 			u = profile.weight_fire_near_miss * maxf(0.0, 1.0 - float(aim["miss_uw"]) / 300.0)
-			why = "melhor tiro passa a %.0f UW do alvo" % aim["miss_uw"]
+			why = "%s: melhor tiro passa a %.0f UW do alvo" % [wdef.definition_id, aim["miss_uw"]]
 		candidates.append(Candidate.new(GameCommand.FIRE, {
 			"weapon_instance_id": String(weapon.entity_id), "origin_entity_id": String(planet.entity_id),
-			"angle_rad": aim["angle"], "power": aim["power"]}, u, why))
+			"angle_rad": aim["angle"], "power": aim["power"], "target_hint_id": String(enemy.entity_id)}, u, why))
 
 	# --- Reparo.
 	var core_frac := float(planet.combat.core) / float(planet.combat.core_max)
@@ -58,37 +77,66 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 		candidates.append(Candidate.new(GameCommand.REPAIR, {"planet_id": String(planet.entity_id)},
 			profile.weight_repair * (1.0 - core_frac), "núcleo em %d%%" % int(core_frac * 100.0)))
 
-	# --- Construção.
+	# --- Construção: viés do arquétipo + necessidades da situação.
 	var slot := planet.free_slot_index()
 	if slot >= 0:
-		var reserve := profile.energy_reserve
-		var options := [
-			[&"structure.basic_reactor", 1.0 if energy < 25 else 0.6],
-			[&"structure.basic_mine", 1.0 if metal < 40 else 0.5],
-			[&"structure.basic_laboratory", 0.8 if state.round_number <= 15 else 0.2],
-		]
-		for opt in options:
-			var sid: StringName = opt[0]
-			if planet.has_structure(sid):
-				continue
+		var order: Array[StringName] = []
+		if archetype != null:
+			for sid in archetype.ai_build_bias:
+				order.append(StringName(sid))
+		for sid in [&"structure.weapon.kinetic_battery", &"structure.basic_mine", &"structure.basic_reactor", &"structure.basic_laboratory"]:
+			if not order.has(sid):
+				order.append(sid)
+		var rank := 0
+		for sid in order:
 			var sdef := catalog.structure(sid)
-			if energy - sdef.energy_cost < reserve:
+			rank += 1
+			if sdef == null:
 				continue
+			var costs := EconomyRules.structure_costs(catalog, state, planet, sdef)
+			if energy - int(costs.get(EconomyRules.ENERGY, 0)) < profile.energy_reserve and not (sdef.is_weapon() and not has_weapon):
+				continue
+			var w := 1.0 - 0.07 * float(rank - 1)
+			var why := "construir %s" % sid
+			if sdef.is_weapon():
+				if not has_weapon:
+					w = 3.0
+					why = "sem arma instalada: construir %s" % sid
+				elif state.weapons_of_planet(planet.entity_id).size() >= 2:
+					w *= 0.3
+			elif planet.count_structure(sid) > 0:
+				w *= 0.35  # diversificar antes de repetir
+			if sid == &"structure.basic_reactor" and energy < 25:
+				w += 0.3
+			if sid == &"structure.basic_mine" and metal < 40:
+				w += 0.3
+			if sdef.category == StructureDefinition.CATEGORY_DEFENSE and under_pressure:
+				w += 0.3
+			if sdef.category == StructureDefinition.CATEGORY_RESEARCH and state.round_number > 15:
+				w *= 0.3
 			candidates.append(Candidate.new(GameCommand.BUILD, {"planet_id": String(planet.entity_id),
-				"structure_definition_id": String(sid), "slot_id": slot},
-				profile.weight_build * float(opt[1]), "construir %s" % sid))
+				"structure_definition_id": String(sid), "slot_id": slot}, profile.weight_build * w, why))
 
-	# --- Pesquisa: proteção se estamos sob pressão, artilharia caso contrário.
+	# --- Pesquisa: ordem do arquétipo; sob pressão, defesa primeiro.
 	if String(planet.research.active_technology_id).is_empty():
-		var under_pressure := planet.combat.last_damaged_round >= state.round_number - 2
-		var techs := [&"technology.defense.shield_harmonics_1", &"technology.ballistics.kinetic_artillery_1"]
-		if not under_pressure:
-			techs.reverse()
+		var techs: Array[StringName] = []
+		if archetype != null:
+			for tid in archetype.ai_research_bias:
+				techs.append(StringName(tid))
+		for tid in catalog.ids_of(TechnologyDefinition):
+			if not techs.has(tid):
+				techs.append(tid)
 		var bonus := 1.0
 		for tid in techs:
+			if planet.research.has_completed(tid):
+				continue
+			var tdef := catalog.technology(tid)
+			var u := profile.weight_research * bonus
+			if under_pressure and tdef.branch == &"defense":
+				u += 6.0
 			candidates.append(Candidate.new(GameCommand.RESEARCH, {"planet_id": String(planet.entity_id),
-				"technology_id": String(tid)}, profile.weight_research * bonus, "pesquisar %s" % tid))
-			bonus = 0.8
+				"technology_id": String(tid)}, u, "pesquisar %s" % tid))
+			bonus *= 0.9
 
 	# Filtra pelo validador oficial e escolhe a maior utilidade; desempate por prioridade.
 	var best: Candidate = null
@@ -105,7 +153,9 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 
 
 ## Busca limitada de ângulo/potência. Retorna {} se não houver arma.
-static func find_best_shot(session: MatchSession, planet_id: StringName, target_id: StringName, profile: AIProfileDefinition) -> Dictionary:
+static func find_best_shot(session: MatchSession, planet_id: StringName, target_id: StringName, profile: AIProfileDefinition, weapon_id: StringName = &"") -> Dictionary:
+	if session.state.weapons_of_planet(planet_id).is_empty():
+		return {}
 	var state := session.state
 	var origin := state.planet_position(planet_id, state.simulation_tick)
 	var target := state.planet_position(target_id, state.simulation_tick)
@@ -126,7 +176,7 @@ static func find_best_shot(session: MatchSession, planet_id: StringName, target_
 		for cand in candidates:
 			var angle: float = wrapf(cand[0], -PI, PI)
 			var power: float = clampf(cand[1], 0.0, 1.0)
-			var traj := session.preview_fire(planet_id, angle, power, target_id)
+			var traj := session.preview_fire(planet_id, angle, power, target_id, false, weapon_id)
 			var score := 0.0
 			var hit := traj.outcome == TrajectoryResult.Outcome.HIT and traj.hit_body_id == target_id
 			var miss := 0.0

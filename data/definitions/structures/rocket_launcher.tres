@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.weapon.rocket_launcher"
+name_key = &"content.structure.rocket_launcher.name"
+description_key = &"content.structure.rocket_launcher.desc"
+category = &"weapon"
+metal_cost = 40
+energy_cost = 5
+grants_weapon_id = &"weapon.unguided_rocket"

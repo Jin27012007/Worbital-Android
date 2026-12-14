@@ -7,6 +7,7 @@ script = ExtResource("1_script")
 definition_id = &"structure.basic_mine"
 name_key = &"content.structure.mine.name"
 description_key = &"content.structure.mine.desc"
+category = &"economic"
 metal_cost = 25
 energy_cost = 10
 produces_resource_id = &"resource.metal"

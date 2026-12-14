@@ -9,6 +9,6 @@ name_key = &"content.planet.terra_nova.name"
 description_key = &"content.planet.terra_nova.desc"
 base_mass_um = 30000.0
 base_radius_uw = 26.0
-build_slots = 3
+build_slots = 6
 base_color = Color(0.22, 0.52, 0.95, 1)
 accent_color = Color(0.55, 0.9, 0.6, 1)

@@ -8,6 +8,7 @@ const REASON_CORE_DESTROYED: StringName = &"core_destroyed"
 const REASON_SIMULTANEOUS: StringName = &"simultaneous_core_destruction"
 const REASON_ROUND_LIMIT_TIEBREAK: StringName = &"round_limit_tiebreak"
 const REASON_ROUND_LIMIT_DRAW: StringName = &"round_limit_draw"
+const REASON_SURRENDER: StringName = &"surrender"
 
 var outcome: StringName
 var winner_participant_id: StringName = &""

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TechnologyDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/technology_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"technology.energy.pulse_laser_1"
+name_key = &"content.technology.pulse_laser_1.name"
+description_key = &"content.technology.pulse_laser_1.desc"
+branch = &"energy"
+tier = 2
+data_cost = 30
+max_data_per_round = 6
+energy_start_cost = 8
+crystal_start_cost = 4
+prerequisites = PackedStringArray("technology.energy.high_density_reactors_1")
+effect_kind = &"unlock.structure"
+effect_target_id = &"structure.weapon.pulse_laser_array"

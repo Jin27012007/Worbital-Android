@@ -1,0 +1,717 @@
+extends Node3D
+## Vista 3D em perspectiva ¾ do sistema estelar (apresentação). A simulação continua coplanar:
+## o plano orbital (x, y) do domínio é o plano XZ do mundo 3D. Nunca altera o estado autoritativo.
+
+signal aim_changed(angle_rad: float, power: float)
+
+const S: float = 0.01  # unidades de mundo 3D por UW
+const AIM_MAX_DRAG_PX: float = 220.0
+const TRAIL_LEN: int = 40
+const PITCH_DEFAULT: float = deg_to_rad(52.0)
+const PITCH_MIN: float = deg_to_rad(22.0)
+const PITCH_MAX: float = deg_to_rad(88.0)
+const HUD_RIGHT_PX: float = 340.0
+const HUD_TOP_PX: float = 60.0
+const HUD_BOTTOM_PX: float = 150.0
+
+const WEAPON_COLORS: Dictionary = {
+	&"weapon.kinetic_cannon": Color(1.0, 0.92, 0.65),
+	&"weapon.heavy_cannon": Color(1.0, 0.6, 0.25),
+	&"weapon.unguided_rocket": Color(1.0, 0.4, 0.3),
+	&"weapon.guided_missile": Color(1.0, 0.45, 0.9),
+	&"weapon.pulse_laser": Color(0.4, 1.0, 1.0),
+}
+const CATEGORY_COLORS: Dictionary = {
+	&"economic": Color(1.0, 0.82, 0.35),
+	&"research": Color(0.7, 0.55, 1.0),
+	&"support": Color(0.5, 1.0, 0.6),
+	&"defense": Color(0.4, 0.85, 1.0),
+	&"weapon": Color(1.0, 0.4, 0.35),
+}
+
+var session: MatchSession
+var hud_blocker: Callable  # func(screen_pos) -> bool
+var aim_enabled: bool = false
+var aim_angle: float = 0.0
+var aim_power: float = 0.6
+var preview: TrajectoryResult = null
+var aim_planet_id: StringName = &""
+## Arma usada na prévia (só para a cor da linha).
+var aim_weapon_definition_id: StringName = &""
+var playback_weapons: Dictionary = {}
+
+var camera: Camera3D
+var _yaw: float = 0.0
+var _pitch: float = PITCH_DEFAULT
+var _dist: float = 14.0
+var _target: Vector3 = Vector3.ZERO
+var _h_px: float = 0.0
+var _v_px: float = 0.0
+
+var _overlay: Control
+var _font: Font
+var _static_lines: MeshInstance3D
+var _dyn: MeshInstance3D
+var _dyn_mesh: ImmediateMesh
+var _line_mat: StandardMaterial3D
+var _planet_nodes: Dictionary = {}  # id -> {"root", "sphere", "shield", "shield_mat", "structs", "sig"}
+var _proj_nodes: Dictionary = {}  # id -> MeshInstance3D
+var _proj_pos: Dictionary = {}  # id -> Vector2 (UW)
+var _trails: Dictionary = {}  # id -> PackedVector2Array
+var _body_pos: Dictionary = {}  # id -> Vector2 (UW)
+var _flashes: Array[Dictionary] = []
+var _time: float = 0.0
+
+var _touches: Dictionary = {}
+var _aiming_touch: int = -1
+var _pinch_start_dist: float = 0.0
+var _pinch_start_zoom: float = 14.0
+var _pinch_start_angle: float = 0.0
+var _pinch_start_yaw: float = 0.0
+var _rotating_mouse: bool = false
+
+
+func _ready() -> void:
+	_font = ThemeDB.fallback_font
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.01, 0.012, 0.03)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.35, 0.4, 0.6)
+	e.ambient_light_energy = 0.35
+	e.glow_enabled = true
+	e.glow_intensity = 0.9
+	e.glow_bloom = 0.15
+	env.environment = e
+	add_child(env)
+
+	camera = Camera3D.new()
+	camera.fov = 50.0
+	camera.near = 0.05
+	camera.far = 400.0
+	add_child(camera)
+	camera.make_current()
+
+	_line_mat = StandardMaterial3D.new()
+	_line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_line_mat.vertex_color_use_as_albedo = true
+	_line_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_line_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_line_mat.no_depth_test = false
+
+	_build_starfield()
+	_static_lines = MeshInstance3D.new()
+	add_child(_static_lines)
+	_dyn_mesh = ImmediateMesh.new()
+	_dyn = MeshInstance3D.new()
+	_dyn.mesh = _dyn_mesh
+	add_child(_dyn)
+
+	var layer := CanvasLayer.new()
+	layer.layer = 1
+	add_child(layer)
+	_overlay = Control.new()
+	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay.draw.connect(_draw_overlay)
+	layer.add_child(_overlay)
+	get_viewport().size_changed.connect(fit_camera)
+
+
+func set_session(s: MatchSession) -> void:
+	session = s
+	_build_static()
+	sync_from_state()
+	fit_camera()
+
+
+static func w3(v: Vector2, h: float = 0.0) -> Vector3:
+	return Vector3(v.x * S, h, v.y * S)
+
+
+# ---------------------------------------------------------------- Cena
+
+func _build_starfield() -> void:
+	var im := ImmediateMesh.new()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.use_point_size = true
+	mat.point_size = 2.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12345  # apenas decoração
+	im.surface_begin(Mesh.PRIMITIVE_POINTS, mat)
+	for i in 900:
+		var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1))
+		if dir.length() < 0.1:
+			continue
+		var b := rng.randf_range(0.25, 1.0)
+		im.surface_set_color(Color(0.75 * b, 0.8 * b, b))
+		im.surface_add_vertex(dir.normalized() * 150.0)
+	im.surface_end()
+	var mi := MeshInstance3D.new()
+	mi.mesh = im
+	add_child(mi)
+
+
+func _build_static() -> void:
+	var s := session.state
+	var catalog := session.catalog
+	# Estrela: núcleo emissivo, halo e luz pontual.
+	var sdef := catalog.star(s.star.definition_id)
+	var star := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = s.star.radius_uw * S
+	sm.height = sm.radius * 2.0
+	star.mesh = sm
+	var smat := StandardMaterial3D.new()
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.albedo_color = sdef.core_color.lightened(0.2)
+	smat.emission_enabled = true
+	smat.emission = sdef.core_color
+	smat.emission_energy_multiplier = 2.0
+	star.material_override = smat
+	star.position = w3(s.star.position_uw)
+	add_child(star)
+	var glow := Sprite3D.new()
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1, 1, 1, 0.9))
+	grad.set_color(1, Color(1, 1, 1, 0.0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(0.5, 0.0)
+	gt.width = 128
+	gt.height = 128
+	glow.texture = gt
+	glow.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	glow.shaded = false
+	glow.modulate = sdef.glow_color
+	glow.pixel_size = s.star.radius_uw * S * 4.0 / 128.0
+	glow.position = star.position
+	add_child(glow)
+	var light := OmniLight3D.new()
+	light.position = star.position
+	light.light_color = sdef.core_color.lerp(Color.WHITE, 0.6)
+	light.light_energy = 2.2
+	light.omni_range = 60.0
+	light.omni_attenuation = 0.4
+	add_child(light)
+
+	# Órbitas e região válida
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _line_mat)
+	for o in s.orbits:
+		_ribbon_circle(im, s.star.position_uw, o.semi_major_axis_uw, 0.018, Color(0.4, 0.55, 0.95, 0.45))
+	_ribbon_circle(im, Vector2.ZERO, session.scenario.region_radius_uw, 0.025, Color(0.8, 0.25, 0.25, 0.25))
+	im.surface_end()
+	_static_lines.mesh = im
+
+	# Planetas
+	for p in s.planets:
+		var pdef := catalog.planet(p.definition_id)
+		var root := Node3D.new()
+		add_child(root)
+		var sphere := MeshInstance3D.new()
+		var pm := SphereMesh.new()
+		pm.radius = p.radius_uw * S
+		pm.height = pm.radius * 2.0
+		pm.radial_segments = 48
+		pm.rings = 24
+		sphere.mesh = pm
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = _planet_texture(pdef.base_color, pdef.accent_color, hash(p.entity_id))
+		mat.roughness = 0.85
+		mat.rim_enabled = true
+		mat.rim = 0.4
+		sphere.material_override = mat
+		root.add_child(sphere)
+		var shield := MeshInstance3D.new()
+		var shm := SphereMesh.new()
+		shm.radius = p.radius_uw * S + 0.06
+		shm.height = shm.radius * 2.0
+		shield.mesh = shm
+		var shmat := StandardMaterial3D.new()
+		shmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		shmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		shmat.albedo_color = Color(0.4, 0.85, 1.0, 0.2)
+		shmat.cull_mode = BaseMaterial3D.CULL_BACK
+		shield.material_override = shmat
+		root.add_child(shield)
+		var structs := Node3D.new()
+		sphere.add_child(structs)
+		_planet_nodes[p.entity_id] = {"root": root, "sphere": sphere, "shield": shield, "shield_mat": shmat,
+			"structs": structs, "sig": ""}
+
+
+## Textura procedural leve (faixas + manchas) para dar leitura de rotação e volume.
+func _planet_texture(base: Color, accent: Color, seed_value: int) -> ImageTexture:
+	var img := Image.create(64, 32, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var blobs := []
+	for i in 7:
+		blobs.append([Vector2(rng.randf() * 64.0, rng.randf_range(6.0, 26.0)), rng.randf_range(3.0, 8.0)])
+	for y in 32:
+		var band := 0.5 + 0.5 * sin(float(y) * 0.55 + rng.randf() * 0.2)
+		for x in 64:
+			var c := base.darkened(0.12 * band)
+			for b in blobs:
+				var d := Vector2(x, y).distance_to(b[0])
+				var dw := Vector2(x + 64, y).distance_to(b[0])
+				var dm := minf(d, dw)
+				if dm < float(b[1]):
+					c = c.lerp(accent, 0.55 * (1.0 - dm / float(b[1])))
+			img.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(img)
+
+
+func _ribbon_circle(im: ImmediateMesh, center: Vector2, radius: float, width: float, color: Color) -> void:
+	var pts := PackedVector3Array()
+	var n := 160
+	for i in n + 1:
+		var a := TAU * float(i) / float(n)
+		pts.append(w3(center + Vector2(cos(a), sin(a)) * radius, 0.0))
+	_ribbon(im, pts, width, color, color, false)
+
+
+## Fita plana no plano orbital (linhas de 1 px ficam ilegíveis no celular).
+func _ribbon(im: ImmediateMesh, pts: PackedVector3Array, width: float, c0: Color, c1: Color, dashed: bool) -> void:
+	var n := pts.size()
+	for i in range(1, n):
+		if dashed and (i / 3) % 2 == 1:
+			continue
+		var a := pts[i - 1]
+		var b := pts[i]
+		var d := Vector3(b.x - a.x, 0.0, b.z - a.z)
+		if d.length_squared() < 1e-10:
+			continue
+		var nrm := Vector3(-d.z, 0.0, d.x).normalized() * (width * 0.5)
+		var ca := c0.lerp(c1, float(i - 1) / float(maxi(n - 1, 1)))
+		var cb := c0.lerp(c1, float(i) / float(maxi(n - 1, 1)))
+		for v in [[a + nrm, ca], [a - nrm, ca], [b + nrm, cb], [b + nrm, cb], [a - nrm, ca], [b - nrm, cb]]:
+			im.surface_set_color(v[1])
+			im.surface_add_vertex(v[0])
+
+
+# ---------------------------------------------------------------- Câmera
+
+func fit_camera() -> void:
+	if camera == null or session == null:
+		return
+	var vp := get_viewport().get_visible_rect().size
+	var extent := 640.0
+	for o in session.state.orbits:
+		extent = maxf(extent, o.semi_major_axis_uw + 90.0)
+	var r := extent * S
+	var usable := Vector2(maxf(vp.x - HUD_RIGHT_PX, 200.0), maxf(vp.y - HUD_TOP_PX - HUD_BOTTOM_PX, 200.0))
+	var t := tan(deg_to_rad(camera.fov) * 0.5)
+	var d1 := 2.0 * r * (vp.y * 0.5) / (usable.x * t)
+	var d2 := 2.0 * r * sin(_pitch) * 1.2 * (vp.y * 0.5) / (usable.y * t)
+	_dist = maxf(d1, d2) * 1.02
+	_target = Vector3.ZERO
+	_h_px = HUD_RIGHT_PX * 0.5
+	_v_px = -(HUD_BOTTOM_PX - HUD_TOP_PX) * 0.5
+	_update_camera()
+
+
+func _update_camera() -> void:
+	_dist = clampf(_dist, 2.0, 60.0)
+	_pitch = clampf(_pitch, PITCH_MIN, PITCH_MAX)
+	var dir := Vector3(sin(_yaw) * cos(_pitch), sin(_pitch), cos(_yaw) * cos(_pitch))
+	camera.position = _target + dir * _dist
+	camera.look_at(_target, Vector3.UP if _pitch < PITCH_MAX - 0.01 else Vector3(-sin(_yaw), 0, -cos(_yaw)))
+	var vp := get_viewport().get_visible_rect().size
+	var ppu := (vp.y * 0.5) / (_dist * tan(deg_to_rad(camera.fov) * 0.5))
+	camera.h_offset = _h_px / ppu
+	camera.v_offset = _v_px / ppu
+
+
+func _ground_point(screen: Vector2) -> Variant:
+	var o := camera.project_ray_origin(screen)
+	var n := camera.project_ray_normal(screen)
+	if absf(n.y) < 1e-5:
+		return null
+	var t := -o.y / n.y
+	if t < 0.0:
+		return null
+	return o + n * t
+
+
+func _screen_of(uw: Vector2) -> Vector2:
+	return camera.unproject_position(w3(uw))
+
+
+# ---------------------------------------------------------------- Estado
+
+func sync_from_state() -> void:
+	if session == null:
+		return
+	var s := session.state
+	_body_pos.clear()
+	for p in s.planets:
+		_body_pos[p.entity_id] = s.planet_position(p.entity_id, s.simulation_tick)
+	var live := {}
+	for pr in s.projectiles:
+		_proj_pos[pr.entity_id] = pr.position_uw
+		playback_weapons[pr.entity_id] = pr.weapon_definition_id
+		live[pr.entity_id] = true
+	for id in _proj_pos.keys():
+		if not live.has(id):
+			_proj_pos.erase(id)
+			_trails.erase(id)
+	_sync_structures()
+
+
+func _sync_structures() -> void:
+	for p in session.state.planets:
+		var nodes: Dictionary = _planet_nodes.get(p.entity_id, {})
+		if nodes.is_empty():
+			continue
+		var sig := ""
+		for st in p.structures:
+			sig += "%s@%d;" % [st.definition_id, st.slot_index]
+		if sig == nodes["sig"]:
+			continue
+		nodes["sig"] = sig
+		var holder: Node3D = nodes["structs"]
+		for c in holder.get_children():
+			c.queue_free()
+		var r := p.radius_uw * S
+		for st in p.structures:
+			var def := session.catalog.structure(st.definition_id)
+			var lon := TAU * float(st.slot_index) / float(maxi(p.build_slots, 1))
+			var lat := deg_to_rad(35.0 if st.slot_index % 2 == 0 else 10.0)
+			var n := Vector3(cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon))
+			var mi := MeshInstance3D.new()
+			var col: Color = CATEGORY_COLORS.get(def.category, Color.WHITE)
+			if def.is_weapon():
+				var cyl := CylinderMesh.new()
+				cyl.top_radius = 0.018
+				cyl.bottom_radius = 0.03
+				cyl.height = 0.12
+				mi.mesh = cyl
+			elif def.is_interceptor():
+				var sph := SphereMesh.new()
+				sph.radius = 0.035
+				sph.height = 0.07
+				mi.mesh = sph
+			else:
+				var box := BoxMesh.new()
+				box.size = Vector3(0.06, 0.05, 0.06)
+				mi.mesh = box
+			var m := StandardMaterial3D.new()
+			m.albedo_color = col
+			m.emission_enabled = true
+			m.emission = col
+			m.emission_energy_multiplier = 0.6
+			mi.material_override = m
+			holder.add_child(mi)
+			mi.position = n * (r + 0.02)
+			mi.look_at_from_position(mi.position, mi.position + n, Vector3.UP if absf(n.y) < 0.99 else Vector3.FORWARD)
+			mi.rotate_object_local(Vector3.RIGHT, -PI * 0.5)
+
+
+## Aplica um frame interpolado do playback.
+func show_frame(a: Dictionary, b: Dictionary, t: float) -> void:
+	var ba: Dictionary = a["bodies"]
+	var bb: Dictionary = b["bodies"]
+	for id in ba:
+		_body_pos[id] = (ba[id] as Vector2).lerp(bb.get(id, ba[id]), t)
+	var pa: Dictionary = a["projectiles"]
+	var pb: Dictionary = b["projectiles"]
+	var seen := {}
+	for id in pa:
+		var pos: Vector2 = pa[id]
+		if pb.has(id):
+			pos = pos.lerp(pb[id], t)
+		_proj_pos[id] = pos
+		seen[id] = true
+		var trail: PackedVector2Array = _trails.get(id, PackedVector2Array())
+		if trail.is_empty() or trail[-1].distance_to(pos) > 3.0:
+			trail.append(pos)
+			if trail.size() > TRAIL_LEN:
+				trail.remove_at(0)
+		_trails[id] = trail
+	for id in _proj_pos.keys():
+		if not seen.has(id):
+			_proj_pos.erase(id)
+			_trails.erase(id)
+
+
+func add_flash(pos: Vector2, damage: int, kind: String = "impact") -> void:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.1
+	sm.height = 0.2
+	mi.mesh = sm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var col := Color(0.4, 0.95, 1.0) if kind == "intercept" else Color(1.0, 0.6, 0.25)
+	m.albedo_color = col
+	mi.material_override = m
+	mi.position = w3(pos, 0.0)
+	add_child(mi)
+	_flashes.append({"node": mi, "mat": m, "age": 0.0, "pos": pos, "damage": damage, "kind": kind, "color": col})
+
+
+# ---------------------------------------------------------------- Quadro
+
+func _process(delta: float) -> void:
+	_time += delta
+	if session == null:
+		return
+	# Planetas
+	for p in session.state.planets:
+		var nodes: Dictionary = _planet_nodes.get(p.entity_id, {})
+		if nodes.is_empty():
+			continue
+		var root: Node3D = nodes["root"]
+		root.position = w3(_body_pos.get(p.entity_id, Vector2.ZERO))
+		(nodes["sphere"] as Node3D).rotation.y = _time * 0.15
+		var c := p.combat
+		var shield: MeshInstance3D = nodes["shield"]
+		shield.visible = c.shield > 0 and c.shield_max > 0
+		if shield.visible:
+			var frac := float(c.shield) / float(c.shield_max)
+			(nodes["shield_mat"] as StandardMaterial3D).albedo_color = Color(0.4, 0.85, 1.0, 0.08 + 0.22 * frac)
+	# Projéteis
+	for id in _proj_nodes.keys():
+		if not _proj_pos.has(id):
+			(_proj_nodes[id] as Node).queue_free()
+			_proj_nodes.erase(id)
+	for id in _proj_pos:
+		var node: MeshInstance3D = _proj_nodes.get(id)
+		if node == null:
+			node = MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			var wid: StringName = playback_weapons.get(id, &"")
+			sm.radius = 0.07 if wid == &"weapon.heavy_cannon" else 0.05
+			sm.height = sm.radius * 2.0
+			node.mesh = sm
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.albedo_color = WEAPON_COLORS.get(wid, Color(1, 0.95, 0.75))
+			m.emission_enabled = true
+			m.emission = m.albedo_color
+			m.emission_energy_multiplier = 3.0
+			node.material_override = m
+			add_child(node)
+			_proj_nodes[id] = node
+		node.position = w3(_proj_pos[id], 0.0)
+	# Impactos
+	var alive: Array[Dictionary] = []
+	for f in _flashes:
+		f["age"] = float(f["age"]) + delta
+		var k := float(f["age"]) / 1.2
+		var node: MeshInstance3D = f["node"]
+		if k >= 1.0:
+			node.queue_free()
+			continue
+		node.scale = Vector3.ONE * (1.0 + 5.0 * k)
+		var col: Color = f["color"]
+		(f["mat"] as StandardMaterial3D).albedo_color = Color(col.r, col.g, col.b, 0.75 * (1.0 - k))
+		alive.append(f)
+	_flashes = alive
+	_rebuild_dynamic()
+	_overlay.queue_redraw()
+
+
+func _rebuild_dynamic() -> void:
+	_dyn_mesh.clear_surfaces()
+	var any := false
+	_dyn_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _line_mat)
+	# Rastros
+	for id in _trails:
+		var trail: PackedVector2Array = _trails[id]
+		if trail.size() < 2:
+			continue
+		var pts := PackedVector3Array()
+		for v in trail:
+			pts.append(w3(v, 0.0))
+		var col: Color = WEAPON_COLORS.get(playback_weapons.get(id, &""), Color(1, 0.85, 0.5))
+		_ribbon(_dyn_mesh, pts, 0.03, Color(col.r, col.g, col.b, 0.0), Color(col.r, col.g, col.b, 0.7), false)
+		any = true
+	# Prévia de mira
+	if preview != null and aim_enabled and preview.points.size() >= 2:
+		var pts := PackedVector3Array()
+		for v in preview.points:
+			pts.append(w3(v, 0.01))
+		var pc := Color(0.6, 0.95, 1.0, 0.9)
+		_ribbon(_dyn_mesh, pts, 0.035, pc, pc, true)
+		var end := preview.impact_position
+		match preview.outcome:
+			TrajectoryResult.Outcome.HIT:
+				var col := UiTheme.DANGER if session.state.get_planet(preview.hit_body_id) != null else Color(1, 0.8, 0.3)
+				_ribbon_circle(_dyn_mesh, end, 14.0, 0.03, col)
+				_ribbon_circle(_dyn_mesh, end, 6.0, 0.03, col)
+			TrajectoryResult.Outcome.HORIZON:
+				var dir := preview.impact_velocity.normalized()
+				var ext := PackedVector3Array([w3(end, 0.01), w3(end + dir * 45.0, 0.01)])
+				_ribbon(_dyn_mesh, ext, 0.03, Color(0.6, 0.95, 1.0, 0.5), Color(0.6, 0.95, 1.0, 0.0), false)
+				_ribbon_circle(_dyn_mesh, end, 4.0, 0.03, Color(0.6, 0.95, 1.0, 0.8))
+			_:
+				_ribbon_circle(_dyn_mesh, end, 5.0, 0.03, Color(0.7, 0.7, 0.7, 0.8))
+		any = true
+	# Seta de mira e anel do planeta ativo
+	if aim_enabled and _body_pos.has(aim_planet_id):
+		var origin: Vector2 = _body_pos[aim_planet_id]
+		var r := session.state.get_planet(aim_planet_id).radius_uw
+		var dir := Vector2(cos(aim_angle), sin(aim_angle))
+		var arrow := PackedVector3Array([w3(origin + dir * (r + 4.0), 0.02), w3(origin + dir * (r + 25.0 + 70.0 * aim_power), 0.02)])
+		_ribbon(_dyn_mesh, arrow, 0.06, UiTheme.OK, UiTheme.OK, false)
+		var pulse := 0.5 + 0.3 * sin(_time * 4.0)
+		_ribbon_circle(_dyn_mesh, origin, r + 14.0, 0.025, Color(0.55, 0.95, 0.6, pulse))
+		any = true
+	if not any:
+		# Superfície vazia não é permitida: um triângulo degenerado mantém a malha válida.
+		for i in 3:
+			_dyn_mesh.surface_set_color(Color(0, 0, 0, 0))
+			_dyn_mesh.surface_add_vertex(Vector3.ZERO)
+	_dyn_mesh.surface_end()
+
+
+func _draw_overlay() -> void:
+	if session == null:
+		return
+	for p in session.state.planets:
+		var pos: Vector2 = _body_pos.get(p.entity_id, Vector2.ZERO)
+		var top3 := w3(pos) + Vector3(0, p.radius_uw * S + 0.12, 0)
+		if camera.is_position_behind(top3):
+			continue
+		var sp := camera.unproject_position(top3)
+		var def := session.catalog.planet(p.definition_id)
+		var arch := session.catalog.faction(session.state.archetype_id_of_planet(p.entity_id))
+		var w := 96.0
+		var top := sp + Vector2(-w * 0.5, -26.0)
+		var c := p.combat
+		var name := Loc.t(def.name_key)
+		if arch != null:
+			name += " · " + Loc.t(arch.name_key)
+		_overlay.draw_string(_font, top + Vector2(0, -6), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16,
+			arch.display_color if arch != null else Color(0.9, 0.95, 1.0))
+		_overlay.draw_rect(Rect2(top, Vector2(w, 7)), Color(0.1, 0.1, 0.15, 0.9))
+		_overlay.draw_rect(Rect2(top, Vector2(w * float(c.core) / float(c.core_max), 7)), Color(0.95, 0.4, 0.35))
+		var top2 := top + Vector2(0, 9)
+		_overlay.draw_rect(Rect2(top2, Vector2(w, 5)), Color(0.1, 0.1, 0.15, 0.9))
+		if c.shield_max > 0:
+			_overlay.draw_rect(Rect2(top2, Vector2(w * float(c.shield) / float(c.shield_max), 5)), Color(0.4, 0.8, 1.0))
+	for f in _flashes:
+		var k := float(f["age"]) / 1.2
+		var p3 := w3(f["pos"])
+		if camera.is_position_behind(p3):
+			continue
+		var sp := camera.unproject_position(p3) + Vector2(0, -30.0 - 40.0 * k)
+		if f["kind"] == "intercept":
+			_overlay.draw_string(_font, sp, "INTERCEPTADO", HORIZONTAL_ALIGNMENT_CENTER, -1, 18, Color(0.5, 1, 1, 1.0 - k))
+		elif int(f["damage"]) > 0:
+			_overlay.draw_string(_font, sp, "-%d" % f["damage"], HORIZONTAL_ALIGNMENT_CENTER, -1, 26, Color(1, 0.5, 0.4, 1.0 - k))
+
+
+# ---------------------------------------------------------------- Entrada
+
+func _unhandled_input(event: InputEvent) -> void:
+	if camera == null:
+		return
+	if event is InputEventScreenTouch:
+		var e := event as InputEventScreenTouch
+		if e.pressed:
+			if hud_blocker.is_valid() and hud_blocker.call(e.position):
+				return
+			_touches[e.index] = e.position
+			if _touches.size() == 1 and aim_enabled and _near_aim_planet(e.position):
+				_aiming_touch = e.index
+				_update_aim_from_screen(e.position)
+			elif _touches.size() == 2:
+				_aiming_touch = -1
+				var pts := _touches.values()
+				_pinch_start_dist = (pts[0] as Vector2).distance_to(pts[1])
+				_pinch_start_zoom = _dist
+				_pinch_start_angle = ((pts[1] as Vector2) - (pts[0] as Vector2)).angle()
+				_pinch_start_yaw = _yaw
+		else:
+			_touches.erase(e.index)
+			if e.index == _aiming_touch:
+				_aiming_touch = -1
+	elif event is InputEventScreenDrag:
+		var e := event as InputEventScreenDrag
+		if not _touches.has(e.index):
+			return
+		var prev: Vector2 = _touches[e.index]
+		_touches[e.index] = e.position
+		if e.index == _aiming_touch:
+			_update_aim_from_screen(e.position)
+		elif _touches.size() == 2 and _pinch_start_dist > 0.0:
+			var pts := _touches.values()
+			var d := (pts[0] as Vector2).distance_to(pts[1])
+			_dist = _pinch_start_zoom * _pinch_start_dist / maxf(d, 1.0)
+			var ang := ((pts[1] as Vector2) - (pts[0] as Vector2)).angle()
+			_yaw = _pinch_start_yaw - angle_difference(_pinch_start_angle, ang)
+			_update_camera()
+		elif _touches.size() == 1:
+			_pan(prev, e.position)
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_dist /= 1.1
+			_update_camera()
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_dist *= 1.1
+			_update_camera()
+		elif mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
+			_rotating_mouse = mb.pressed
+	elif event is InputEventMouseMotion and _rotating_mouse:
+		var mm := event as InputEventMouseMotion
+		_yaw -= mm.relative.x * 0.006
+		_pitch += mm.relative.y * 0.006
+		_update_camera()
+	elif event is InputEventMagnifyGesture:
+		_dist /= (event as InputEventMagnifyGesture).factor
+		_update_camera()
+
+
+func _pan(from: Vector2, to: Vector2) -> void:
+	var a: Variant = _ground_point(from)
+	var b: Variant = _ground_point(to)
+	if a == null or b == null:
+		return
+	_target += (a as Vector3) - (b as Vector3)
+	_target.y = 0.0
+	_update_camera()
+
+
+## Câmera: girar (yaw), inclinar (pitch) e enquadrar; usada pelos botões da HUD.
+func orbit_camera(dyaw: float, dpitch: float) -> void:
+	_yaw += dyaw
+	_pitch += dpitch
+	_update_camera()
+
+
+func reset_camera() -> void:
+	_yaw = 0.0
+	_pitch = PITCH_DEFAULT
+	fit_camera()
+
+
+func _near_aim_planet(screen_pos: Vector2) -> bool:
+	if not _body_pos.has(aim_planet_id):
+		return false
+	return _screen_of(_body_pos[aim_planet_id]).distance_to(screen_pos) < 130.0
+
+
+func _update_aim_from_screen(screen_pos: Vector2) -> void:
+	var origin: Vector2 = _body_pos[aim_planet_id]
+	var g: Variant = _ground_point(screen_pos)
+	if g == null:
+		return
+	var gp := Vector2((g as Vector3).x, (g as Vector3).z) / S
+	var d := gp - origin
+	var screen_d := screen_pos - _screen_of(origin)
+	if screen_d.length() < 8.0:
+		return
+	aim_angle = d.angle()
+	aim_power = clampf(screen_d.length() / AIM_MAX_DRAG_PX, 0.0, 1.0)
+	aim_changed.emit(aim_angle, aim_power)

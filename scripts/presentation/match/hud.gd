@@ -5,6 +5,11 @@ signal fire_requested
 signal repair_requested
 signal build_requested(structure_id: StringName)
 signal research_requested(technology_id: StringName)
+signal recycle_requested(structure_id: StringName)
+signal weapon_selected(weapon_id: StringName)
+signal surrender_requested
+signal camera_orbit_requested(dyaw: float, dpitch: float)
+signal camera_reset_requested
 signal pass_requested
 signal menu_requested
 signal skip_requested
@@ -24,8 +29,16 @@ var fire_btn: Button
 var repair_btn: Button
 var pass_btn: Button
 var skip_btn: Button
+var surrender_btn: Button
 var build_buttons: Dictionary = {}  # StringName -> Button
 var research_buttons: Dictionary = {}
+var weapons_box: VBoxContainer
+var structures_box: VBoxContainer
+var events_label: RichTextLabel
+var doctrine_label: RichTextLabel
+var intel_label: RichTextLabel
+var tab_buttons: Array[Button] = []
+var pages: Array[Control] = []
 var actions_box: VBoxContainer
 var right_panel: PanelContainer
 var bottom_panel: PanelContainer
@@ -37,7 +50,7 @@ var _toast_time: float = 0.0
 var _suppress_slider: bool = false
 
 
-func build(catalog: ContentCatalog) -> void:
+func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	theme = UiTheme.build()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -66,7 +79,7 @@ func build(catalog: ContentCatalog) -> void:
 	menu_btn.pressed.connect(func(): menu_requested.emit())
 	top.add_child(menu_btn)
 
-	# Painel direito: ações
+	# Painel direito: estado + abas (Ações, Construir, Pesquisa, Planeta)
 	right_panel = PanelContainer.new()
 	right_panel.anchor_left = 1.0
 	right_panel.anchor_right = 1.0
@@ -77,44 +90,131 @@ func build(catalog: ContentCatalog) -> void:
 	right_panel.offset_top = 62
 	right_panel.offset_bottom = -6
 	add_child(right_panel)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	right_panel.add_child(scroll)
-	actions_box = VBoxContainer.new()
-	actions_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(actions_box)
+	var outer := VBoxContainer.new()
+	right_panel.add_child(outer)
 	status_label = RichTextLabel.new()
 	status_label.bbcode_enabled = true
 	status_label.fit_content = true
 	status_label.scroll_active = false
-	status_label.add_theme_font_size_override("normal_font_size", 17)
-	actions_box.add_child(status_label)
-	fire_btn = UiTheme.big_button("DISPARAR", 70)
-	fire_btn.add_theme_font_size_override("font_size", 24)
+	status_label.add_theme_font_size_override("normal_font_size", 15)
+	status_label.add_theme_font_size_override("bold_font_size", 15)
+	outer.add_child(status_label)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 4)
+	outer.add_child(tabs)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(scroll)
+	var stack := VBoxContainer.new()
+	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(stack)
+	for title in ["Ações", "Construir", "Pesquisa", "Planeta"]:
+		var tb := UiTheme.big_button(title, 44)
+		tb.add_theme_font_size_override("font_size", 15)
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.toggle_mode = true
+		var idx := tab_buttons.size()
+		tb.pressed.connect(func(): show_tab(idx))
+		tabs.add_child(tb)
+		tab_buttons.append(tb)
+		var page := VBoxContainer.new()
+		page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stack.add_child(page)
+		pages.append(page)
+	actions_box = pages[0]
+
+	# Ações
+	actions_box.add_child(_section("Arsenal"))
+	weapons_box = VBoxContainer.new()
+	actions_box.add_child(weapons_box)
+	fire_btn = UiTheme.big_button("DISPARAR", 66)
+	fire_btn.add_theme_font_size_override("font_size", 22)
 	fire_btn.pressed.connect(func(): fire_requested.emit())
 	actions_box.add_child(fire_btn)
-	repair_btn = UiTheme.big_button("Reparar núcleo")
+	repair_btn = UiTheme.big_button("Reparar núcleo", 54)
+	repair_btn.add_theme_font_size_override("font_size", 16)
+	repair_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	repair_btn.pressed.connect(func(): repair_requested.emit())
 	actions_box.add_child(repair_btn)
-	actions_box.add_child(_section("Construir"))
-	for sid in catalog.ids_of(StructureDefinition):
-		var b := UiTheme.big_button(Loc.def_name(catalog, sid), 50)
-		b.add_theme_font_size_override("font_size", 16)
-		var captured := sid
-		b.pressed.connect(func(): build_requested.emit(captured))
-		build_buttons[sid] = b
-		actions_box.add_child(b)
-	actions_box.add_child(_section("Pesquisar"))
-	for tid in catalog.ids_of(TechnologyDefinition):
-		var b := UiTheme.big_button(Loc.def_name(catalog, tid), 50)
-		b.add_theme_font_size_override("font_size", 16)
-		var captured := tid
-		b.pressed.connect(func(): research_requested.emit(captured))
-		research_buttons[tid] = b
-		actions_box.add_child(b)
 	pass_btn = UiTheme.big_button("Passar turno", 50)
 	pass_btn.pressed.connect(func(): pass_requested.emit())
 	actions_box.add_child(pass_btn)
+	actions_box.add_child(_section("Eventos do sistema"))
+	events_label = _rich(14)
+	actions_box.add_child(events_label)
+	var cam := HBoxContainer.new()
+	for spec in [["« Gira", -0.35, 0.0], ["Gira »", 0.35, 0.0], ["Alto", 0.0, 0.2], ["Baixo", 0.0, -0.2]]:
+		var cb := UiTheme.big_button(spec[0], 44)
+		cb.add_theme_font_size_override("font_size", 13)
+		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var dy: float = spec[1]
+		var dp: float = spec[2]
+		cb.pressed.connect(func(): camera_orbit_requested.emit(dy, dp))
+		cam.add_child(cb)
+	var cr := UiTheme.big_button("¾", 44)
+	cr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cr.pressed.connect(func(): camera_reset_requested.emit())
+	cam.add_child(cr)
+	actions_box.add_child(_section("Câmera"))
+	actions_box.add_child(cam)
+	surrender_btn = UiTheme.big_button("Render-se", 44)
+	surrender_btn.add_theme_font_size_override("font_size", 15)
+	surrender_btn.pressed.connect(func(): surrender_requested.emit())
+	actions_box.add_child(surrender_btn)
+
+	# Construir: agrupado por categoria; exclusivas de outros arquétipos não aparecem.
+	for cat_id in StructureDefinition.CATEGORIES:
+		var ids: Array[StringName] = []
+		for sid in catalog.ids_of(StructureDefinition):
+			var sdef := catalog.structure(sid)
+			if sdef.category != cat_id:
+				continue
+			if not String(sdef.exclusive_archetype_id).is_empty() and sdef.exclusive_archetype_id != player_archetype_id:
+				continue
+			ids.append(sid)
+		if ids.is_empty():
+			continue
+		pages[1].add_child(_section(Loc.t("category." + String(cat_id))))
+		for sid in ids:
+			var b := UiTheme.big_button(Loc.def_name(catalog, sid), 54)
+			b.add_theme_font_size_override("font_size", 14)
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD
+			var captured := sid
+			b.pressed.connect(func(): build_requested.emit(captured))
+			build_buttons[sid] = b
+			pages[1].add_child(b)
+
+	# Pesquisa: por ramo e nível
+	for branch in TechnologyDefinition.BRANCHES:
+		var ids: Array[StringName] = []
+		for tid in catalog.ids_of(TechnologyDefinition):
+			if catalog.technology(tid).branch == branch:
+				ids.append(tid)
+		if ids.is_empty():
+			continue
+		ids.sort_custom(func(a, b): return catalog.technology(a).tier < catalog.technology(b).tier)
+		pages[2].add_child(_section(Loc.t("branch." + String(branch))))
+		for tid in ids:
+			var b := UiTheme.big_button(Loc.def_name(catalog, tid), 54)
+			b.add_theme_font_size_override("font_size", 14)
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD
+			var captured := tid
+			b.pressed.connect(func(): research_requested.emit(captured))
+			research_buttons[tid] = b
+			pages[2].add_child(b)
+
+	# Planeta: doutrina, estruturas instaladas (reciclar) e informação do adversário
+	pages[3].add_child(_section("Doutrina"))
+	doctrine_label = _rich(14)
+	pages[3].add_child(doctrine_label)
+	pages[3].add_child(_section("Estruturas instaladas"))
+	structures_box = VBoxContainer.new()
+	pages[3].add_child(structures_box)
+	pages[3].add_child(_section("Adversário"))
+	intel_label = _rich(14)
+	pages[3].add_child(intel_label)
+	show_tab(0)
 
 	# Rodapé: mira + log
 	bottom_panel = PanelContainer.new()
@@ -160,7 +260,7 @@ func build(catalog: ContentCatalog) -> void:
 	log_label.add_theme_font_size_override("normal_font_size", 15)
 	bottom.add_child(log_label)
 
-	skip_btn = UiTheme.big_button("Pular animação ▶▶", 56)
+	skip_btn = UiTheme.big_button("Pular animação »", 56)
 	skip_btn.anchor_left = 0.5
 	skip_btn.anchor_right = 0.5
 	skip_btn.anchor_top = 1.0
@@ -209,6 +309,22 @@ func build(catalog: ContentCatalog) -> void:
 	var menu2 := UiTheme.big_button("Menu principal", 60)
 	menu2.pressed.connect(func(): menu_requested.emit())
 	rb.add_child(menu2)
+
+
+func show_tab(idx: int) -> void:
+	for i in pages.size():
+		pages[i].visible = i == idx
+		tab_buttons[i].button_pressed = i == idx
+
+
+func _rich(size: int) -> RichTextLabel:
+	var l := RichTextLabel.new()
+	l.bbcode_enabled = true
+	l.fit_content = true
+	l.scroll_active = false
+	l.add_theme_font_size_override("normal_font_size", size)
+	l.add_theme_font_size_override("bold_font_size", size)
+	return l
 
 
 func _section(text: String) -> Label:

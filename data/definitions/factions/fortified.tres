@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="FactionArchetype" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/faction_archetype.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"faction.archetype.fortified"
+name_key = &"content.archetype.fortified.name"
+description_key = &"content.archetype.fortified.desc"
+doctrine_id = &"doctrine.fortified"
+display_color = Color(0.45, 0.85, 1.0, 1)
+prototype_core = true
+modifiers = {
+"defense.shield_absorb_pct": 10,
+"defense.repair_pct": 10,
+"cost.weapon_metal_pct": 10
+}
+exclusive_structure_id = &"structure.exclusive.defense_bastion"
+signature_technology_ids = PackedStringArray("technology.defense.shield_harmonics_1", "technology.defense.interception_1")
+starting_structure_ids = PackedStringArray("structure.point_defense")
+bonus_key = &"content.archetype.fortified.bonus"
+limitation_key = &"content.archetype.fortified.limitation"
+playstyle_key = &"content.archetype.fortified.style"
+counterplay_key = &"content.archetype.fortified.counter"
+ai_build_bias = PackedStringArray("structure.weapon.kinetic_battery", "structure.basic_mine", "structure.workshop", "structure.refinery", "structure.shield_generator", "structure.exclusive.defense_bastion")
+ai_research_bias = PackedStringArray("technology.defense.shield_harmonics_1", "technology.defense.tracking_1", "technology.ballistics.kinetic_artillery_1")

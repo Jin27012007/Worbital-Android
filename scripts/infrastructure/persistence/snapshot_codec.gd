@@ -2,7 +2,7 @@ class_name SnapshotCodec
 extends RefCounted
 ## DTO de save: converte MatchState <-> Dictionary com schema explícito.
 
-const SAVE_FORMAT_VERSION: int = 1
+const SAVE_FORMAT_VERSION: int = 2
 const SCHEMA_VERSION: int = 1
 
 
@@ -25,6 +25,9 @@ static func encode(state: MatchState, catalog: ContentCatalog) -> Dictionary:
 	var projs := []
 	for p in state.projectiles:
 		projs.append(p.to_dict())
+	var dyn := []
+	for e in state.dynamic_events:
+		dyn.append(e.to_dict())
 	var events := []
 	for e in state.event_log:
 		events.append(e.to_dict())
@@ -57,6 +60,7 @@ static func encode(state: MatchState, catalog: ContentCatalog) -> Dictionary:
 			"system": state.system.to_dict(), "star": state.star.to_dict(),
 			"planets": planets, "orbits": orbits, "factions": factions, "participants": parts,
 			"weapons": weapons, "projectiles": projs, "event_log": events,
+			"dynamic_events": dyn, "next_event_round": state.next_event_round,
 			"processed_commands": processed, "processed_command_order": order,
 			"result": state.result.to_dict() if state.result != null else null,
 		},
@@ -73,7 +77,7 @@ static func decode(d: Dictionary, result: ValidationResult) -> MatchState:
 	for key in ["match_id", "scenario_id", "root_seed", "simulation_tick", "round_number", "turn_number",
 			"phase", "active_participant_index", "state_revision", "next_event_sequence", "next_entity_serial",
 			"system", "star", "planets", "orbits", "factions", "participants", "weapons", "projectiles",
-			"turn_physics_ticks", "event_log"]:
+			"turn_physics_ticks", "event_log", "dynamic_events", "next_event_round"]:
 		if not md.has(key):
 			result.add_error(&"ERR_SAVE_MISSING_FIELD", "match." + key)
 	if not result.is_valid():
@@ -111,6 +115,9 @@ static func decode(d: Dictionary, result: ValidationResult) -> MatchState:
 		s.weapons.append(WeaponState.from_dict(x))
 	for x in md["projectiles"]:
 		s.projectiles.append(ProjectileState.from_dict(x))
+	for x in md["dynamic_events"]:
+		s.dynamic_events.append(DynamicEventState.from_dict(x))
+	s.next_event_round = int(md["next_event_round"])
 	for x in md["event_log"]:
 		s.event_log.append(DomainEvent.from_dict(x))
 	var processed: Dictionary = md.get("processed_commands", {})

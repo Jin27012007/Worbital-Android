@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.refinery"
+name_key = &"content.structure.refinery.name"
+description_key = &"content.structure.refinery.desc"
+category = &"economic"
+metal_cost = 40
+energy_cost = 10
+produces_resource_id = &"resource.crystal"
+production_per_round = 2
+required_structure_id = &"structure.basic_mine"

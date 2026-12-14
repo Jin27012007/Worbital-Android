@@ -8,4 +8,4 @@ definition_id = &"resource.crystal"
 name_key = &"content.resource.crystal.name"
 description_key = &"content.resource.crystal.desc"
 unit_kind = &"unit"
-enabled_in_scenario_slice = false
+enabled_in_scenario_slice = true

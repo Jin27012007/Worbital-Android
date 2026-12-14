@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.depot"
+name_key = &"content.structure.depot.name"
+description_key = &"content.structure.depot.desc"
+category = &"economic"
+metal_cost = 25
+storage_bonus = 80

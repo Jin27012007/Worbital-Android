@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.pulse_laser"
+name_key = &"content.weapon.pulse_laser.name"
+description_key = &"content.weapon.pulse_laser.desc"
+weapon_class = &"energy"
+damage_type = &"energy"
+base_damage = 20
+energy_cost = 16
+metal_cost = 0
+min_speed_uw_s = 800.0
+max_speed_uw_s = 900.0
+projectile_lifetime_ticks = 150
+gravity_scale = 0.0

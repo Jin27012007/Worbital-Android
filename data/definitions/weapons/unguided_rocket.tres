@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.unguided_rocket"
+name_key = &"content.weapon.unguided_rocket.name"
+description_key = &"content.weapon.unguided_rocket.desc"
+weapon_class = &"rocket"
+damage_type = &"explosive"
+base_damage = 32
+energy_cost = 4
+metal_cost = 7
+min_speed_uw_s = 40.0
+max_speed_uw_s = 150.0
+projectile_lifetime_ticks = 900
+thrust_accel_uw_s2 = 60.0
+thrust_ticks = 60
+interceptable = true

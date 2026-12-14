@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.exclusive.capacitor_bank"
+name_key = &"content.structure.capacitor_bank.name"
+description_key = &"content.structure.capacitor_bank.desc"
+category = &"support"
+metal_cost = 45
+crystal_cost = 5
+max_per_planet = 1
+exclusive_archetype_id = &"faction.archetype.energetic"
+ability_kind = &"ability.energy_release"
+ability_value = 25
+ability_cooldown_rounds = 3

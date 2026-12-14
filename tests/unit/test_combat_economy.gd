@@ -67,22 +67,27 @@ func test_build_structure_and_production() -> void:
 	var s := session.state
 	var p := s.home_planet(s.active_participant().entity_id)
 	var m0 := p.wallet.get_balance(EconomyRules.METAL)
+	var n0 := p.structures.size()
+	var prod0 := EconomyRules.production_for(catalog, s, p, session.scenario)
+	var cost := session.build_costs(p.entity_id, &"structure.basic_mine")
 	var res := session.submit(cmd(session, GameCommand.BUILD, {"planet_id": String(p.entity_id),
-		"structure_definition_id": "structure.basic_mine", "slot_id": 0}))
+		"structure_definition_id": "structure.basic_mine", "slot_id": p.free_slot_index()}))
 	check(res.accepted, "construção aceita")
-	check_eq(p.structures.size(), 1, "estrutura instalada")
+	check_eq(p.structures.size(), n0 + 1, "estrutura instalada")
+	var prod := EconomyRules.production_for(catalog, s, p, session.scenario)
+	check(int(prod[EconomyRules.METAL]) > int(prod0[EconomyRules.METAL]), "mina aumenta a produção")
 	session.submit(cmd(session, GameCommand.PASS))
-	var mine := catalog.structure(&"structure.basic_mine")
-	check_eq(p.wallet.get_balance(EconomyRules.METAL), m0 - mine.metal_cost + session.scenario.base_metal_per_round + mine.production_per_round, "mina produz")
+	check_eq(p.wallet.get_balance(EconomyRules.METAL), m0 - int(cost[EconomyRules.METAL]) + int(prod[EconomyRules.METAL]), "mina produz")
 
 
 func test_build_occupied_slot_rejected() -> void:
 	var session := new_session()
 	var s := session.state
 	var p := s.home_planet(s.active_participant().entity_id)
-	session.submit(cmd(session, GameCommand.BUILD, {"planet_id": String(p.entity_id), "structure_definition_id": "structure.basic_mine", "slot_id": 0}))
+	var slot := p.free_slot_index()
+	session.submit(cmd(session, GameCommand.BUILD, {"planet_id": String(p.entity_id), "structure_definition_id": "structure.basic_mine", "slot_id": slot}))
 	session.submit(cmd(session, GameCommand.PASS))
-	var r := session.submit(cmd(session, GameCommand.BUILD, {"planet_id": String(p.entity_id), "structure_definition_id": "structure.basic_reactor", "slot_id": 0}))
+	var r := session.submit(cmd(session, GameCommand.BUILD, {"planet_id": String(p.entity_id), "structure_definition_id": "structure.basic_reactor", "slot_id": slot}))
 	check_eq(r.error_code, &"ERR_LIMIT_REACHED", "slot ocupado")
 
 
@@ -93,7 +98,7 @@ func test_research_requires_lab_and_completes() -> void:
 	var tech := &"technology.ballistics.kinetic_artillery_1"
 	var r := session.submit(cmd(session, GameCommand.RESEARCH, {"planet_id": String(p.entity_id), "technology_id": String(tech)}))
 	check_eq(r.error_code, &"ERR_REQUIREMENT_NOT_MET", "exige laboratório")
-	session.submit(cmd(session, GameCommand.BUILD, {"planet_id": String(p.entity_id), "structure_definition_id": "structure.basic_laboratory", "slot_id": 0}))
+	session.submit(cmd(session, GameCommand.BUILD, {"planet_id": String(p.entity_id), "structure_definition_id": "structure.basic_laboratory", "slot_id": p.free_slot_index()}))
 	session.submit(cmd(session, GameCommand.PASS))
 	r = session.submit(cmd(session, GameCommand.RESEARCH, {"planet_id": String(p.entity_id), "technology_id": String(tech)}))
 	check(r.accepted, "pesquisa iniciada")

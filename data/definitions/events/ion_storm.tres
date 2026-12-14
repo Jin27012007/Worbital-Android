@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DynamicEventDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/dynamic_event_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"event.orbital.ion_storm"
+name_key = &"content.event.ion_storm.name"
+description_key = &"content.event.ion_storm.desc"
+category = &"orbital"
+warning_rounds = 1
+duration_rounds = 2
+effect_kind = &"event.preview_horizon_penalty"
+effect_value = 60
+weight = 2
+min_round = 5

@@ -1,0 +1,33 @@
+class_name DynamicEventDefinition
+extends ContentDefinition
+## Evento dinâmico com causa, aviso e consequência (EVENTOS_DINAMICOS §2–3, P0/P1).
+## Sorteado por um fluxo RNG próprio salvo na partida; sempre simétrico no duelo.
+
+const EFFECT_SHIELD_DRAIN: StringName = &"event.shield_drain"
+const EFFECT_PREVIEW_PENALTY: StringName = &"event.preview_horizon_penalty"
+const EFFECT_RESOURCE_RAIN: StringName = &"event.resource_rain"
+const EFFECTS: Array[StringName] = [EFFECT_SHIELD_DRAIN, EFFECT_PREVIEW_PENALTY, EFFECT_RESOURCE_RAIN]
+const CATEGORIES: Array[StringName] = [&"stellar", &"planetary", &"orbital", &"economic"]
+
+@export var category: StringName = &"stellar"
+@export var warning_rounds: int = 1
+@export var duration_rounds: int = 1
+@export var effect_kind: StringName
+@export var effect_value: int = 0
+@export var weight: int = 1
+@export var min_round: int = 1
+
+
+func expected_namespace() -> String:
+	return "event"
+
+
+func _validate_specific(r: ValidationResult, _c: ContentCatalog, p: String) -> void:
+	if not CATEGORIES.has(category):
+		r.add_error(&"ERR_UNKNOWN_ENUM", p + ".category", category)
+	if not EFFECTS.has(effect_kind):
+		r.add_error(&"ERR_UNKNOWN_ENUM", p + ".effect_kind", effect_kind)
+	if warning_rounds < 1:
+		r.add_error(&"ERR_OUT_OF_RANGE", p + ".warning_rounds", "evento exige aviso prévio")
+	if duration_rounds < 1 or weight < 1 or min_round < 1 or effect_value < 0:
+		r.add_error(&"ERR_OUT_OF_RANGE", p + ".params")

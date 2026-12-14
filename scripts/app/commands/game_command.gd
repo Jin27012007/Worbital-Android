@@ -7,7 +7,9 @@ const REPAIR: StringName = &"planet.repair_core"
 const BUILD: StringName = &"construction.build"
 const RESEARCH: StringName = &"research.start_or_advance"
 const PASS: StringName = &"turn.pass"
-const KNOWN_TYPES: Array[StringName] = [FIRE, REPAIR, BUILD, RESEARCH, PASS]
+const RECYCLE: StringName = &"construction.recycle"
+const SURRENDER: StringName = &"match.surrender"
+const KNOWN_TYPES: Array[StringName] = [FIRE, REPAIR, BUILD, RESEARCH, PASS, RECYCLE, SURRENDER]
 
 var schema_version: int = SimConstants.COMMAND_SCHEMA_VERSION
 var match_id: StringName

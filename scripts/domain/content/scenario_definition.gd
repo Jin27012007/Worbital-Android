@@ -14,15 +14,21 @@ extends ContentDefinition
 @export_group("Partida")
 @export var max_rounds: int = 40
 @export var planets: Array[Resource] = []
-@export var weapon_definition_id: StringName
 
 @export_group("Economia")
 @export var starting_energy: int = 30
 @export var starting_metal: int = 60
 @export var starting_science_data: int = 0
+@export var starting_crystal: int = 0
 @export var base_energy_per_round: int = 15
 @export var base_metal_per_round: int = 5
 @export var storage_capacity: int = 200
+
+@export_group("Eventos dinâmicos")
+@export var event_definition_ids: PackedStringArray = PackedStringArray()
+@export var event_first_round: int = 3
+@export var event_min_gap_rounds: int = 4
+@export var event_chance_pct: int = 40
 
 @export_group("Defesa")
 @export var core_max: int = 100
@@ -55,8 +61,11 @@ func planet_setups() -> Array[ScenarioPlanetSetup]:
 func _validate_specific(r: ValidationResult, c: ContentCatalog, p: String) -> void:
 	if not c.has_definition_of(star_definition_id, StarDefinition):
 		r.add_error(&"ERR_BROKEN_REFERENCE", p + ".star_definition_id", star_definition_id)
-	if not c.has_definition_of(weapon_definition_id, WeaponDefinition):
-		r.add_error(&"ERR_BROKEN_REFERENCE", p + ".weapon_definition_id", weapon_definition_id)
+	for eid in event_definition_ids:
+		if not c.has_definition_of(StringName(eid), DynamicEventDefinition):
+			r.add_error(&"ERR_BROKEN_REFERENCE", p + ".event_definition_ids", eid)
+	if event_first_round < 1 or event_min_gap_rounds < 1 or event_chance_pct < 0 or event_chance_pct > 100:
+		r.add_error(&"ERR_OUT_OF_RANGE", p + ".events")
 	r.check_positive(gravitational_constant, p + ".gravitational_constant")
 	r.check_positive(region_radius_uw, p + ".region_radius_uw")
 	r.check_non_negative(initial_phase_jitter_rad, p + ".initial_phase_jitter_rad")
@@ -68,7 +77,7 @@ func _validate_specific(r: ValidationResult, c: ContentCatalog, p: String) -> vo
 		r.add_error(&"ERR_OUT_OF_RANGE", p + ".max_rounds")
 	if planets.size() != 2:
 		r.add_error(&"ERR_UNSUPPORTED_SCENARIO", p + ".planets", "a fatia atual exige exatamente 2 planetas")
-	for value in [starting_energy, starting_metal, starting_science_data, base_energy_per_round,
+	for value in [starting_energy, starting_metal, starting_science_data, starting_crystal, base_energy_per_round,
 			base_metal_per_round, shield_recharge_per_round, shield_recharge_energy_cost,
 			repair_amount, repair_metal_cost, repair_energy_cost, repair_cooldown_rounds]:
 		if int(value) < 0:

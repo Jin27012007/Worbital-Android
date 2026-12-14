@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.heavy_cannon"
+name_key = &"content.weapon.heavy_cannon.name"
+description_key = &"content.weapon.heavy_cannon.desc"
+weapon_class = &"ballistic"
+damage_type = &"kinetic"
+base_damage = 45
+energy_cost = 8
+metal_cost = 10
+min_speed_uw_s = 50.0
+max_speed_uw_s = 170.0
+projectile_lifetime_ticks = 1000
+cooldown_rounds = 1

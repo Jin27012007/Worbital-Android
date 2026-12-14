@@ -8,11 +8,13 @@ var shield: int
 var shield_max: int
 var last_damaged_round: int = -1
 var repair_ready_round: int = 0
+## Cargas de interceptação restantes nesta rodada (defesas automáticas).
+var intercept_charges: int = 0
 
 
 func to_dict() -> Dictionary:
 	return {"core": core, "core_max": core_max, "shield": shield, "shield_max": shield_max,
-		"last_damaged_round": last_damaged_round, "repair_ready_round": repair_ready_round}
+		"last_damaged_round": last_damaged_round, "repair_ready_round": repair_ready_round, "intercept_charges": intercept_charges}
 
 
 static func from_dict(d: Dictionary) -> PlanetCombatState:
@@ -23,4 +25,5 @@ static func from_dict(d: Dictionary) -> PlanetCombatState:
 	c.shield_max = int(d.get("shield_max", -1))
 	c.last_damaged_round = int(d.get("last_damaged_round", -1))
 	c.repair_ready_round = int(d.get("repair_ready_round", 0))
+	c.intercept_charges = int(d.get("intercept_charges", 0))
 	return c

@@ -109,22 +109,39 @@ func _accel(pos: Vector2, frame: PackedVector2Array) -> Vector2:
 	return acc
 
 
+static func _thrust(v: Vector2, accel: float) -> Vector2:
+	if accel <= 0.0:
+		return Vector2.ZERO
+	var l := v.length()
+	return v * (accel / l) if l > 0.0 else Vector2.ZERO
+
+
 ## Avança um projétil um passo físico a partir de `tick`. Muta o projétil.
+## Gravidade escalada por `gravity_scale`; propulsão ao longo da velocidade enquanto
+## `age_ticks < thrust_ticks`; guiagem gira a velocidade em direção ao alvo, limitada por passo.
 func step(p: ProjectileState, tick: int) -> Step:
 	var dt := SimConstants.DT
 	var p0 := p.position_uw
 	var v0 := p.velocity_uw_s
+	var g := p.gravity_scale
+	var thrust := p.thrust_accel_uw_s2 if p.age_ticks < p.thrust_ticks else 0.0
 	_ensure_frame(tick)
-	var k1v := _accel(p0, _pos0)
 	var k1p := v0
-	var k2v := _accel(p0 + k1p * (dt * 0.5), _posh)
+	var k1v := _accel(p0, _pos0) * g + _thrust(k1p, thrust)
 	var k2p := v0 + k1v * (dt * 0.5)
-	var k3v := _accel(p0 + k2p * (dt * 0.5), _posh)
+	var k2v := _accel(p0 + k1p * (dt * 0.5), _posh) * g + _thrust(k2p, thrust)
 	var k3p := v0 + k2v * (dt * 0.5)
-	var k4v := _accel(p0 + k3p * dt, _pos1)
+	var k3v := _accel(p0 + k2p * (dt * 0.5), _posh) * g + _thrust(k3p, thrust)
 	var k4p := v0 + k3v * dt
+	var k4v := _accel(p0 + k3p * dt, _pos1) * g + _thrust(k4p, thrust)
 	var p1 := p0 + (k1p + k2p * 2.0 + k3p * 2.0 + k4p) * (dt / 6.0)
 	var v1 := v0 + (k1v + k2v * 2.0 + k3v * 2.0 + k4v) * (dt / 6.0)
+	if p.guidance_turn_rate_rad_s > 0.0 and not String(p.guidance_target_id).is_empty():
+		var ti := body_index(p.guidance_target_id)
+		if ti >= 0 and v1.length_squared() > 0.0:
+			var want := (_pos1[ti] - p1).angle()
+			var turn := clampf(angle_difference(v1.angle(), want), -p.guidance_turn_rate_rad_s * dt, p.guidance_turn_rate_rad_s * dt)
+			v1 = v1.rotated(turn)
 
 	var best_s := 2.0
 	var best_i := -1

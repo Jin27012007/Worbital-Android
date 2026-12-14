@@ -1,12 +1,12 @@
 # ASTRAL FRONT
 
-Jogo original de estratégia espacial e artilharia orbital, planejado para Android em orientação horizontal. O repositório contém a documentação de design e a **primeira fatia vertical jogável** em Godot 4.5.1: duelo entre dois planetas contra uma IA local.
+Jogo original de estratégia espacial e artilharia orbital, planejado para Android em orientação horizontal. O repositório contém a documentação de design e a **primeira fatia vertical jogável** em Godot 4.5.1: duelo entre dois planetas contra uma IA local, em vista 3D ¾, com escolha do arquétipo planetário antes da partida.
 
 ![Fatia vertical](docs/img/fatia_vertical_partida.png)
 
 ## Estado atual
 
-- **Implementado (fatia vertical):** projeto Godot executável (renderer Mobile, paisagem), conteúdo em Resources validados, estrela e dois planetas em órbitas circulares analíticas, canhão cinético com prévia de trajetória, RK4 de passo fixo com gravidade somada e colisão contínua, projéteis persistentes entre turnos, escudo/núcleo, reparo, Reator/Mina/Laboratório, duas pesquisas, vitória/empate/limite de rodadas, IA por utilidade, save local versionado com SHA-256 e backup, e 50 testes automatizados headless. Detalhes e decisões em [Implementação da Fatia Vertical](docs/IMPLEMENTACAO_FATIA_VERTICAL.md).
+- **Implementado (fatia vertical):** projeto Godot executável (renderer Mobile, paisagem); conteúdo em Resources validados; estrela e dois planetas em órbitas circulares analíticas; RK4 de passo fixo com gravidade somada e colisão contínua; projéteis persistentes entre turnos; vista 3D em perspectiva ¾ com câmera orbitável; seleção entre 6 arquétipos planetários (bônus/limitação aditivos, estrutura exclusiva com habilidade, estruturas iniciais — nem todos começam com arma); 5 armas instaladas por estruturas (canhão cinético, canhão pesado, foguete, míssil guiado, laser de pulso); antiaéreo que intercepta foguetes/mísseis; 20 estruturas e reciclagem; Energia/Metal/Cristal/Dados; 8 tecnologias em 4 ramos; eventos dinâmicos com aviso; escudo/núcleo, reparo, rendição, vitória/empate/limite de rodadas; IA por utilidade guiada pelo arquétipo; save local versionado com SHA-256 e backup; 64 testes automatizados headless. Detalhes e decisões em [Implementação da Fatia Vertical](docs/IMPLEMENTACAO_FATIA_VERTICAL.md).
 - **Ainda não validado:** execução em aparelho Android real (a exportação exige SDK e templates instalados localmente) e balanceamento por partidas de teste.
 - Visão do jogo e escopo conceitual documentados.
 - Sistemas de física planetária, dinâmica orbital, combate, economia, frotas, IA, diplomacia, eventos, campanha e geração procedural especificados.
@@ -22,7 +22,7 @@ Jogo original de estratégia espacial e artilharia orbital, planejado para Andro
 4. Web (versão provisória): com os export templates do Godot 4.5.1 instalados, rode `GODOT=/caminho/godot tools/build_web.sh`. A saída fica em `export/web/` e pode ser servida por qualquer servidor estático. O build usa o preset **Web** (sem threads, renderer Compatibility), divide o `.wasm` em partes de até 20 MB e grava o `.pck` como JSON, para caber em hosts com limite de tamanho e de tipos de arquivo.
 5. Android: instale os export templates e o Android SDK no editor e use o preset **Android** em `export_presets.cfg`.
 
-**Controles:** arraste a partir do seu planeta (Terra Nova, contorno verde) para definir direção e potência, ou use os controles deslizantes. A linha pontilhada mostra a prévia até o horizonte do cenário. Confirme com **DISPARAR**. Arraste em área vazia para mover a câmera; pinça ou roda do mouse para zoom.
+**Controles:** em *Nova partida*, escolha o arquétipo do seu planeta (e o da IA, ou deixe aleatório). Se começar sem arma, construa uma na aba **Construir**. Com uma arma selecionada na aba **Ações**, arraste a partir do seu planeta (anel verde) para definir direção e potência, ou use os controles deslizantes. A linha tracejada mostra a prévia até o horizonte do cenário; confirme com **DISPARAR**. Câmera: arraste em área vazia para mover, pinça ou roda do mouse para zoom, dois dedos girando (ou botão direito do mouse) para orbitar. Os botões *Gira/Alto/Baixo/¾* ficam na aba Ações.
 
 ## Por onde começar
 
@@ -60,7 +60,7 @@ Jogo original de estratégia espacial e artilharia orbital, planejado para Andro
 
 1. Exportar e testar em aparelho Android de referência (desempenho, toque, gravação de save com rename).
 2. Partidas de teste para calibrar os parâmetros provisórios do cenário (dano, núcleo, horizonte da prévia, velocidades).
-3. Depois disso, seguir o roadmap mestre: armas adicionais com contrajogo, defesa/interceptação e luas/asteroides com função tática.
+3. Validar o equilíbrio das 6 especializações e das 5 armas; depois, dano localizado em estruturas e luas/asteroides com função tática.
 
 ## Princípio de escopo
 

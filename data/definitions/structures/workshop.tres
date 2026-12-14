@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.workshop"
+name_key = &"content.structure.workshop.name"
+description_key = &"content.structure.workshop.desc"
+category = &"support"
+metal_cost = 35
+repair_bonus = 10
+max_per_planet = 1

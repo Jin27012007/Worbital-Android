@@ -102,3 +102,11 @@ func ai_profile(id: StringName) -> AIProfileDefinition:
 
 func faction(id: StringName) -> FactionArchetype:
 	return _defs.get(id) as FactionArchetype
+
+
+func dynamic_event(id: StringName) -> DynamicEventDefinition:
+	return _defs.get(id) as DynamicEventDefinition
+
+
+func archetype_ids() -> Array[StringName]:
+	return ids_of(FactionArchetype)

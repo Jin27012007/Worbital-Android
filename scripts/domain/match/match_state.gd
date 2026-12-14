@@ -30,6 +30,9 @@ var factions: Array[FactionState] = []
 var participants: Array[ParticipantState] = []
 var weapons: Array[WeaponState] = []
 var projectiles: Array[ProjectileState] = []
+var dynamic_events: Array[DynamicEventState] = []
+## Primeira rodada em que um novo evento dinâmico pode ser sorteado.
+var next_event_round: int = 1
 var event_log: Array[DomainEvent] = []
 ## command_id -> resumo do resultado original (idempotência).
 var processed_commands: Dictionary = {}
@@ -94,11 +97,34 @@ func get_weapon(id: StringName) -> WeaponState:
 	return null
 
 
+## Primeira arma do planeta (ordem de criação) ou null se o planeta não tiver arma.
 func weapon_of_planet(planet_id: StringName) -> WeaponState:
 	for w in weapons:
 		if w.planet_id == planet_id:
 			return w
 	return null
+
+
+func weapons_of_planet(planet_id: StringName) -> Array[WeaponState]:
+	var out: Array[WeaponState] = []
+	for w in weapons:
+		if w.planet_id == planet_id:
+			out.append(w)
+	return out
+
+
+func archetype_id_of_planet(planet_id: StringName) -> StringName:
+	var p := get_planet(planet_id)
+	var f := get_faction(p.owner_faction_id) if p != null else null
+	return f.definition_id if f != null else &""
+
+
+func active_events() -> Array[DynamicEventState]:
+	var out: Array[DynamicEventState] = []
+	for e in dynamic_events:
+		if e.is_active(round_number):
+			out.append(e)
+	return out
 
 
 func home_planet(participant_id: StringName) -> PlanetState:

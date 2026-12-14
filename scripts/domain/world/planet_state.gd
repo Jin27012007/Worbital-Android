@@ -33,6 +33,21 @@ func has_structure(definition: StringName) -> bool:
 	return false
 
 
+func count_structure(definition: StringName) -> int:
+	var n := 0
+	for s in structures:
+		if s.definition_id == definition:
+			n += 1
+	return n
+
+
+func get_structure(id: StringName) -> StructureState:
+	for s in structures:
+		if s.entity_id == id:
+			return s
+	return null
+
+
 func to_dict() -> Dictionary:
 	var st := []
 	for s in structures:

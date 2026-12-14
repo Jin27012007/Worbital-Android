@@ -29,7 +29,7 @@ func _ready() -> void:
 	box.add_child(sub)
 	box.add_child(Control.new())
 	var new_btn := UiTheme.big_button("Nova partida (vs IA)", 72)
-	new_btn.pressed.connect(func(): AppState.start_new_match())
+	new_btn.pressed.connect(func(): AppState.go_to_archetype_select())
 	box.add_child(new_btn)
 	var cont_btn := UiTheme.big_button("Continuar", 72)
 	cont_btn.disabled = not SaveService.has_save()

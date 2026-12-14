@@ -2,5 +2,5 @@
 
 [ext_resource type="Script" path="res://scripts/presentation/match/match_controller.gd" id="1_script"]
 
-[node name="Match" type="Node2D"]
+[node name="Match" type="Node"]
 script = ExtResource("1_script")

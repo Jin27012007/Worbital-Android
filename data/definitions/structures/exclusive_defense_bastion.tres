@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.exclusive.defense_bastion"
+name_key = &"content.structure.defense_bastion.name"
+description_key = &"content.structure.defense_bastion.desc"
+category = &"defense"
+metal_cost = 55
+crystal_cost = 8
+max_per_planet = 1
+exclusive_archetype_id = &"faction.archetype.fortified"
+ability_kind = &"ability.impact_reduction_pct"
+ability_value = 15
+ability_cooldown_rounds = 3

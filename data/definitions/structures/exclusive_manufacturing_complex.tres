@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.exclusive.manufacturing_complex"
+name_key = &"content.structure.manufacturing_complex.name"
+description_key = &"content.structure.manufacturing_complex.desc"
+category = &"support"
+metal_cost = 50
+max_per_planet = 1
+exclusive_archetype_id = &"faction.archetype.industrial"
+ability_kind = &"ability.build_discount_pct"
+ability_value = 20
+ability_cooldown_rounds = 3

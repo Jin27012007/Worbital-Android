@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.guided_missile"
+name_key = &"content.weapon.guided_missile.name"
+description_key = &"content.weapon.guided_missile.desc"
+weapon_class = &"guided"
+damage_type = &"explosive"
+base_damage = 30
+energy_cost = 8
+metal_cost = 8
+min_speed_uw_s = 50.0
+max_speed_uw_s = 160.0
+projectile_lifetime_ticks = 900
+thrust_accel_uw_s2 = 40.0
+thrust_ticks = 90
+guidance_turn_rate_rad_s = 0.8
+interceptable = true
+max_active_projectiles_per_owner = 3
