@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.weapon.fragmentation_battery"
+name_key = &"content.structure.fragmentation_battery.name"
+description_key = &"content.structure.fragmentation_battery.desc"
+category = &"weapon"
+metal_cost = 45
+energy_cost = 5
+grants_weapon_id = &"weapon.fragmentation_cannon"
+required_technology_id = &"technology.artillery.fragmentation_1"
+required_structure_id = &"structure.workshop"
+tags = PackedStringArray("weapon.advanced")
+build_rounds = 1
+integrity = 50

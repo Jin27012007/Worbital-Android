@@ -22,7 +22,20 @@ const WEAPON_COLORS: Dictionary = {
 	&"weapon.unguided_rocket": Color(1.0, 0.4, 0.3),
 	&"weapon.guided_missile": Color(1.0, 0.45, 0.9),
 	&"weapon.pulse_laser": Color(0.4, 1.0, 1.0),
+	&"weapon.fragmentation_cannon": Color(1.0, 0.75, 0.35),
+	&"weapon.orbital_mortar": Color(0.85, 0.85, 0.7),
+	&"weapon.core_piercer": Color(1.0, 1.0, 1.0),
+	&"weapon.micro_missile_swarm": Color(1.0, 0.55, 0.75),
+	&"weapon.piercing_missile": Color(0.9, 0.4, 1.0),
+	&"weapon.gravity_torpedo": Color(0.6, 0.5, 1.0),
+	&"weapon.plasma_cannon": Color(1.0, 0.45, 0.15),
+	&"weapon.particle_lance": Color(0.7, 1.0, 0.5),
+	&"weapon.emp_pulse": Color(0.45, 0.7, 1.0),
+	&"weapon.seismic_charge": Color(0.8, 0.6, 0.35),
 }
+## Projéteis maiores para armas pesadas; enxame menor.
+const WEAPON_SIZES: Dictionary = {&"weapon.heavy_cannon": 0.07, &"weapon.core_piercer": 0.075,
+	&"weapon.gravity_torpedo": 0.09, &"weapon.plasma_cannon": 0.08, &"weapon.micro_missile_swarm": 0.035}
 const CATEGORY_COLORS: Dictionary = {
 	&"economic": Color(1.0, 0.82, 0.35),
 	&"research": Color(0.7, 0.55, 1.0),
@@ -634,7 +647,7 @@ func _process(delta: float) -> void:
 			node = MeshInstance3D.new()
 			var sm := SphereMesh.new()
 			var wid: StringName = playback_weapons.get(id, &"")
-			sm.radius = 0.07 if wid == &"weapon.heavy_cannon" else 0.05
+			sm.radius = float(WEAPON_SIZES.get(wid, 0.05))
 			sm.height = sm.radius * 2.0
 			node.mesh = sm
 			var m := StandardMaterial3D.new()

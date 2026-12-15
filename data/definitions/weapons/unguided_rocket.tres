@@ -20,3 +20,4 @@ thrust_accel_uw_s2 = 60.0
 thrust_ticks = 60
 interceptable = true
 drag_factor = 0.6
+ammo_ids = PackedStringArray("ammo.warhead.standard", "ammo.warhead.piercing", "ammo.warhead.fragmentation", "ammo.warhead.thermal")

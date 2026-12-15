@@ -126,10 +126,14 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 			slot += 1
 		# Combate livre: arsenal completo (uma estrutura de cada arma, enquanto houver slot).
 		if catalog.mode(s.mode_id).full_arsenal:
+			# Arsenal completo: um slot extra por arma, para que o arsenal não tome os slots livres.
+			var arsenal: Array[StructureDefinition] = []
 			for sid in catalog.ids_of(StructureDefinition):
 				var sdef := catalog.structure(sid)
-				if not sdef.is_weapon() or not String(sdef.exclusive_archetype_id).is_empty() or planet.has_structure(sid):
-					continue
+				if sdef.is_weapon() and String(sdef.exclusive_archetype_id).is_empty() and not planet.has_structure(sid):
+					arsenal.append(sdef)
+			planet.build_slots += arsenal.size()
+			for sdef in arsenal:
 				var free := planet.free_slot_index()
 				if free < 0:
 					break

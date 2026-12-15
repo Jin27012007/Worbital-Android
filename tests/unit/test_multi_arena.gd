@@ -156,7 +156,7 @@ func test_free_combat_full_arsenal_and_all_ammo() -> void:
 		var defs := {}
 		for w in s.weapons_of_planet(part.home_planet_id):
 			defs[w.definition_id] = true
-		check_eq(defs.size(), 5, "cinco armas instaladas (%s)" % part.entity_id)
+		check_eq(defs.size(), 15, "as quinze armas comuns instaladas (%s)" % part.entity_id)
 	var w := s.weapons_of_planet(s.participants[0].home_planet_id)[0]
 	check_eq(session.available_ammo(w.entity_id).size(), catalog.weapon(w.definition_id).ammo_ids.size(), "todas as munições")
 	check_eq(session.max_rounds(), MatchModeDefinition.UNLIMITED_ROUNDS, "sem limite de rodadas")

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.core_piercer"
+name_key = &"content.weapon.core_piercer.name"
+description_key = &"content.weapon.core_piercer.desc"
+weapon_class = &"ballistic"
+damage_type = &"kinetic"
+dispersion_deg = 1.2
+base_damage = 60
+energy_cost = 14
+metal_cost = 16
+min_speed_uw_s = 60.0
+max_speed_uw_s = 200.0
+projectile_lifetime_ticks = 1000
+cooldown_rounds = 2
+drag_factor = 1.1
+shield_bypass_pct = 30
+structure_share_pct = 20

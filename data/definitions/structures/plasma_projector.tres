@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.weapon.plasma_projector"
+name_key = &"content.structure.plasma_projector.name"
+description_key = &"content.structure.plasma_projector.desc"
+category = &"weapon"
+metal_cost = 50
+energy_cost = 20
+crystal_cost = 10
+grants_weapon_id = &"weapon.plasma_cannon"
+required_technology_id = &"technology.energy.plasma_containment_1"
+tags = PackedStringArray("weapon.advanced")
+build_rounds = 2
+integrity = 45

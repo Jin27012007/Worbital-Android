@@ -109,6 +109,7 @@ func _play(job: Dictionary) -> Dictionary:
 	var claims := [0, 0]
 	var truces := 0
 	var events_started := 0
+	var weapons_used := {}
 	for e in st.event_log:
 		match e.event_type:
 			&"projectile.spawned":
@@ -116,6 +117,8 @@ func _play(job: Dictionary) -> Dictionary:
 				proj_owner[e.target_entity_id] = side
 				if side >= 0:
 					shots[side] += 1
+					var wid := String(e.payload.get("weapon_definition_id", ""))
+					weapons_used[wid] = int(weapons_used.get(wid, 0)) + 1
 			&"projectile.impact_resolved":
 				var side: int = proj_owner.get(e.source_entity_id, -1)
 				if side < 0:
@@ -165,5 +168,5 @@ func _play(job: Dictionary) -> Dictionary:
 		"core": [st.get_planet(homes[0]).combat.core, st.get_planet(homes[1]).combat.core],
 		"shots": shots, "hits": hits_enemy, "self": hits_self, "body": hits_body, "star": hits_star, "lost": lost,
 		"intercepted": intercepted, "core_dmg": core_dmg, "struct_dmg": struct_dmg, "destroyed": destroyed,
-		"claims": claims, "truces": truces, "events": events_started, "rejected": rejected,
+		"claims": claims, "truces": truces, "weapons": weapons_used, "events": events_started, "rejected": rejected,
 		"score": [st.participants[0].score_total(), st.participants[1].score_total()], "actions": actions}

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TechnologyDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/technology_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"technology.artillery.core_piercer_1"
+name_key = &"content.technology.core_piercer_1.name"
+description_key = &"content.technology.core_piercer_1.desc"
+branch = &"artillery"
+tier = 4
+data_cost = 44
+energy_start_cost = 12
+crystal_start_cost = 6
+prerequisites = PackedStringArray("technology.artillery.advanced_ordnance_1")
+effect_kind = &"unlock.structure"
+effect_target_id = &"structure.weapon.core_piercer_battery"
+max_data_per_round = 6

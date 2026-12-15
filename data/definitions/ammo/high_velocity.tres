@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AmmoDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/ammo_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"ammo.kinetic.high_velocity"
+name_key = &"content.ammo.high_velocity.name"
+description_key = &"content.ammo.high_velocity.desc"
+damage_pct = 85
+speed_pct = 125
+extra_metal_cost = 2
+required_technology_id = &"technology.industry.precision_metallurgy_1"

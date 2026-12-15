@@ -23,6 +23,12 @@ var interceptable: bool = false
 var drag_factor: float = 1.0
 var ammo_id: StringName = &""
 var shield_bypass_pct: int = 0
+## Perfil de impacto (-1 = o do tipo de dano) e efeitos especiais, copiados da arma/munição no disparo.
+var structure_share_pct: int = -1
+var splash_pct: int = -1
+var splash_radius_slots: int = 1
+var proximity_fuse_uw: float = 0.0
+var emp_rounds: int = 0
 
 
 func duplicate_state() -> ProjectileState:
@@ -30,7 +36,7 @@ func duplicate_state() -> ProjectileState:
 
 
 func to_dict() -> Dictionary:
-	return {"entity_id": String(entity_id), "owner_participant_id": String(owner_participant_id),
+	var out := {"entity_id": String(entity_id), "owner_participant_id": String(owner_participant_id),
 		"origin_planet_id": String(origin_planet_id), "weapon_definition_id": String(weapon_definition_id),
 		"position_uw": CanonicalJson.vec_to_array(position_uw),
 		"velocity_uw_s": CanonicalJson.vec_to_array(velocity_uw_s),
@@ -39,6 +45,14 @@ func to_dict() -> Dictionary:
 		"thrust_ticks": thrust_ticks, "guidance_turn_rate_rad_s": guidance_turn_rate_rad_s,
 		"guidance_target_id": String(guidance_target_id), "interceptable": interceptable,
 		"drag_factor": drag_factor, "ammo_id": String(ammo_id), "shield_bypass_pct": shield_bypass_pct}
+	# Campos de perfil só quando diferem do padrão (saves e checksums antigos continuam iguais).
+	var d := out
+	if structure_share_pct != -1: d["structure_share_pct"] = structure_share_pct
+	if splash_pct != -1: d["splash_pct"] = splash_pct
+	if splash_radius_slots != 1: d["splash_radius_slots"] = splash_radius_slots
+	if proximity_fuse_uw != 0.0: d["proximity_fuse_uw"] = proximity_fuse_uw
+	if emp_rounds != 0: d["emp_rounds"] = emp_rounds
+	return d
 
 
 static func from_dict(d: Dictionary) -> ProjectileState:
@@ -63,4 +77,9 @@ static func from_dict(d: Dictionary) -> ProjectileState:
 	p.drag_factor = float(d.get("drag_factor", 1.0))
 	p.ammo_id = StringName(d.get("ammo_id", ""))
 	p.shield_bypass_pct = int(d.get("shield_bypass_pct", 0))
+	p.structure_share_pct = int(d.get("structure_share_pct", -1))
+	p.splash_pct = int(d.get("splash_pct", -1))
+	p.splash_radius_slots = int(d.get("splash_radius_slots", 1))
+	p.proximity_fuse_uw = float(d.get("proximity_fuse_uw", 0.0))
+	p.emp_rounds = int(d.get("emp_rounds", 0))
 	return p

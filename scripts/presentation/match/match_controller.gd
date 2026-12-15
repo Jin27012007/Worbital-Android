@@ -329,9 +329,16 @@ func _refresh_preview() -> void:
 			txt = "Expira sem impacto em %.1fs" % p.flight_seconds()
 	var wdef := session.catalog.weapon(view.aim_weapon_definition_id)
 	var me_planet := session.state.get_planet(view.aim_planet_id)
-	view.aim_dispersion_rad = session.dispersion_rad(me_planet, wdef)
+	# Cone = dispersão (munição e EMP inclusos) + metade do leque da salva.
+	view.aim_dispersion_rad = session.dispersion_rad(me_planet, wdef, session.catalog.ammo(_valid_ammo())) - wdef.salvo_offset_rad(0)
 	if view.aim_dispersion_rad > 0.0:
 		txt += " · dispersão ±%s°" % String.num(rad_to_deg(view.aim_dispersion_rad), 1).replace(".", ",")
+	if wdef.projectiles_per_shot > 1:
+		txt += " · salva de %d" % wdef.projectiles_per_shot
+	if wdef.proximity_fuse_uw > 0.0:
+		txt += " · espoleta de proximidade"
+	if session.is_emp_active(me_planet):
+		txt += " · SOB EMP"
 	if wdef.interceptable:
 		txt += " · interceptável"
 	if wdef.drag_factor > 0.0:
@@ -481,31 +488,38 @@ func _refresh_actions(me: PlanetState) -> void:
 		var host := me.get_structure(w.structure_id)
 		if host != null and host.condition() != StructureState.CONDITION_OPERATIONAL:
 			state_txt += " · " + Loc.t("condition." + String(host.condition()))
-		b.text = "%s%s · %d dano · %s" % ["» " if w.entity_id == _weapon_id else "", Loc.t(wdef.name_key),
-			CombatRules.projectile_damage(wdef, me.research, cat), state_txt]
+		var dmg := CombatRules.projectile_damage(wdef, me.research, cat)
+		var dmg_txt := ("%d×%d" % [wdef.projectiles_per_shot, dmg]) if wdef.projectiles_per_shot > 1 else str(dmg)
+		b.text = "%s%s · %s dano · %s" % ["» " if w.entity_id == _weapon_id else "", Loc.t(wdef.name_key), dmg_txt, state_txt]
 		var id := w.entity_id
 		b.pressed.connect(func(): hud.weapon_selected.emit(id))
 		hud.weapons_box.add_child(b)
 	for c in hud.ammo_box.get_children():
 		c.queue_free()
+	var ammo_shown := 0
 	if not _weapon_id.is_empty():
 		var wdef_sel := cat.weapon(s.get_weapon(_weapon_id).definition_id)
-		if wdef_sel.ammo_ids.size() > 0:
-			var available := session.available_ammo(_weapon_id)
+		var available := session.available_ammo(_weapon_id)
+		# Só as munições liberadas (as demais aparecem na pesquisa que as libera); com só a padrão, nada.
+		if available.size() > 1:
 			for aid_s in wdef_sel.ammo_ids:
 				var aid := StringName(aid_s)
+				if not available.has(aid):
+					continue
+				ammo_shown += 1
 				var adef := cat.ammo(aid)
 				var ab := UiTheme.big_button(Loc.t(adef.name_key), 52)
 				ab.add_theme_font_size_override("font_size", 15)
 				ab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				ab.toggle_mode = true
 				var current := _valid_ammo()
-				ab.button_pressed = aid == current or (String(current).is_empty() and adef.extra_metal_cost == 0 and adef.extra_crystal_cost == 0 and adef.shield_bypass_pct == 0 and adef.damage_pct == 100)
+				ab.button_pressed = aid == current or (String(current).is_empty() and aid_s == wdef_sel.ammo_ids[0])
 				ab.disabled = not available.has(aid)
 				ab.tooltip_text = Loc.t(adef.description_key) + ("" if available.has(aid) else "\nexige " + Loc.def_name(cat, adef.required_technology_id))
 				var captured := aid
 				ab.pressed.connect(func(): hud.ammo_selected.emit(captured))
 				hud.ammo_box.add_child(ab)
+	hud.ammo_section.visible = ammo_shown > 0
 	if _weapon_id.is_empty():
 		hud.fire_btn.disabled = true
 		hud.fire_btn.text = "DISPARAR\nsem arma"

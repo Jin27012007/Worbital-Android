@@ -197,6 +197,18 @@ structure("kinetic_battery", "structure.weapon.kinetic_battery", "kinetic_batter
 structure("heavy_cannon_battery", "structure.weapon.heavy_cannon_battery", "heavy_cannon_battery", category="weapon", metal_cost=55, energy_cost=10, grants_weapon_id="weapon.heavy_cannon", required_structure_id="structure.workshop", tags=["weapon.advanced"], build_rounds=1, integrity=60)
 structure("rocket_launcher", "structure.weapon.rocket_launcher", "rocket_launcher", category="weapon", metal_cost=40, energy_cost=5, grants_weapon_id="weapon.unguided_rocket", build_rounds=1, integrity=45)
 structure("missile_silo", "structure.weapon.missile_silo", "missile_silo", category="weapon", metal_cost=50, energy_cost=10, crystal_cost=5, grants_weapon_id="weapon.guided_missile", required_technology_id="technology.artillery.guidance_1", required_structure_id="structure.radar", tags=["weapon.advanced"], build_rounds=2, integrity=50)
+# Arsenal ampliado (SISTEMA_DE_COMBATE §7.1–7.5, CONCEITO_BASE §8): cada arma troca alcance, precisão,
+# custo, área, recarga ou risco por outra característica (§7 "não apenas superar as básicas").
+structure("fragmentation_battery", "structure.weapon.fragmentation_battery", "fragmentation_battery", category="weapon", metal_cost=45, energy_cost=5, grants_weapon_id="weapon.fragmentation_cannon", required_technology_id="technology.artillery.fragmentation_1", required_structure_id="structure.workshop", tags=["weapon.advanced"], build_rounds=1, integrity=50)
+structure("mortar_emplacement", "structure.weapon.mortar_emplacement", "mortar_emplacement", category="weapon", metal_cost=35, grants_weapon_id="weapon.orbital_mortar", required_technology_id="technology.ballistics.kinetic_artillery_1", build_rounds=1, integrity=45)
+structure("core_piercer_battery", "structure.weapon.core_piercer_battery", "core_piercer_battery", category="weapon", metal_cost=70, energy_cost=15, crystal_cost=10, grants_weapon_id="weapon.core_piercer", required_technology_id="technology.artillery.core_piercer_1", required_structure_id="structure.workshop", tags=["weapon.advanced"], build_rounds=2, max_per_planet=1, integrity=60)
+structure("swarm_pod", "structure.weapon.swarm_pod", "swarm_pod", category="weapon", metal_cost=50, energy_cost=10, crystal_cost=4, grants_weapon_id="weapon.micro_missile_swarm", required_technology_id="technology.artillery.micro_missiles_1", tags=["weapon.advanced"], build_rounds=1, integrity=40)
+structure("piercing_missile_silo", "structure.weapon.piercing_missile_silo", "piercing_missile_silo", category="weapon", metal_cost=55, energy_cost=10, crystal_cost=6, grants_weapon_id="weapon.piercing_missile", required_technology_id="technology.artillery.advanced_ordnance_1", required_structure_id="structure.radar", tags=["weapon.advanced"], build_rounds=2, integrity=50)
+structure("torpedo_bay", "structure.weapon.torpedo_bay", "torpedo_bay", category="weapon", metal_cost=65, energy_cost=15, crystal_cost=12, grants_weapon_id="weapon.gravity_torpedo", required_technology_id="technology.energy.gravitic_1", tags=["weapon.advanced"], build_rounds=2, max_per_planet=1, integrity=55)
+structure("plasma_projector", "structure.weapon.plasma_projector", "plasma_projector", category="weapon", metal_cost=50, energy_cost=20, crystal_cost=10, grants_weapon_id="weapon.plasma_cannon", required_technology_id="technology.energy.plasma_containment_1", tags=["weapon.advanced"], build_rounds=2, integrity=45)
+structure("particle_lance_array", "structure.weapon.particle_lance_array", "particle_lance_array", category="weapon", metal_cost=55, energy_cost=20, crystal_cost=12, grants_weapon_id="weapon.particle_lance", required_technology_id="technology.energy.particle_lance_1", tags=["weapon.advanced"], build_rounds=2, integrity=45)
+structure("emp_projector", "structure.weapon.emp_projector", "emp_projector", category="weapon", metal_cost=45, energy_cost=15, crystal_cost=8, grants_weapon_id="weapon.emp_pulse", required_technology_id="technology.energy.emp_1", tags=["weapon.advanced"], build_rounds=1, max_per_planet=1, integrity=40)
+structure("seismic_launcher", "structure.weapon.seismic_launcher", "seismic_launcher", category="weapon", metal_cost=55, energy_cost=10, crystal_cost=5, grants_weapon_id="weapon.seismic_charge", required_technology_id="technology.industry.seismic_1", required_structure_id="structure.workshop", tags=["weapon.advanced"], build_rounds=1, integrity=50)
 structure("pulse_laser_array", "structure.weapon.pulse_laser_array", "pulse_laser_array", category="weapon", metal_cost=45, energy_cost=15, crystal_cost=8, grants_weapon_id="weapon.pulse_laser", required_technology_id="technology.energy.pulse_laser_1", tags=["weapon.advanced"], build_rounds=2, integrity=45)
 structure("exclusive_manufacturing_complex", "structure.exclusive.manufacturing_complex", "manufacturing_complex", category="support", metal_cost=50, max_per_planet=1, exclusive_archetype_id="faction.archetype.industrial", ability_kind="ability.build_discount_pct", ability_value=20, ability_cooldown_rounds=3, build_rounds=1, integrity=60)
 structure("exclusive_capacitor_bank", "structure.exclusive.capacitor_bank", "capacitor_bank", category="support", metal_cost=45, crystal_cost=5, max_per_planet=1, exclusive_archetype_id="faction.archetype.energetic", ability_kind="ability.energy_release", ability_value=25, ability_cooldown_rounds=3, build_rounds=1, integrity=60)
@@ -215,7 +227,25 @@ ammo("piercing", "ammo.kinetic.piercing", "piercing", damage_pct=90, shield_bypa
      required_technology_id="technology.industry.precision_metallurgy_1")
 ammo("explosive", "ammo.kinetic.explosive", "explosive", damage_type_override="explosive", extra_metal_cost=3,
      extra_crystal_cost=1, required_technology_id="technology.ballistics.kinetic_artillery_1")
-KINETIC_AMMO = ["ammo.kinetic.standard", "ammo.kinetic.piercing", "ammo.kinetic.explosive"]
+ammo("high_velocity", "ammo.kinetic.high_velocity", "high_velocity", damage_pct=85, speed_pct=125, extra_metal_cost=2,
+     required_technology_id="technology.industry.precision_metallurgy_1")
+ammo("calibrated", "ammo.kinetic.calibrated", "calibrated", dispersion_pct=40, extra_metal_cost=2,
+     required_technology_id="technology.defense.tracking_1")
+ammo("fragmentation", "ammo.kinetic.fragmentation", "fragmentation", damage_pct=85, splash_pct=40, extra_metal_cost=3,
+     required_technology_id="technology.artillery.fragmentation_1")
+ammo("incendiary", "ammo.kinetic.incendiary", "incendiary", damage_type_override="thermal", extra_metal_cost=2, extra_crystal_cost=1,
+     required_technology_id="technology.energy.plasma_containment_1")
+KINETIC_AMMO = ["ammo.kinetic.standard", "ammo.kinetic.piercing", "ammo.kinetic.explosive", "ammo.kinetic.high_velocity",
+                "ammo.kinetic.calibrated", "ammo.kinetic.fragmentation", "ammo.kinetic.incendiary"]
+# Ogivas de foguetes e mísseis (CONCEITO_BASE: "Ogiva especializada").
+ammo("warhead_standard", "ammo.warhead.standard", "warhead_standard")
+ammo("warhead_piercing", "ammo.warhead.piercing", "warhead_piercing", damage_pct=90, shield_bypass_pct=30, extra_metal_cost=3,
+     required_technology_id="technology.industry.precision_metallurgy_1")
+ammo("warhead_fragmentation", "ammo.warhead.fragmentation", "warhead_fragmentation", damage_pct=85, splash_pct=45, extra_metal_cost=3,
+     required_technology_id="technology.artillery.fragmentation_1")
+ammo("warhead_thermal", "ammo.warhead.thermal", "warhead_thermal", damage_type_override="thermal", extra_metal_cost=2, extra_crystal_cost=1,
+     required_technology_id="technology.energy.plasma_containment_1")
+WARHEAD_AMMO = ["ammo.warhead.standard", "ammo.warhead.piercing", "ammo.warhead.fragmentation", "ammo.warhead.thermal"]
 
 # ============================================================ Armas
 def weapon(file, did, key, **kw):
@@ -224,9 +254,23 @@ def weapon(file, did, key, **kw):
 
 weapon("kinetic_cannon", "weapon.kinetic_cannon", "kinetic_cannon", weapon_class="ballistic", damage_type="kinetic", dispersion_deg=1.0, base_damage=25, energy_cost=8, metal_cost=4, min_speed_uw_s=70.0, max_speed_uw_s=240.0, projectile_lifetime_ticks=900, drag_factor=1.0, ammo_ids=KINETIC_AMMO)
 weapon("heavy_cannon", "weapon.heavy_cannon", "heavy_cannon", weapon_class="ballistic", damage_type="kinetic", dispersion_deg=1.5, base_damage=45, energy_cost=8, metal_cost=10, min_speed_uw_s=50.0, max_speed_uw_s=170.0, projectile_lifetime_ticks=1000, cooldown_rounds=1, drag_factor=1.2, ammo_ids=KINETIC_AMMO)
-weapon("unguided_rocket", "weapon.unguided_rocket", "unguided_rocket", weapon_class="rocket", damage_type="explosive", dispersion_deg=2.2, base_damage=32, energy_cost=4, metal_cost=7, min_speed_uw_s=40.0, max_speed_uw_s=150.0, projectile_lifetime_ticks=900, thrust_accel_uw_s2=60.0, thrust_ticks=60, interceptable=True, drag_factor=0.6)
-weapon("guided_missile", "weapon.guided_missile", "guided_missile", weapon_class="guided", damage_type="explosive", dispersion_deg=1.8, base_damage=30, energy_cost=8, metal_cost=8, min_speed_uw_s=50.0, max_speed_uw_s=160.0, projectile_lifetime_ticks=900, thrust_accel_uw_s2=40.0, thrust_ticks=90, guidance_turn_rate_rad_s=0.8, interceptable=True, max_active_projectiles_per_owner=3, drag_factor=0.5)
+weapon("unguided_rocket", "weapon.unguided_rocket", "unguided_rocket", weapon_class="rocket", damage_type="explosive", dispersion_deg=2.2, base_damage=32, energy_cost=4, metal_cost=7, min_speed_uw_s=40.0, max_speed_uw_s=150.0, projectile_lifetime_ticks=900, thrust_accel_uw_s2=60.0, thrust_ticks=60, interceptable=True, drag_factor=0.6, ammo_ids=WARHEAD_AMMO)
+weapon("guided_missile", "weapon.guided_missile", "guided_missile", weapon_class="guided", damage_type="explosive", dispersion_deg=1.8, base_damage=30, energy_cost=8, metal_cost=8, min_speed_uw_s=50.0, max_speed_uw_s=160.0, projectile_lifetime_ticks=900, thrust_accel_uw_s2=40.0, thrust_ticks=90, guidance_turn_rate_rad_s=0.8, interceptable=True, max_active_projectiles_per_owner=3, drag_factor=0.5, ammo_ids=WARHEAD_AMMO)
 weapon("pulse_laser", "weapon.pulse_laser", "pulse_laser", weapon_class="energy", damage_type="energy", dispersion_deg=0.2, base_damage=20, energy_cost=16, metal_cost=0, min_speed_uw_s=800.0, max_speed_uw_s=900.0, projectile_lifetime_ticks=150, gravity_scale=0.0, drag_factor=0.0)
+# Balísticas
+weapon("fragmentation_cannon", "weapon.fragmentation_cannon", "fragmentation_cannon", weapon_class="ballistic", damage_type="explosive", dispersion_deg=1.4, base_damage=26, energy_cost=8, metal_cost=7, min_speed_uw_s=60.0, max_speed_uw_s=210.0, projectile_lifetime_ticks=900, drag_factor=1.0, proximity_fuse_uw=30.0, splash_pct=45, splash_radius_slots=2)
+weapon("orbital_mortar", "weapon.orbital_mortar", "orbital_mortar", weapon_class="ballistic", damage_type="kinetic", dispersion_deg=3.0, base_damage=34, energy_cost=6, metal_cost=6, min_speed_uw_s=35.0, max_speed_uw_s=190.0, projectile_lifetime_ticks=1500, drag_factor=0.8, ammo_ids=KINETIC_AMMO)
+weapon("core_piercer", "weapon.core_piercer", "core_piercer", weapon_class="ballistic", damage_type="kinetic", dispersion_deg=1.2, base_damage=60, energy_cost=14, metal_cost=16, min_speed_uw_s=60.0, max_speed_uw_s=200.0, projectile_lifetime_ticks=1000, cooldown_rounds=2, drag_factor=1.1, shield_bypass_pct=30, structure_share_pct=20)
+# Mísseis e guiadas
+weapon("micro_missile_swarm", "weapon.micro_missile_swarm", "micro_missile_swarm", weapon_class="rocket", damage_type="explosive", dispersion_deg=2.0, base_damage=9, energy_cost=6, metal_cost=10, min_speed_uw_s=50.0, max_speed_uw_s=170.0, projectile_lifetime_ticks=800, thrust_accel_uw_s2=70.0, thrust_ticks=50, interceptable=True, drag_factor=0.6, projectiles_per_shot=5, salvo_spread_deg=5.0, max_active_projectiles_per_owner=10, ammo_ids=WARHEAD_AMMO)
+weapon("piercing_missile", "weapon.piercing_missile", "piercing_missile", weapon_class="guided", damage_type="explosive", dispersion_deg=1.8, base_damage=28, energy_cost=8, metal_cost=10, min_speed_uw_s=50.0, max_speed_uw_s=150.0, projectile_lifetime_ticks=900, thrust_accel_uw_s2=40.0, thrust_ticks=90, guidance_turn_rate_rad_s=0.5, interceptable=True, drag_factor=0.5, shield_bypass_pct=35, structure_share_pct=80)
+weapon("gravity_torpedo", "weapon.gravity_torpedo", "gravity_torpedo", weapon_class="rocket", damage_type="explosive", dispersion_deg=1.0, base_damage=70, energy_cost=14, metal_cost=14, min_speed_uw_s=30.0, max_speed_uw_s=120.0, projectile_lifetime_ticks=1600, cooldown_rounds=2, gravity_scale=2.0, interceptable=True, max_active_projectiles_per_owner=2, drag_factor=0.8, splash_pct=35)
+# Energia
+weapon("plasma_cannon", "weapon.plasma_cannon", "plasma_cannon", weapon_class="energy", damage_type="thermal", dispersion_deg=0.8, base_damage=38, energy_cost=20, metal_cost=0, min_speed_uw_s=90.0, max_speed_uw_s=210.0, projectile_lifetime_ticks=900, cooldown_rounds=1, gravity_scale=0.5, interceptable=True, drag_factor=0.3, splash_pct=30)
+weapon("particle_lance", "weapon.particle_lance", "particle_lance", weapon_class="energy", damage_type="energy", dispersion_deg=0.1, base_damage=30, energy_cost=26, metal_cost=0, min_speed_uw_s=1000.0, max_speed_uw_s=1100.0, projectile_lifetime_ticks=150, cooldown_rounds=1, gravity_scale=0.0, drag_factor=0.0, shield_bypass_pct=25, structure_share_pct=55)
+weapon("emp_pulse", "weapon.emp_pulse", "emp_pulse", weapon_class="energy", damage_type="electromagnetic", dispersion_deg=1.0, base_damage=14, energy_cost=18, metal_cost=2, min_speed_uw_s=110.0, max_speed_uw_s=260.0, projectile_lifetime_ticks=900, cooldown_rounds=3, gravity_scale=0.4, drag_factor=0.2, emp_rounds=1)
+# Área
+weapon("seismic_charge", "weapon.seismic_charge", "seismic_charge", weapon_class="rocket", damage_type="seismic", dispersion_deg=1.8, base_damage=45, energy_cost=10, metal_cost=12, min_speed_uw_s=40.0, max_speed_uw_s=160.0, projectile_lifetime_ticks=900, thrust_accel_uw_s2=40.0, thrust_ticks=60, cooldown_rounds=1, interceptable=True, drag_factor=0.7)
 
 # ============================================================ Naves
 def ship(file, did, key, **kw):
@@ -255,6 +299,14 @@ tech("interception_1", "technology.defense.interception_1", "interception_1", br
 tech("structural_armor_1", "technology.defense.structural_armor_1", "structural_armor_1", branch="defense", tier=2, data_cost=28, energy_start_cost=8, prerequisites=["technology.defense.shield_harmonics_1"], effect_kind="defense.structure_armor_pct", effect_value=25)
 tech("orbital_logistics_1", "technology.industry.orbital_logistics_1", "orbital_logistics_1", branch="industry", tier=2, data_cost=26, energy_start_cost=8, prerequisites=["technology.industry.precision_metallurgy_1"], effect_kind="logistics.extraction_bonus", effect_value=1)
 tech("ion_drives_1", "technology.energy.ion_drives_1", "ion_drives_1", branch="energy", tier=2, data_cost=24, energy_start_cost=8, prerequisites=["technology.energy.high_density_reactors_1"], effect_kind="logistics.ship_speed_pct", effect_value=30)
+tech("fragmentation_1", "technology.artillery.fragmentation_1", "fragmentation_1", branch="artillery", tier=2, data_cost=28, energy_start_cost=8, prerequisites=["technology.ballistics.kinetic_artillery_1"], effect_kind="unlock.structure", effect_target_id="structure.weapon.fragmentation_battery")
+tech("micro_missiles_1", "technology.artillery.micro_missiles_1", "micro_missiles_1", branch="artillery", tier=3, data_cost=34, energy_start_cost=10, crystal_start_cost=3, prerequisites=["technology.artillery.guidance_1"], effect_kind="unlock.structure", effect_target_id="structure.weapon.swarm_pod")
+tech("core_piercer_1", "technology.artillery.core_piercer_1", "core_piercer_1", branch="artillery", tier=4, data_cost=44, energy_start_cost=12, crystal_start_cost=6, prerequisites=["technology.artillery.advanced_ordnance_1"], effect_kind="unlock.structure", effect_target_id="structure.weapon.core_piercer_battery")
+tech("emp_1", "technology.energy.emp_1", "emp_1", branch="energy", tier=2, data_cost=28, energy_start_cost=8, crystal_start_cost=2, prerequisites=["technology.energy.high_density_reactors_1"], effect_kind="unlock.structure", effect_target_id="structure.weapon.emp_projector")
+tech("plasma_containment_1", "technology.energy.plasma_containment_1", "plasma_containment_1", branch="energy", tier=3, data_cost=34, energy_start_cost=10, crystal_start_cost=4, prerequisites=["technology.energy.pulse_laser_1"], effect_kind="unlock.structure", effect_target_id="structure.weapon.plasma_projector")
+tech("particle_lance_1", "technology.energy.particle_lance_1", "particle_lance_1", branch="energy", tier=3, data_cost=36, energy_start_cost=10, crystal_start_cost=5, prerequisites=["technology.energy.pulse_laser_1"], effect_kind="unlock.structure", effect_target_id="structure.weapon.particle_lance_array")
+tech("gravitic_1", "technology.energy.gravitic_1", "gravitic_1", branch="energy", tier=4, data_cost=46, energy_start_cost=12, crystal_start_cost=8, prerequisites=["technology.energy.plasma_containment_1", "technology.defense.structural_armor_1"], effect_kind="unlock.structure", effect_target_id="structure.weapon.torpedo_bay")
+tech("seismic_1", "technology.industry.seismic_1", "seismic_1", branch="industry", tier=3, data_cost=32, energy_start_cost=10, crystal_start_cost=3, prerequisites=["technology.industry.orbital_logistics_1"], effect_kind="unlock.structure", effect_target_id="structure.weapon.seismic_launcher")
 tech("advanced_ordnance_1", "technology.artillery.advanced_ordnance_1", "advanced_ordnance_1", branch="artillery", tier=3, data_cost=36, energy_start_cost=10, crystal_start_cost=4, prerequisites=["technology.artillery.guidance_1"], effect_kind="combat.explosive_damage_bonus", effect_value=8)
 
 # ============================================================ Arquétipos
@@ -272,32 +324,32 @@ def arch(file, did, key, col, core, mods, excl, sig, start, build_bias, research
 arch("industrial", "faction.archetype.industrial", "industrial", (1.0, 0.68, 0.3, 1), True,
      {"production.metal_pct": 20, "recycle.refund_pct": 10, "cost.advanced_weapon_metal_pct": 10},
      "structure.exclusive.manufacturing_complex", ["technology.industry.precision_metallurgy_1"], ["structure.basic_mine"],
-     ["structure.weapon.kinetic_battery", "structure.basic_mine", "structure.exclusive.manufacturing_complex", "structure.orbital_dock", "structure.workshop", "structure.weapon.heavy_cannon_battery"],
+     ["structure.weapon.kinetic_battery", "structure.basic_mine", "structure.exclusive.manufacturing_complex", "structure.orbital_dock", "structure.workshop", "structure.weapon.heavy_cannon_battery", "structure.weapon.mortar_emplacement"],
      ["technology.industry.precision_metallurgy_1", "technology.ballistics.kinetic_artillery_1", "technology.industry.orbital_logistics_1"])
 arch("energetic", "faction.archetype.energetic", "energetic", (1.0, 0.9, 0.35, 1), False,
      {"production.energy_pct": 15, "cost.active_energy_pct": -5, "defense.reactor_damage_pct": 25},
      "structure.exclusive.capacitor_bank", ["technology.energy.high_density_reactors_1", "technology.energy.pulse_laser_1"], ["structure.basic_reactor"],
-     ["structure.weapon.kinetic_battery", "structure.basic_laboratory", "structure.basic_mine", "structure.refinery", "structure.weapon.pulse_laser_array", "structure.exclusive.capacitor_bank"],
-     ["technology.energy.high_density_reactors_1", "technology.energy.pulse_laser_1", "technology.defense.shield_harmonics_1"])
+     ["structure.weapon.kinetic_battery", "structure.basic_laboratory", "structure.basic_mine", "structure.refinery", "structure.weapon.pulse_laser_array", "structure.exclusive.capacitor_bank", "structure.weapon.plasma_projector"],
+     ["technology.energy.high_density_reactors_1", "technology.energy.pulse_laser_1", "technology.defense.shield_harmonics_1", "technology.energy.plasma_containment_1"])
 arch("belligerent", "faction.archetype.belligerent", "belligerent", (1.0, 0.45, 0.35, 1), True,
      {"cost.fire_metal_pct": -15, "combat.dispersion_pct": -20, "production.metal_pct": -10, "cost.economic_metal_pct": 5},
      "structure.exclusive.campaign_arsenal", ["technology.ballistics.kinetic_artillery_1", "technology.artillery.guidance_1"], ["structure.weapon.kinetic_battery"],
-     ["structure.basic_mine", "structure.weapon.rocket_launcher", "structure.basic_laboratory", "structure.exclusive.campaign_arsenal", "structure.radar", "structure.weapon.missile_silo"],
-     ["technology.ballistics.kinetic_artillery_1", "technology.artillery.guidance_1", "technology.artillery.advanced_ordnance_1"])
+     ["structure.basic_mine", "structure.weapon.rocket_launcher", "structure.basic_laboratory", "structure.exclusive.campaign_arsenal", "structure.radar", "structure.weapon.missile_silo", "structure.weapon.swarm_pod"],
+     ["technology.ballistics.kinetic_artillery_1", "technology.artillery.guidance_1", "technology.artillery.advanced_ordnance_1", "technology.artillery.micro_missiles_1"])
 arch("fortified", "faction.archetype.fortified", "fortified", (0.45, 0.85, 1.0, 1), True,
      {"defense.shield_absorb_pct": 5, "defense.repair_pct": 5, "cost.weapon_metal_pct": 10},
      "structure.exclusive.defense_bastion", ["technology.defense.shield_harmonics_1", "technology.defense.interception_1"], ["structure.point_defense"],
-     ["structure.weapon.kinetic_battery", "structure.basic_mine", "structure.workshop", "structure.refinery", "structure.shield_generator", "structure.exclusive.defense_bastion"],
-     ["technology.defense.shield_harmonics_1", "technology.defense.structural_armor_1", "technology.ballistics.kinetic_artillery_1"])
+     ["structure.weapon.kinetic_battery", "structure.basic_mine", "structure.workshop", "structure.refinery", "structure.shield_generator", "structure.exclusive.defense_bastion", "structure.weapon.fragmentation_battery"],
+     ["technology.defense.shield_harmonics_1", "technology.defense.structural_armor_1", "technology.ballistics.kinetic_artillery_1", "technology.artillery.fragmentation_1"])
 arch("scientific", "faction.archetype.scientific", "scientific", (0.65, 0.55, 1.0, 1), False,
      {"production.science_pct": 20, "research.tier1_data_cost_pct": -10, "cost.research_metal_pct": 10, "cost.defense_metal_pct": 5},
      "structure.exclusive.tactical_observatory", ["technology.defense.tracking_1"], ["structure.basic_laboratory"],
-     ["structure.weapon.kinetic_battery", "structure.basic_mine", "structure.radar", "structure.orbital_dock", "structure.exclusive.tactical_observatory", "structure.weapon.missile_silo"],
-     ["technology.defense.tracking_1", "technology.ballistics.kinetic_artillery_1", "technology.artillery.guidance_1"])
+     ["structure.weapon.kinetic_battery", "structure.basic_mine", "structure.radar", "structure.orbital_dock", "structure.exclusive.tactical_observatory", "structure.weapon.missile_silo", "structure.weapon.emp_projector"],
+     ["technology.defense.tracking_1", "technology.ballistics.kinetic_artillery_1", "technology.artillery.guidance_1", "technology.energy.high_density_reactors_1", "technology.energy.emp_1"])
 arch("logistics", "faction.archetype.logistics", "logistics", (0.5, 1.0, 0.6, 1), False,
      {"storage.capacity_pct": 20, "recycle.refund_pct": 5, "logistics.ship_speed_pct": 20},
      "structure.exclusive.logistics_center", ["technology.industry.orbital_logistics_1"], ["structure.weapon.kinetic_battery"],
-     ["structure.basic_mine", "structure.orbital_dock", "structure.depot", "structure.basic_reactor", "structure.exclusive.logistics_center", "structure.weapon.rocket_launcher"],
+     ["structure.basic_mine", "structure.orbital_dock", "structure.depot", "structure.basic_reactor", "structure.exclusive.logistics_center", "structure.weapon.rocket_launcher", "structure.weapon.mortar_emplacement"],
      ["technology.industry.precision_metallurgy_1", "technology.industry.orbital_logistics_1", "technology.ballistics.kinetic_artillery_1"])
 
 # ============================================================ Eventos dinâmicos

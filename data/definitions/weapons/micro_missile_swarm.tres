@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.micro_missile_swarm"
+name_key = &"content.weapon.micro_missile_swarm.name"
+description_key = &"content.weapon.micro_missile_swarm.desc"
+weapon_class = &"rocket"
+damage_type = &"explosive"
+dispersion_deg = 2.0
+base_damage = 9
+energy_cost = 6
+metal_cost = 10
+min_speed_uw_s = 50.0
+max_speed_uw_s = 170.0
+projectile_lifetime_ticks = 800
+thrust_accel_uw_s2 = 70.0
+thrust_ticks = 50
+interceptable = true
+drag_factor = 0.6
+projectiles_per_shot = 5
+salvo_spread_deg = 5.0
+max_active_projectiles_per_owner = 10
+ammo_ids = PackedStringArray("ammo.warhead.standard", "ammo.warhead.piercing", "ammo.warhead.fragmentation", "ammo.warhead.thermal")

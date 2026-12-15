@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.emp_pulse"
+name_key = &"content.weapon.emp_pulse.name"
+description_key = &"content.weapon.emp_pulse.desc"
+weapon_class = &"energy"
+damage_type = &"electromagnetic"
+dispersion_deg = 1.0
+base_damage = 14
+energy_cost = 18
+metal_cost = 2
+min_speed_uw_s = 110.0
+max_speed_uw_s = 260.0
+projectile_lifetime_ticks = 900
+cooldown_rounds = 3
+gravity_scale = 0.4
+drag_factor = 0.2
+emp_rounds = 1

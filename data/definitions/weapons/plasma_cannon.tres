@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.plasma_cannon"
+name_key = &"content.weapon.plasma_cannon.name"
+description_key = &"content.weapon.plasma_cannon.desc"
+weapon_class = &"energy"
+damage_type = &"thermal"
+dispersion_deg = 0.8
+base_damage = 38
+energy_cost = 20
+metal_cost = 0
+min_speed_uw_s = 90.0
+max_speed_uw_s = 210.0
+projectile_lifetime_ticks = 900
+cooldown_rounds = 1
+gravity_scale = 0.5
+interceptable = true
+drag_factor = 0.3
+splash_pct = 30

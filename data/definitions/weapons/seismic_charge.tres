@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.seismic_charge"
+name_key = &"content.weapon.seismic_charge.name"
+description_key = &"content.weapon.seismic_charge.desc"
+weapon_class = &"rocket"
+damage_type = &"seismic"
+dispersion_deg = 1.8
+base_damage = 45
+energy_cost = 10
+metal_cost = 12
+min_speed_uw_s = 40.0
+max_speed_uw_s = 160.0
+projectile_lifetime_ticks = 900
+thrust_accel_uw_s2 = 40.0
+thrust_ticks = 60
+cooldown_rounds = 1
+interceptable = true
+drag_factor = 0.7

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.weapon.core_piercer_battery"
+name_key = &"content.structure.core_piercer_battery.name"
+description_key = &"content.structure.core_piercer_battery.desc"
+category = &"weapon"
+metal_cost = 70
+energy_cost = 15
+crystal_cost = 10
+grants_weapon_id = &"weapon.core_piercer"
+required_technology_id = &"technology.artillery.core_piercer_1"
+required_structure_id = &"structure.workshop"
+tags = PackedStringArray("weapon.advanced")
+build_rounds = 2
+max_per_planet = 1
+integrity = 60

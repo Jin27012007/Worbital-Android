@@ -50,7 +50,8 @@ var top_panel: PanelContainer
 var result_panel: PanelContainer
 var result_label: Label
 var toast_label: Label
-var ammo_box: HBoxContainer
+var ammo_box: GridContainer
+var ammo_section: Label
 var planet_sheet_label: RichTextLabel
 var fleet_box: VBoxContainer
 var transit_label: RichTextLabel
@@ -167,25 +168,35 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 		pages.append(page)
 	actions_box = pages[0]
 
-	# Ações
-	actions_box.add_child(_section("Arsenal"))
-	weapons_box = VBoxContainer.new()
-	actions_box.add_child(weapons_box)
-	ammo_box = HBoxContainer.new()
-	ammo_box.add_theme_constant_override("separation", 4)
-	actions_box.add_child(ammo_box)
+	# Ações: o que se usa todo turno fica no topo (DISPARAR, reparar, passar); depois munição e arsenal.
 	fire_btn = UiTheme.big_button("DISPARAR", 78)
 	fire_btn.add_theme_font_size_override("font_size", 24)
 	fire_btn.pressed.connect(func(): fire_requested.emit())
 	actions_box.add_child(fire_btn)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	actions_box.add_child(row)
 	repair_btn = UiTheme.big_button("Reparar núcleo", 62)
-	repair_btn.add_theme_font_size_override("font_size", 17)
+	repair_btn.add_theme_font_size_override("font_size", 15)
 	repair_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	repair_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	repair_btn.pressed.connect(func(): repair_requested.emit())
-	actions_box.add_child(repair_btn)
-	pass_btn = UiTheme.big_button("Passar turno", 58)
+	row.add_child(repair_btn)
+	pass_btn = UiTheme.big_button("Passar turno", 62)
+	pass_btn.add_theme_font_size_override("font_size", 17)
+	pass_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pass_btn.pressed.connect(func(): pass_requested.emit())
-	actions_box.add_child(pass_btn)
+	row.add_child(pass_btn)
+	ammo_section = _section("Munição")
+	actions_box.add_child(ammo_section)
+	ammo_box = GridContainer.new()
+	ammo_box.columns = 3
+	ammo_box.add_theme_constant_override("h_separation", 4)
+	ammo_box.add_theme_constant_override("v_separation", 4)
+	actions_box.add_child(ammo_box)
+	actions_box.add_child(_section("Arsenal"))
+	weapons_box = VBoxContainer.new()
+	actions_box.add_child(weapons_box)
 	actions_box.add_child(_section("Eventos do sistema"))
 	events_label = _rich(14)
 	actions_box.add_child(events_label)

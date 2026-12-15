@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.fragmentation_cannon"
+name_key = &"content.weapon.fragmentation_cannon.name"
+description_key = &"content.weapon.fragmentation_cannon.desc"
+weapon_class = &"ballistic"
+damage_type = &"explosive"
+dispersion_deg = 1.4
+base_damage = 26
+energy_cost = 8
+metal_cost = 7
+min_speed_uw_s = 60.0
+max_speed_uw_s = 210.0
+projectile_lifetime_ticks = 900
+drag_factor = 1.0
+proximity_fuse_uw = 30.0
+splash_pct = 45
+splash_radius_slots = 2

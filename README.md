@@ -11,14 +11,14 @@ Jogo original de estratégia espacial e artilharia orbital, planejado para Andro
   - RK4 de passo fixo com gravidade, arrasto atmosférico e colisão contínua; órbitas hierárquicas (luas orbitam planetas).
   - Vista 3D ¾ com câmera fixa que enquadra o sistema inteiro (arraste para mover, pinça para zoom).
   - 6 arquétipos planetários e 6 planetas com ficha física (composição, atmosfera, gravidade, campo magnético, rotação).
-  - Armas instaladas por estruturas (5 armas, 3 munições, dispersão conhecida e reproduzível por seed); dano localizado por slot com estados de estrutura, crateras, obras com tempo e reparo de estruturas.
+  - Armas instaladas por estruturas (15 armas, 11 munições e ogivas, 6 tipos de dano, salvas, espoleta de proximidade e EMP; dispersão conhecida e reproduzível por seed); dano localizado por slot com estados de estrutura, crateras, obras com tempo e reparo de estruturas.
   - Luas, asteroides e planetoide com postos de extração; sondas e extratores com rota e ETA.
   - Duelo clássico, por pontos, de controle e combate livre (arsenal completo, disparos sem custo, sem limite de rodadas), com pontuação pública e objetivos secundários.
   - 7 eventos dinâmicos e trégua diplomática.
   - Escaramuça customizável: 1 a 4 inimigos (todos contra todos) e até 7 planetas, com planetas neutros.
   - Arena procedural determinística por seed e campanha de 5 missões com consequências limitadas.
   - IA por utilidade com percepção de ameaças e 3 dificuldades.
-  - Save versionado (v3) com SHA-256 e backup; 101 testes automatizados headless.
+  - Save versionado (v3) com SHA-256 e backup; 110 testes automatizados headless.
   - Simulador de balanceamento IA × IA em lote (`tests/tools/balance.gd`).
   - Detalhes e decisões em [Implementação da Fatia Vertical](docs/IMPLEMENTACAO_FATIA_VERTICAL.md) (§9: balanceamento desta iteração; §10: partida customizada; §11.1: o que falta do planejamento).
 - **Ainda não validado:** execução em aparelho Android real (a exportação exige SDK e templates instalados localmente) e balanceamento com pessoas (as simulações IA × IA estão em §9).
@@ -74,7 +74,7 @@ Jogo original de estratégia espacial e artilharia orbital, planejado para Andro
 
 1. Exportar e testar em aparelho Android de referência (desempenho, toque, gravação de save com rename).
 2. Partidas de teste para calibrar os parâmetros provisórios: dano, núcleo, horizonte da prévia, rendimento dos postos, ETA das naves, limites dos modos e tetos da campanha.
-3. Validar o equilíbrio das 6 especializações, 5 armas e 3 munições; depois, frotas com combate entre naves e o modo local de dois jogadores.
+3. Validar o equilíbrio das 6 especializações, 15 armas e 11 munições; depois, frotas com combate entre naves e o modo local de dois jogadores.
 
 ## Princípio de escopo
 

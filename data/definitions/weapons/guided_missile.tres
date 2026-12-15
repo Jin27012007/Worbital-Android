@@ -22,3 +22,4 @@ guidance_turn_rate_rad_s = 0.8
 interceptable = true
 max_active_projectiles_per_owner = 3
 drag_factor = 0.5
+ammo_ids = PackedStringArray("ammo.warhead.standard", "ammo.warhead.piercing", "ammo.warhead.fragmentation", "ammo.warhead.thermal")

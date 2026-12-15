@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.weapon.torpedo_bay"
+name_key = &"content.structure.torpedo_bay.name"
+description_key = &"content.structure.torpedo_bay.desc"
+category = &"weapon"
+metal_cost = 65
+energy_cost = 15
+crystal_cost = 12
+grants_weapon_id = &"weapon.gravity_torpedo"
+required_technology_id = &"technology.energy.gravitic_1"
+tags = PackedStringArray("weapon.advanced")
+build_rounds = 2
+max_per_planet = 1
+integrity = 55

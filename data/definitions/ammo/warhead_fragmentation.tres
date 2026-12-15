@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AmmoDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/ammo_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"ammo.warhead.fragmentation"
+name_key = &"content.ammo.warhead_fragmentation.name"
+description_key = &"content.ammo.warhead_fragmentation.desc"
+damage_pct = 85
+splash_pct = 45
+extra_metal_cost = 3
+required_technology_id = &"technology.artillery.fragmentation_1"

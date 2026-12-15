@@ -89,8 +89,8 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 	var weapons := state.weapons_of_planet(planet.entity_id).filter(
 		func(w: WeaponState) -> bool: return state.round_number >= w.ready_round)
 	weapons.sort_custom(func(a: WeaponState, b: WeaponState) -> bool:
-		var da := catalog.weapon(a.definition_id).base_damage
-		var db := catalog.weapon(b.definition_id).base_damage
+		var da := catalog.weapon(a.definition_id).salvo_damage()
+		var db := catalog.weapon(b.definition_id).salvo_damage()
 		return da > db if da != db else String(a.entity_id) < String(b.entity_id))
 	var has_weapon := not state.weapons_of_planet(planet.entity_id).is_empty()
 	var truce := state.diplomacy.truce_active(state.round_number)
@@ -313,20 +313,28 @@ static func assess_threats(session: MatchSession, participant_id: StringName) ->
 	return out
 
 
-## Munição: perfurante contra escudo alto; explosiva contra planeta com muitas estruturas.
+## Munição pelo perfil (vale para qualquer arma e munição do catálogo): a que mais ignora o escudo
+## contra escudo alto; a de estilhaços/explosiva contra planeta sem escudo e com muitas estruturas.
 static func choose_ammo(session: MatchSession, weapon: WeaponState, enemy: PlanetState) -> StringName:
 	var avail := session.available_ammo(weapon.entity_id)
 	if avail.is_empty():
 		return &""
 	var planet := session.state.get_planet(weapon.planet_id)
 	var wdef := session.catalog.weapon(weapon.definition_id)
-	if avail.has(&"ammo.kinetic.piercing") and enemy.combat.shield >= wdef.base_damage \
-			and planet.wallet.can_afford(session.fire_costs(planet.entity_id, weapon.entity_id, &"ammo.kinetic.piercing")):
-		return &"ammo.kinetic.piercing"
-	if avail.has(&"ammo.kinetic.explosive") and enemy.combat.shield == 0 and enemy.operational_structures().size() >= 4 \
-			and planet.wallet.can_afford(session.fire_costs(planet.entity_id, weapon.entity_id, &"ammo.kinetic.explosive")):
-		return &"ammo.kinetic.explosive"
-	return &""
+	var best := &""
+	var best_score := 0
+	for aid in avail:
+		var a := session.catalog.ammo(aid)
+		var score := 0
+		if a.shield_bypass_pct > 0 and enemy.combat.shield >= wdef.salvo_damage():
+			score = 2 + a.shield_bypass_pct
+		elif enemy.combat.shield == 0 and enemy.operational_structures().size() >= 4 \
+				and (a.splash_pct > 0 or a.damage_type_override == &"explosive"):
+			score = 1 + maxi(a.splash_pct, 25)
+		if score > best_score and planet.wallet.can_afford(session.fire_costs(planet.entity_id, weapon.entity_id, aid)):
+			best = aid
+			best_score = score
+	return best
 
 
 ## Busca limitada de ângulo/potência contra qualquer corpo. Retorna {} se não houver arma.

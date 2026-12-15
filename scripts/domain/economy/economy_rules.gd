@@ -100,7 +100,7 @@ static func is_free_fire(catalog: ContentCatalog, state: MatchState) -> bool:
 static func fire_costs(catalog: ContentCatalog, state: MatchState, planet: PlanetState, wdef: WeaponDefinition) -> Dictionary:
 	var metal := apply_pct(wdef.metal_cost, mod(catalog, state, planet, FactionArchetype.MOD_FIRE_METAL))
 	var energy := wdef.energy_cost
-	if wdef.damage_type == &"energy":
+	if wdef.damage_type in [&"energy", &"thermal", &"electromagnetic"]:
 		energy = apply_pct(energy, mod(catalog, state, planet, FactionArchetype.MOD_ACTIVE_ENERGY))
 	if metal > 0 and ready_ability(catalog, planet, StructureDefinition.ABILITY_FREE_SHOT_METAL, state.round_number) != null:
 		metal = 0

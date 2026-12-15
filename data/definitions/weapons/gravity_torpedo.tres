@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.gravity_torpedo"
+name_key = &"content.weapon.gravity_torpedo.name"
+description_key = &"content.weapon.gravity_torpedo.desc"
+weapon_class = &"rocket"
+damage_type = &"explosive"
+dispersion_deg = 1.0
+base_damage = 70
+energy_cost = 14
+metal_cost = 14
+min_speed_uw_s = 30.0
+max_speed_uw_s = 120.0
+projectile_lifetime_ticks = 1600
+cooldown_rounds = 2
+gravity_scale = 2.0
+interceptable = true
+max_active_projectiles_per_owner = 2
+drag_factor = 0.8
+splash_pct = 35

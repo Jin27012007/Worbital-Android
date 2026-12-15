@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.piercing_missile"
+name_key = &"content.weapon.piercing_missile.name"
+description_key = &"content.weapon.piercing_missile.desc"
+weapon_class = &"guided"
+damage_type = &"explosive"
+dispersion_deg = 1.8
+base_damage = 28
+energy_cost = 8
+metal_cost = 10
+min_speed_uw_s = 50.0
+max_speed_uw_s = 150.0
+projectile_lifetime_ticks = 900
+thrust_accel_uw_s2 = 40.0
+thrust_ticks = 90
+guidance_turn_rate_rad_s = 0.5
+interceptable = true
+drag_factor = 0.5
+shield_bypass_pct = 35
+structure_share_pct = 80

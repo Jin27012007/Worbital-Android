@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.orbital_mortar"
+name_key = &"content.weapon.orbital_mortar.name"
+description_key = &"content.weapon.orbital_mortar.desc"
+weapon_class = &"ballistic"
+damage_type = &"kinetic"
+dispersion_deg = 3.0
+base_damage = 34
+energy_cost = 6
+metal_cost = 6
+min_speed_uw_s = 35.0
+max_speed_uw_s = 190.0
+projectile_lifetime_ticks = 1500
+drag_factor = 0.8
+ammo_ids = PackedStringArray("ammo.kinetic.standard", "ammo.kinetic.piercing", "ammo.kinetic.explosive", "ammo.kinetic.high_velocity", "ammo.kinetic.calibrated", "ammo.kinetic.fragmentation", "ammo.kinetic.incendiary")

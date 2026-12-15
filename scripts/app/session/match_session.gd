@@ -329,7 +329,7 @@ func _validate_domain(cmd: GameCommand) -> StringName:
 				return &"ERR_TREATY_ACTIVE"
 			if state.round_number < weapon.ready_round:
 				return &"ERR_COOLDOWN"
-			if state.active_projectiles_of(actor.entity_id) >= wdef.max_active_projectiles_per_owner:
+			if state.active_projectiles_of(actor.entity_id) + maxi(1, wdef.projectiles_per_shot) - 1 >= wdef.max_active_projectiles_per_owner:
 				return &"ERR_LIMIT_REACHED"
 			var planet := state.get_planet(weapon.planet_id)
 			var host := planet.get_structure(weapon.structure_id)
@@ -485,16 +485,18 @@ func _apply(cmd: GameCommand) -> void:
 			var target := StringName(p.get("target_hint_id", ""))
 			if String(target).is_empty():
 				target = nearest_enemy_planet(actor.entity_id)
-			var deviation := _roll_dispersion(planet, wdef)
-			var proj := _make_projectile(planet.entity_id, wdef, float(p["angle_rad"]) + deviation, float(p["power"]),
-					actor.entity_id, state.allocate_entity_id(), target, ammo)
-			state.projectiles.append(proj)
-			_emit(&"projectile.spawned", planet.entity_id, proj.entity_id, {
-				"weapon_definition_id": String(wdef.definition_id), "ammo_id": String(proj.ammo_id),
-				"angle_rad": float(p["angle_rad"]), "power": float(p["power"]), "damage": proj.damage,
-				"deviation_rad": deviation,
-				"position_uw": CanonicalJson.vec_to_array(proj.position_uw),
-				"velocity_uw_s": CanonicalJson.vec_to_array(proj.velocity_uw_s)})
+			# Salva (enxame): cada projétil tem desvio próprio, somado ao leque fixo da arma.
+			for k in maxi(1, wdef.projectiles_per_shot):
+				var deviation := _roll_dispersion(planet, wdef, ammo)
+				var proj := _make_projectile(planet.entity_id, wdef, float(p["angle_rad"]) + wdef.salvo_offset_rad(k) + deviation,
+						float(p["power"]), actor.entity_id, state.allocate_entity_id(), target, ammo)
+				state.projectiles.append(proj)
+				_emit(&"projectile.spawned", planet.entity_id, proj.entity_id, {
+					"weapon_definition_id": String(wdef.definition_id), "ammo_id": String(proj.ammo_id),
+					"angle_rad": float(p["angle_rad"]), "power": float(p["power"]), "damage": proj.damage,
+					"deviation_rad": deviation,
+					"position_uw": CanonicalJson.vec_to_array(proj.position_uw),
+					"velocity_uw_s": CanonicalJson.vec_to_array(proj.velocity_uw_s)})
 		GameCommand.REPAIR:
 			var planet := state.get_planet(StringName(p["planet_id"]))
 			if p.has("structure_id"):
@@ -613,16 +615,27 @@ func nearest_enemy_planet(participant_id: StringName) -> StringName:
 
 
 ## Semiângulo de dispersão efetivo (rad) da arma neste planeta: valor da arma ajustado por modificadores.
-func dispersion_rad(planet: PlanetState, wdef: WeaponDefinition) -> float:
+## Munição calibrada e EMP (+50% enquanto o planeta estiver sob pulso) também alteram.
+func dispersion_rad(planet: PlanetState, wdef: WeaponDefinition, ammo: AmmoDefinition = null) -> float:
 	if wdef.dispersion_deg <= 0.0:
 		return 0.0
 	var pct := EconomyRules.mod(catalog, state, planet, FactionArchetype.MOD_DISPERSION_PCT)
-	return deg_to_rad(wdef.dispersion_deg) * maxf(0.0, 1.0 + float(pct) / 100.0)
+	var d := deg_to_rad(wdef.dispersion_deg) * maxf(0.0, 1.0 + float(pct) / 100.0)
+	if ammo != null:
+		d *= float(ammo.dispersion_pct) / 100.0
+	if is_emp_active(planet):
+		d *= 1.5
+	return d
+
+
+## Planeta sob efeito de pulso eletromagnético nesta rodada.
+func is_emp_active(planet: PlanetState) -> bool:
+	return planet != null and state.round_number <= planet.combat.emp_until_round
 
 
 ## Desvio do disparo: distribuição triangular em [-d, +d] (mais provável perto do centro), fluxo próprio.
-func _roll_dispersion(planet: PlanetState, wdef: WeaponDefinition) -> float:
-	var d := dispersion_rad(planet, wdef)
+func _roll_dispersion(planet: PlanetState, wdef: WeaponDefinition, ammo: AmmoDefinition = null) -> float:
+	var d := dispersion_rad(planet, wdef, ammo)
 	if d <= 0.0:
 		return 0.0
 	var rng := RandomNumberGenerator.new()
@@ -645,15 +658,26 @@ func _make_projectile(planet_id: StringName, wdef: WeaponDefinition, angle_rad: 
 	proj.origin_planet_id = planet_id
 	proj.weapon_definition_id = wdef.definition_id
 	proj.position_uw = state.planet_position(planet_id, state.simulation_tick) + dir * (planet.radius_uw + wdef.spawn_offset_uw)
-	proj.velocity_uw_s = state.planet_velocity(planet_id, state.simulation_tick) + dir * wdef.speed_for_power(power)
+	var speed := wdef.speed_for_power(power) * (float(ammo.speed_pct) / 100.0 if ammo != null else 1.0)
+	proj.velocity_uw_s = state.planet_velocity(planet_id, state.simulation_tick) + dir * speed
 	proj.spawn_tick = state.simulation_tick
 	proj.lifetime_ticks = wdef.projectile_lifetime_ticks
 	proj.damage = CombatRules.projectile_damage(wdef, planet.research, catalog, ammo)
 	proj.damage_type = CombatRules.damage_type_of(wdef, ammo)
 	proj.drag_factor = wdef.drag_factor
+	proj.shield_bypass_pct = wdef.shield_bypass_pct
+	proj.structure_share_pct = wdef.structure_share_pct
+	proj.splash_pct = wdef.splash_pct
+	proj.splash_radius_slots = wdef.splash_radius_slots
+	proj.proximity_fuse_uw = wdef.proximity_fuse_uw
+	proj.emp_rounds = wdef.emp_rounds
 	if ammo != null:
 		proj.ammo_id = ammo.definition_id
-		proj.shield_bypass_pct = ammo.shield_bypass_pct
+		proj.shield_bypass_pct = mini(60, wdef.shield_bypass_pct + ammo.shield_bypass_pct)
+		if ammo.structure_share_pct >= 0:
+			proj.structure_share_pct = ammo.structure_share_pct
+		if ammo.splash_pct >= 0:
+			proj.splash_pct = ammo.splash_pct
 	proj.gravity_scale = wdef.gravity_scale
 	proj.thrust_accel_uw_s2 = wdef.thrust_accel_uw_s2
 	proj.thrust_ticks = wdef.thrust_ticks
@@ -721,7 +745,7 @@ func _resolve_interceptions(tick: int, hits: Array, removed: Array) -> void:
 		if gone.has(proj) or not proj.interceptable:
 			continue
 		for planet: PlanetState in planets:
-			if planet.combat.intercept_charges <= 0:
+			if planet.combat.intercept_charges <= 0 or is_emp_active(planet):
 				continue
 			var owner := state.owner_participant_of_planet(planet.entity_id)
 			if owner != null and owner.entity_id == proj.owner_participant_id:
@@ -773,8 +797,20 @@ func _resolve_impact(hit: Dictionary, tick: int) -> void:
 		var absorb := EconomyRules.mod(catalog, state, planet, FactionArchetype.MOD_SHIELD_ABSORB)
 		var bastion := EconomyRules.ready_ability(catalog, planet, StructureDefinition.ABILITY_IMPACT_REDUCTION, state.round_number)
 		var reduction := catalog.structure(bastion.definition_id).ability_value if bastion != null else 0
-		var res := CombatRules.resolve_planet_impact(catalog, state, planet, proj.damage, proj.damage_type,
-			proj.shield_bypass_pct, int(where["slot"]), absorb, reduction)
+		# Espoleta de proximidade: o dano cai até 60% na borda do raio de detonação.
+		var dmg := proj.damage
+		var gap := maxf(0.0, (hit["position"] as Vector2).distance_to(center) - planet.radius_uw)
+		if proj.proximity_fuse_uw > 0.0 and gap > 0.5:
+			dmg = maxi(1, int(round(float(dmg) * (1.0 - 0.4 * clampf(gap / proj.proximity_fuse_uw, 0.0, 1.0)))))
+			payload["proximity_gap_uw"] = snappedf(gap, 0.1)
+		var res := CombatRules.resolve_planet_impact(catalog, state, planet, dmg, proj.damage_type,
+			proj.shield_bypass_pct, int(where["slot"]), absorb, reduction,
+			{"structure_share_pct": proj.structure_share_pct, "splash_pct": proj.splash_pct, "splash_radius": proj.splash_radius_slots})
+		if proj.emp_rounds > 0:
+			# Renova (não acumula): sem recarga de escudo nem interceptação e com dispersão maior.
+			planet.combat.emp_until_round = maxi(planet.combat.emp_until_round, state.round_number + proj.emp_rounds)
+			payload["emp_until_round"] = planet.combat.emp_until_round
+			_emit(&"planet.emp_disrupted", proj.owner_participant_id, planet.entity_id, {"until_round": planet.combat.emp_until_round}, tick, hit["fraction"])
 		if int(res["reduced"]) > 0:
 			_consume_ability(planet, StructureDefinition.ABILITY_IMPACT_REDUCTION)
 		dealt = int(res["shield"]) + int(res["core"])
@@ -1037,7 +1073,8 @@ func _round_upkeep() -> void:
 	# 4. Recarga de escudos (após uma rodada sem dano; consome Energia; bloqueada por vulcanismo ativo).
 	for planet: PlanetState in planets:
 		var c := planet.combat
-		if CombatRules.shield_recharge_eligible(c, state.round_number) and not EconomyRules.shield_recharge_blocked(catalog, state, planet):
+		if CombatRules.shield_recharge_eligible(c, state.round_number) and not EconomyRules.shield_recharge_blocked(catalog, state, planet) \
+				and not is_emp_active(planet):
 			var cost := EconomyRules.shield_recharge_cost(catalog, state, planet, scenario)
 			if planet.wallet.can_afford(cost):
 				planet.wallet.debit(cost)

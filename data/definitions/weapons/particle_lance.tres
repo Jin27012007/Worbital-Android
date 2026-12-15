@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.particle_lance"
+name_key = &"content.weapon.particle_lance.name"
+description_key = &"content.weapon.particle_lance.desc"
+weapon_class = &"energy"
+damage_type = &"energy"
+dispersion_deg = 0.1
+base_damage = 30
+energy_cost = 26
+metal_cost = 0
+min_speed_uw_s = 1000.0
+max_speed_uw_s = 1100.0
+projectile_lifetime_ticks = 150
+cooldown_rounds = 1
+gravity_scale = 0.0
+drag_factor = 0.0
+shield_bypass_pct = 25
+structure_share_pct = 55

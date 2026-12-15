@@ -5,7 +5,9 @@ extends ContentDefinition
 ## gravidade sentida, propulsão, guiagem, interceptabilidade e recarga.
 
 const CLASSES: Array[StringName] = [&"ballistic", &"rocket", &"guided", &"energy"]
-const DAMAGE_TYPES: Array[StringName] = [&"kinetic", &"explosive", &"energy"]
+## Tipos de dano (SISTEMA_DE_COMBATE §5.4). Efeitos em CombatRules: parte que vai à estrutura
+## atingida, estilhaços nos slots vizinhos, multiplicadores no escudo e no núcleo.
+const DAMAGE_TYPES: Array[StringName] = [&"kinetic", &"explosive", &"energy", &"thermal", &"electromagnetic", &"seismic"]
 
 @export var weapon_class: StringName = &"ballistic"
 @export var damage_type: StringName = &"kinetic"
@@ -34,6 +36,24 @@ const DAMAGE_TYPES: Array[StringName] = [&"kinetic", &"explosive", &"energy"]
 @export var interceptable: bool = false
 ## Fator de arrasto atmosférico (1 = munição física; 0 = feixe). FISICA_PLANETARIA §4.
 @export var drag_factor: float = 1.0
+@export_group("Impacto")
+## Parte do dano que ignora o escudo (soma-se à da munição, limitada a 60%).
+@export var shield_bypass_pct: int = 0
+## Parte do dano que vai à estrutura do slot atingido (-1 = a do tipo de dano).
+@export var structure_share_pct: int = -1
+## Estilhaços: % do dano que atinge cada estrutura vizinha (-1 = a do tipo de dano) e alcance em slots.
+@export var splash_pct: int = -1
+@export var splash_radius_slots: int = 1
+## Espoleta de proximidade: detona a esta distância (UW) da superfície de um planeta que não o de origem.
+## O dano cai até 60% na borda do raio. 0 = só no contato.
+@export var proximity_fuse_uw: float = 0.0
+## Pulso eletromagnético: rodadas em que o planeta atingido fica sem recarga de escudo e sem
+## interceptação, com dispersão +50% (SISTEMA_DE_COMBATE §13). Não acumula: renova.
+@export var emp_rounds: int = 0
+@export_group("Salva")
+## Projéteis por disparo (enxame). Cada um tem o dano base; espalhados em leque de `salvo_spread_deg`.
+@export var projectiles_per_shot: int = 1
+@export var salvo_spread_deg: float = 0.0
 @export_group("Munição")
 ## Munições aceitas; a primeira é a padrão. Vazio = sem escolha de munição.
 @export var ammo_ids: PackedStringArray = PackedStringArray()
@@ -49,6 +69,19 @@ func speed_for_power(power: float) -> float:
 
 func is_guided() -> bool:
 	return guidance_turn_rate_rad_s > 0.0
+
+
+## Dano nominal de uma salva inteira (para ordenar armas e para a HUD).
+func salvo_damage() -> int:
+	return base_damage * maxi(1, projectiles_per_shot)
+
+
+## Desvio fixo de cada projétil da salva em relação ao ângulo escolhido (rad), simétrico.
+func salvo_offset_rad(index: int) -> float:
+	if projectiles_per_shot <= 1:
+		return 0.0
+	var half := float(projectiles_per_shot - 1) * 0.5
+	return deg_to_rad(salvo_spread_deg) * (float(index) - half) / half
 
 
 func _validate_specific(r: ValidationResult, c: ContentCatalog, p: String) -> void:
@@ -67,7 +100,16 @@ func _validate_specific(r: ValidationResult, c: ContentCatalog, p: String) -> vo
 	if projectile_lifetime_ticks <= 0:
 		r.add_error(&"ERR_OUT_OF_RANGE", p + ".projectile_lifetime_ticks")
 	r.check_non_negative(spawn_offset_uw, p + ".spawn_offset_uw")
-	r.check_range(gravity_scale, 0.0, 1.0, p + ".gravity_scale")
+	# > 1: projéteis pesados "atraídos" pelos corpos (torpedo gravitacional).
+	r.check_range(gravity_scale, 0.0, 2.5, p + ".gravity_scale")
+	if shield_bypass_pct < 0 or shield_bypass_pct > 60 or structure_share_pct > 100 or splash_pct > 100:
+		r.add_error(&"ERR_OUT_OF_RANGE", p + ".impact")
+	if splash_radius_slots < 0 or splash_radius_slots > 3 or emp_rounds < 0 or emp_rounds > 2:
+		r.add_error(&"ERR_OUT_OF_RANGE", p + ".impact")
+	r.check_non_negative(proximity_fuse_uw, p + ".proximity_fuse_uw")
+	if projectiles_per_shot < 1 or projectiles_per_shot > 8 or projectiles_per_shot > max_active_projectiles_per_owner:
+		r.add_error(&"ERR_OUT_OF_RANGE", p + ".projectiles_per_shot")
+	r.check_range(salvo_spread_deg, 0.0, 20.0, p + ".salvo_spread_deg")
 	r.check_non_negative(thrust_accel_uw_s2, p + ".thrust_accel_uw_s2")
 	r.check_non_negative(guidance_turn_rate_rad_s, p + ".guidance_turn_rate_rad_s")
 	if thrust_ticks < 0:

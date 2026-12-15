@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.weapon.swarm_pod"
+name_key = &"content.structure.swarm_pod.name"
+description_key = &"content.structure.swarm_pod.desc"
+category = &"weapon"
+metal_cost = 50
+energy_cost = 10
+crystal_cost = 4
+grants_weapon_id = &"weapon.micro_missile_swarm"
+required_technology_id = &"technology.artillery.micro_missiles_1"
+tags = PackedStringArray("weapon.advanced")
+build_rounds = 1
+integrity = 40

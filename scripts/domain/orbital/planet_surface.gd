@@ -24,6 +24,16 @@ static func impact_slot(center: Vector2, impact: Vector2, slots: int, period_tic
 	return {"slot": slot, "local_angle": local}
 
 
+## Slots a até `radius` posições de cada lado (sem repetir e sem o próprio slot).
+static func slots_around(slot: int, slots: int, radius: int) -> Array[int]:
+	var out: Array[int] = []
+	for k in range(1, maxi(radius, 1) + 1):
+		for n in [posmod(slot - k, slots), posmod(slot + k, slots)]:
+			if n != slot and not out.has(n):
+				out.append(n)
+	return out
+
+
 static func neighbor_slots(slot: int, slots: int) -> Array[int]:
 	var out: Array[int] = []
 	if slots <= 1:

@@ -21,6 +21,7 @@ var _static_pos: PackedVector2Array = PackedVector2Array()
 var _atm_pressure: PackedFloat64Array = PackedFloat64Array()
 var _atm_height: PackedFloat64Array = PackedFloat64Array()
 var _has_atmosphere: bool = false
+var _is_planet: PackedByteArray = PackedByteArray()  # alvos válidos de espoleta de proximidade
 var region_radius_uw: float = 1400.0
 
 # Cache das posições dos corpos nos subinstantes RK4 de um tick (função pura do tick).
@@ -48,7 +49,7 @@ static func from_match(state: MatchState, catalog: ContentCatalog, g: float, reg
 		var pdef: PlanetDefinition = catalog.planet(p.definition_id) if catalog != null else null
 		bodies.append({"id": p.entity_id, "gm": g * p.mass_um, "r": p.radius_uw,
 			"orbit": state.orbit_of_body(p.entity_id), "pos": Vector2.ZERO,
-			"atm": pdef.atmosphere_pressure_atm if pdef != null else 0.0})
+			"atm": pdef.atmosphere_pressure_atm if pdef != null else 0.0, "planet": true})
 	for b in state.minor_bodies:
 		bodies.append({"id": b.entity_id, "gm": g * b.mass_um, "r": b.radius_uw,
 			"orbit": state.orbit_of_body(b.entity_id), "pos": Vector2.ZERO, "atm": 0.0})
@@ -61,6 +62,7 @@ static func from_match(state: MatchState, catalog: ContentCatalog, g: float, reg
 		sim._static_pos.append(b["pos"])
 		sim._atm_pressure.append(b["atm"])
 		sim._atm_height.append(float(b["r"]) * PlanetDefinition.ATMOSPHERE_HEIGHT_FRACTION)
+		sim._is_planet.append(1 if b.get("planet", false) else 0)
 		if float(b["atm"]) > 0.0:
 			sim._has_atmosphere = true
 	for b in bodies:
@@ -240,6 +242,20 @@ func step(p: ProjectileState, tick: int) -> Step:
 		p.velocity_uw_s = hit_velocity
 		p.age_ticks += 1
 		return Step.HIT
+	# Espoleta de proximidade: detona perto de um planeta que não seja o de origem.
+	if p.proximity_fuse_uw > 0.0:
+		for i in body_ids.size():
+			if _is_planet[i] == 0 or body_ids[i] == p.origin_planet_id:
+				continue
+			if p1.distance_to(_pos1[i]) - _radius[i] <= p.proximity_fuse_uw:
+				hit_body_index = i
+				hit_fraction = 1.0
+				hit_position = p1
+				hit_velocity = v1
+				p.position_uw = p1
+				p.velocity_uw_s = v1
+				p.age_ticks += 1
+				return Step.HIT
 	p.position_uw = p1
 	p.velocity_uw_s = v1
 	p.age_ticks += 1

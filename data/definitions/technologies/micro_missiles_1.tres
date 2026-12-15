@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TechnologyDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/technology_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"technology.artillery.micro_missiles_1"
+name_key = &"content.technology.micro_missiles_1.name"
+description_key = &"content.technology.micro_missiles_1.desc"
+branch = &"artillery"
+tier = 3
+data_cost = 34
+energy_start_cost = 10
+crystal_start_cost = 3
+prerequisites = PackedStringArray("technology.artillery.guidance_1")
+effect_kind = &"unlock.structure"
+effect_target_id = &"structure.weapon.swarm_pod"
+max_data_per_round = 6

@@ -416,6 +416,48 @@ Campos novos em `MatchModeDefinition`: `free_fire` e `full_arsenal`. Os testes (
 - **HUD para o polegar.** O painel direito ficou mais largo (378 px). As abas medem 52 px de altura; DISPARAR, 78; armas, munições, construções, pesquisas e naves, 52 a 62. Os sliders de ângulo e potência têm trilho grosso, alça de 34 px e botões **−** e **+** de 50 px (segurar repete o passo de 1° ou 1%). A barra de rolagem do painel ficou larga.
 - **Órbitas cerca de 40% mais afastadas da estrela,** com o mesmo período de jogo: Terra Nova a 600 UW e Kharon a 1 065 UW. Cinturão a ~835 UW, planetoide a 1 435, tempestade com Thalassa a 625 e Glacies a 1 100, região de 2 600 UW. O gerador procedural (`REFERENCE_RADIUS_UW` 600) passa a sortear a órbita interna em 530–680 e a externa a +355–565. A customizada começa em 530–615, com intervalos de 245–300. As naves ficaram mais rápidas (sonda 490, extrator 380 UW por rodada), e a IA estima tiros longos até 900 ticks. Numa amostra de 17 partidas IA × IA na matriz de arquétipos, a IA acertou 86% dos disparos (antes ~91%) e as partidas duraram em média 27 rodadas (13 por destruição do núcleo e 4 no limite de rodadas), o mesmo ritmo da iteração anterior.
 
+## 10.3 Arsenal ampliado: 10 armas, 8 munições e ogivas
+
+![Arsenal no combate livre](img/arsenal_ampliado.png)
+
+Segue SISTEMA_DE_COMBATE §7 e CONCEITO_BASE §8. Cada arma troca uma vantagem por um limite (alcance, precisão, custo, área, recarga ou risco), em vez de simplesmente superar as básicas. Todas estão no catálogo de dados (`tools/gen_content.py`), são concedidas por uma estrutura e liberadas por pesquisa.
+
+**Mecânicas novas (gerais, por dados):**
+- **Tipos de dano** (§5.4): além de cinético, explosivo e energia, agora há **térmico** (70% à estrutura atingida), **eletromagnético** (drena o escudo em dobro, metade ao núcleo, 20% à estrutura) e **sísmico** (75% à estrutura, 35% às vizinhas, metade ao núcleo; sozinho não zera o núcleo).
+- **Perfil de impacto por arma/munição:** parte que ignora o escudo, parte que vai à estrutura e estilhaços com alcance de 1 a 3 slots de cada lado.
+- **Salva:** vários projéteis por disparo, em leque fixo, cada um com desvio próprio.
+- **Espoleta de proximidade:** detona a uma distância da superfície de qualquer planeta que não o de origem, com dano reduzido até 60% na borda. A prévia e a resolução usam o mesmo simulador.
+- **EMP** (§13): por 1 rodada o planeta atingido fica sem recarga de escudo e sem antiaéreo, e com dispersão +50%. O efeito renova, não acumula. É salvo no estado do planeta só quando ocorre (saves antigos não mudam).
+- **Munição** pode mudar velocidade de saída, dispersão, tipo de dano, perfil de estrutura e estilhaços.
+- **Torpedo gravitacional:** fator de gravidade até 2,5 (curva perto de corpos grandes).
+
+| Arma | Estrutura (custo) | Pesquisa | Dano | Por tiro | Perfil |
+|---|---|---|---|---|---|
+| Canhão de fragmentação | Bateria de fragmentação (45 M, 5 E; Oficina) | Fragmentação I | 26 explosivo | 8 E, 7 M | Espoleta a 30 UW; 45% em 2 slots de cada lado |
+| Morteiro orbital | Posto de morteiro (35 M) | Artilharia cinética I | 34 cinético | 6 E, 6 M | 25 s de voo, dispersão ±3°; aceita munições de canhão |
+| Perfurador de núcleo | Bateria perfuradora (70 M, 15 E, 10 C; Oficina; 1/planeta) | Perfuração de núcleo I (nível IV) | 60 cinético | 14 E, 16 M | 30% ignora o escudo, 20% à estrutura; recarga de 2 rodadas |
+| Enxame de micro mísseis | Casulo de enxame (50 M, 10 E, 4 C) | Micro mísseis I | 5 × 9 explosivo | 6 E, 10 M | Leque de ±5°, interceptáveis um a um (satura o antiaéreo) |
+| Míssil perfurante | Silo perfurante (55 M, 10 E, 6 C; Radar) | Artilharia avançada I | 28 explosivo | 8 E, 10 M | Guiado com pouca manobra; 35% ignora o escudo, 80% à estrutura |
+| Torpedo gravitacional | Baia de torpedos (65 M, 15 E, 12 C; 1/planeta) | Gravítica I (nível IV) | 70 explosivo | 14 E, 14 M | 2× gravidade, 30–120 UW/s, estilhaços 35%; recarga de 2 rodadas |
+| Canhão de plasma | Projetor de plasma (50 M, 20 E, 10 C) | Contenção de plasma I | 38 térmico | 20 E | Meia gravidade, estilhaços 30%, interceptável; recarga de 1 rodada |
+| Lança de partículas | Matriz de partículas (55 M, 20 E, 12 C) | Lança de partículas I | 30 energia | 26 E | Feixe reto; 25% ignora o escudo, 55% à estrutura; recarga de 1 rodada |
+| Pulso EMP | Projetor EMP (45 M, 15 E, 8 C; 1/planeta) | EMP I | 14 eletromagnético | 18 E, 2 M | Efeito EMP de 1 rodada; recarga de 3 rodadas |
+| Carga sísmica | Lançador sísmico (55 M, 10 E, 5 C; Oficina) | Sismologia aplicada I | 45 sísmico | 10 E, 12 M | Não letal sozinha; recarga de 1 rodada |
+
+| Munição / ogiva | Armas | Efeito | Custo extra | Pesquisa |
+|---|---|---|---|---|
+| Alta velocidade | canhões e morteiro | +25% de velocidade, 85% do dano | +2 M | Metalurgia de precisão I |
+| Calibrada | canhões e morteiro | −60% de dispersão | +2 M | Rastreamento I |
+| Fragmentação | canhões e morteiro | 85% do dano, 40% às vizinhas | +3 M | Fragmentação I |
+| Incendiária | canhões e morteiro | dano térmico | +2 M, +1 C | Contenção de plasma I |
+| Ogiva padrão / perfurante / de fragmentação / térmica | foguete, míssil guiado, enxame | perfurante: 90% do dano, 30% ignora o escudo; fragmentação: 85%, 45% às vizinhas; térmica: dano térmico | 0 / +3 M / +3 M / +2 M +1 C | — / Metalurgia I / Fragmentação I / Contenção de plasma I |
+
+**IA.** Ordena as armas pelo dano da salva inteira e escolhe a munição pelo perfil: a que mais ignora o escudo contra escudo alto e a de estilhaços contra planeta sem escudo e cheio de estruturas. Cada arquétipo ganhou uma arma nova no fim das suas listas de construção e pesquisa: Industrial e Logística, o morteiro; Energética, o plasma; Bélica, o enxame; Fortificada, a fragmentação; Científica, o EMP. Numa amostra de 23 partidas IA × IA no duelo clássico, o acerto (85%), a duração e as vitórias por núcleo ficaram iguais às da iteração anterior, sem nenhum comando rejeitado. Nesse formato a IA ainda não chega às armas novas antes da rodada 40 (como já acontecia com míssil e laser): só canhão cinético e foguete aparecem. No combate livre, onde todas estão instaladas, ela as usa. Fazer a IA investir em pesquisa mais cedo fica como próximo ajuste de balanceamento.
+
+**Combate livre.** Instala as 15 armas comuns e ganha um slot extra por arma, para não tomar os slots livres. Na aba Ações, DISPARAR, Reparar e Passar ficaram no topo, seguidos da munição (grade de 3 colunas) e do arsenal.
+
+Testes novos (`tests/unit/test_new_arsenal.gd`, 9): catálogo e pesquisas, salva de 5, espoleta antes do contato (prévia), estilhaços em 2 slots, EMP (escudo, antiaéreo, dispersão e save), eletromagnético e sísmico, perfurador e munições, arsenal do combate livre e partida IA × IA usando várias armas.
+
 ## 11. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).
@@ -429,7 +471,7 @@ Campos novos em `MatchModeDefinition`: `free_fire` e `full_arsenal`. Os testes (
 
 | Documento | Feito | Falta |
 |---|---|---|
-| SISTEMA_DE_COMBATE | P0, P1 e dispersão | P2: satélite de reconhecimento, interceptor, minas e plataformas orbitais. P3: frotas e escoltas. Armas de área, EMP, bomba gravitacional, fragmentação, morteiro e campo de dispersão |
+| SISTEMA_DE_COMBATE | P0, P1, dispersão e arsenal ampliado (§10.3: fragmentação, morteiro, perfurador, enxame, míssil perfurante, torpedo gravitacional, plasma, lança de partículas, EMP, carga sísmica) | P2: satélite de reconhecimento, interceptor, minas e plataformas orbitais. P3: frotas e escoltas. Raio contínuo, canhão ricochete, carga nuclear, bomba de proximidade autônoma, armas gravitacionais de controle (bomba, poço, repulsão, âncora, maré), escudo direcional, iscas e campo de dispersão |
 | NAVES_FROTAS_E_GUERRA_ORBITAL | P0 (sonda e extrator com rota e ETA) | P1: corveta, fragata, cargueiro e interceptor, com ordens. P2: combate de frota (detecção, salvas, relatório). P3: carga, rotas, manutenção e bloqueio |
 | FISICA_PLANETARIA | P0–P2; P3 parcial (slots e crateras) | Tipos de terreno por slot e compatibilidade de estruturas |
 | DINAMICA_ORBITAL_E_CORPOS_MENORES | P0, P1 e P2 parcial (extração e disputa) | Transporte de carga. P3: órbitas elípticas, inclinações, cometas, aproximações e perturbações |
