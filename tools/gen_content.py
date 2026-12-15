@@ -233,9 +233,9 @@ def ship(file, did, key, **kw):
     definition("definitions/ships/%s.tres" % file, "ShipDefinition", "ship_definition.gd", did, "ship", key, **kw)
 
 
-ship("probe", "ship.probe", "probe", role="probe", metal_cost=10, energy_cost=10, speed_uw_per_round=350.0,
+ship("probe", "ship.probe", "probe", role="probe", metal_cost=10, energy_cost=10, speed_uw_per_round=490.0,
      required_structure_id="structure.orbital_dock", intel_rounds=4, max_active_per_owner=1)
-ship("extractor", "ship.extractor", "extractor", role="extractor", metal_cost=30, energy_cost=10, speed_uw_per_round=270.0,
+ship("extractor", "ship.extractor", "extractor", role="extractor", metal_cost=30, energy_cost=10, speed_uw_per_round=380.0,
      required_structure_id="structure.orbital_dock", max_active_per_owner=2)
 
 # ============================================================ Tecnologias
@@ -366,7 +366,7 @@ def body_setup(bdef, parent, r, period, phase):
 
 
 def kepler(r):
-    return int(round(5400 * (r / 430.0) ** 1.5))
+    return int(round(5400 * (r / 600.0) ** 1.5))
 
 
 def scenario(file, did, key, planets, bodies, **kw):
@@ -382,7 +382,7 @@ def scenario(file, did, key, planets, bodies, **kw):
     props = {"definition_id": sn(did)}
     props.update(keys("scenario", key))
     props.update({"star_definition_id": sn("star.main_sequence.yellow"), "gravitational_constant": 1.0,
-                  "region_radius_uw": 1850.0, "turn_physics_ticks": 120, "initial_phase_jitter_rad": 0.35,
+                  "region_radius_uw": 2600.0, "turn_physics_ticks": 120, "initial_phase_jitter_rad": 0.35,
                   "preview_horizon_ticks": 150, "max_rounds": 40,
                   "planets": ("raw", "Array[Resource]([%s])" % ", ".join(refs)),
                   "minor_bodies": ("raw", "Array[Resource]([%s])" % ", ".join(brefs)),
@@ -392,22 +392,22 @@ def scenario(file, did, key, planets, bodies, **kw):
     write("scenarios/%s.tres" % file, "ScenarioDefinition", "scenario_definition.gd", props, subs)
 
 
-DUEL_PLANETS = [planet_setup("planet.terrestrial.terra_nova", 430, 5400, 0.0, "human", "faction.archetype.belligerent"),
-                planet_setup("planet.rocky.kharon", 760, 9000, 1.9, "local_ai", "faction.archetype.fortified", "ai.profile.standard")]
+DUEL_PLANETS = [planet_setup("planet.terrestrial.terra_nova", 600, 5400, 0.0, "human", "faction.archetype.belligerent"),
+                planet_setup("planet.rocky.kharon", 1065, 9000, 1.9, "local_ai", "faction.archetype.fortified", "ai.profile.standard")]
 scenario("duel_two_planets", "scenario.duel.two_planets", "duel", DUEL_PLANETS, [],
          event_definition_ids=["event.orbital.ion_storm", "event.orbital.metal_meteors", "event.star.solar_flare", "event.planetary.meteoroid_strike", "event.planetary.volcanic_activity"])
 scenario("duel_belt", "scenario.duel.belt", "belt", DUEL_PLANETS, [
     body_setup("body.moon.rocky", "planet:0", 45.0, 1200, 0.5),
     body_setup("body.moon.icy", "planet:1", 60.0, 1680, 2.4),
-    body_setup("body.asteroid.metallic", "star", 595.0, kepler(595), 0.9),
-    body_setup("body.asteroid.rocky", "star", 603.0, kepler(603), 3.0),
-    body_setup("body.asteroid.crystal", "star", 588.0, kepler(588), 5.0),
-    body_setup("body.planetoid.carbonaceous", "star", 1025.0, kepler(1025), 4.2),
+    body_setup("body.asteroid.metallic", "star", 835.0, kepler(835), 0.9),
+    body_setup("body.asteroid.rocky", "star", 845.0, kepler(845), 3.0),
+    body_setup("body.asteroid.crystal", "star", 825.0, kepler(825), 5.0),
+    body_setup("body.planetoid.carbonaceous", "star", 1435.0, kepler(1435), 4.2),
 ], event_definition_ids=ALL_EVENTS)
 scenario("duel_storm", "scenario.duel.storm", "storm", [
-    planet_setup("planet.oceanic.thalassa", 445, kepler(445), 0.4, "human", "faction.archetype.belligerent"),
-    planet_setup("planet.icy.glacies", 785, kepler(785), 2.5, "local_ai", "faction.archetype.energetic", "ai.profile.standard")],
-    [body_setup("body.asteroid.rocky", "star", 615.0, kepler(615), 1.2), body_setup("body.asteroid.crystal", "star", 608.0, kepler(608), 4.3)],
+    planet_setup("planet.oceanic.thalassa", 625, kepler(625), 0.4, "human", "faction.archetype.belligerent"),
+    planet_setup("planet.icy.glacies", 1100, kepler(1100), 2.5, "local_ai", "faction.archetype.energetic", "ai.profile.standard")],
+    [body_setup("body.asteroid.rocky", "star", 860.0, kepler(860), 1.2), body_setup("body.asteroid.crystal", "star", 850.0, kepler(850), 4.3)],
     event_definition_ids=ALL_EVENTS, event_first_round=2, event_min_gap_rounds=2, event_chance_pct=75,
     star_definition_id=sn("star.main_sequence.white"))
 scenario("arena_procedural", "scenario.arena.procedural", "arena", DUEL_PLANETS, [], event_definition_ids=ALL_EVENTS)

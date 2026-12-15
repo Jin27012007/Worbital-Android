@@ -10,6 +10,6 @@ description_key = &"content.ship.extractor.desc"
 role = &"extractor"
 metal_cost = 30
 energy_cost = 10
-speed_uw_per_round = 270.0
+speed_uw_per_round = 380.0
 required_structure_id = &"structure.orbital_dock"
 max_active_per_owner = 2

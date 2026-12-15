@@ -397,7 +397,7 @@ static func find_best_shot(session: MatchSession, planet_id: StringName, target_
 static func estimate_beyond_horizon(session: MatchSession, traj: TrajectoryResult, target_id: StringName,
 		star_gravity: bool = true) -> Array:
 	const STEP := 4
-	const MAX_TICKS := 480
+	const MAX_TICKS := 900
 	var state := session.state
 	var p := traj.impact_position
 	var v := traj.impact_velocity

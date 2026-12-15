@@ -6,7 +6,7 @@
 [sub_resource type="Resource" id="planet_0"]
 script = ExtResource("2_sub")
 planet_definition_id = &"planet.terrestrial.terra_nova"
-orbit_radius_uw = 430.0
+orbit_radius_uw = 600.0
 period_ticks = 5400
 initial_phase_rad = 0.0
 participant_kind = &"human"
@@ -15,7 +15,7 @@ faction_archetype_id = &"faction.archetype.belligerent"
 [sub_resource type="Resource" id="planet_1"]
 script = ExtResource("2_sub")
 planet_definition_id = &"planet.rocky.kharon"
-orbit_radius_uw = 760.0
+orbit_radius_uw = 1065.0
 period_ticks = 9000
 initial_phase_rad = 1.9
 participant_kind = &"local_ai"
@@ -29,7 +29,7 @@ name_key = &"content.scenario.arena.name"
 description_key = &"content.scenario.arena.desc"
 star_definition_id = &"star.main_sequence.yellow"
 gravitational_constant = 1.0
-region_radius_uw = 1850.0
+region_radius_uw = 2600.0
 turn_physics_ticks = 120
 initial_phase_jitter_rad = 0.35
 preview_horizon_ticks = 150

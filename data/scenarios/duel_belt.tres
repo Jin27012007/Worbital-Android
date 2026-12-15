@@ -7,7 +7,7 @@
 [sub_resource type="Resource" id="planet_0"]
 script = ExtResource("2_sub")
 planet_definition_id = &"planet.terrestrial.terra_nova"
-orbit_radius_uw = 430.0
+orbit_radius_uw = 600.0
 period_ticks = 5400
 initial_phase_rad = 0.0
 participant_kind = &"human"
@@ -16,7 +16,7 @@ faction_archetype_id = &"faction.archetype.belligerent"
 [sub_resource type="Resource" id="planet_1"]
 script = ExtResource("2_sub")
 planet_definition_id = &"planet.rocky.kharon"
-orbit_radius_uw = 760.0
+orbit_radius_uw = 1065.0
 period_ticks = 9000
 initial_phase_rad = 1.9
 participant_kind = &"local_ai"
@@ -43,32 +43,32 @@ initial_phase_rad = 2.4
 script = ExtResource("3_sub")
 body_definition_id = &"body.asteroid.metallic"
 parent = "star"
-orbit_radius_uw = 595.0
-period_ticks = 8790
+orbit_radius_uw = 835.0
+period_ticks = 8865
 initial_phase_rad = 0.9
 
 [sub_resource type="Resource" id="body_3"]
 script = ExtResource("3_sub")
 body_definition_id = &"body.asteroid.rocky"
 parent = "star"
-orbit_radius_uw = 603.0
-period_ticks = 8967
+orbit_radius_uw = 845.0
+period_ticks = 9025
 initial_phase_rad = 3.0
 
 [sub_resource type="Resource" id="body_4"]
 script = ExtResource("3_sub")
 body_definition_id = &"body.asteroid.crystal"
 parent = "star"
-orbit_radius_uw = 588.0
-period_ticks = 8635
+orbit_radius_uw = 825.0
+period_ticks = 8707
 initial_phase_rad = 5.0
 
 [sub_resource type="Resource" id="body_5"]
 script = ExtResource("3_sub")
 body_definition_id = &"body.planetoid.carbonaceous"
 parent = "star"
-orbit_radius_uw = 1025.0
-period_ticks = 19874
+orbit_radius_uw = 1435.0
+period_ticks = 19973
 initial_phase_rad = 4.2
 
 [resource]
@@ -78,7 +78,7 @@ name_key = &"content.scenario.belt.name"
 description_key = &"content.scenario.belt.desc"
 star_definition_id = &"star.main_sequence.yellow"
 gravitational_constant = 1.0
-region_radius_uw = 1850.0
+region_radius_uw = 2600.0
 turn_physics_ticks = 120
 initial_phase_jitter_rad = 0.35
 preview_horizon_ticks = 150

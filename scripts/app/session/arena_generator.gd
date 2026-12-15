@@ -8,7 +8,7 @@ extends RefCounted
 
 const MAX_ATTEMPTS: int = 12
 const MIN_ORBIT_GAP_UW: float = 70.0
-const REFERENCE_RADIUS_UW: float = 430.0
+const REFERENCE_RADIUS_UW: float = 600.0
 const REFERENCE_PERIOD_TICKS: float = 5400.0
 
 static var _cache: Dictionary = {}
@@ -79,8 +79,8 @@ static func _roll(catalog: ContentCatalog, base: ScenarioDefinition, rng: Random
 	var a := _pick(rng, planet_ids)
 	planet_ids.erase(a)
 	var b := _pick(rng, planet_ids)
-	var inner_r := snappedf(rng.randf_range(380.0, 485.0), 5.0)
-	var outer_r := snappedf(inner_r + rng.randf_range(255.0, 405.0), 5.0)
+	var inner_r := snappedf(rng.randf_range(530.0, 680.0), 5.0)
+	var outer_r := snappedf(inner_r + rng.randf_range(355.0, 565.0), 5.0)
 	var phase := rng.randf_range(0.0, TAU)
 	# O lado que recebe a órbita interna é sorteado (nenhum lado é sempre favorecido).
 	var human_inner := rng.randi_range(0, 1) == 0
@@ -127,7 +127,7 @@ static func _roll(catalog: ContentCatalog, base: ScenarioDefinition, rng: Random
 		var bs := ScenarioBodySetup.new()
 		bs.body_definition_id = _pick(rng, asteroid_ids)
 		bs.parent = "star"
-		bs.orbit_radius_uw = belt_r + rng.randf_range(-16.0, 16.0)
+		bs.orbit_radius_uw = belt_r + rng.randf_range(-22.0, 22.0)
 		bs.period_ticks = kepler_period(bs.orbit_radius_uw)
 		bs.initial_phase_rad = start + TAU * float(i) / float(count) + rng.randf_range(-0.3, 0.3)
 		bodies.append(bs)
@@ -137,7 +137,7 @@ static func _roll(catalog: ContentCatalog, base: ScenarioDefinition, rng: Random
 		var bs := ScenarioBodySetup.new()
 		bs.body_definition_id = _pick(rng, planetoid_ids)
 		bs.parent = "star"
-		bs.orbit_radius_uw = snappedf(outer_r + rng.randf_range(200.0, 310.0), 5.0)
+		bs.orbit_radius_uw = snappedf(outer_r + rng.randf_range(280.0, 435.0), 5.0)
 		bs.period_ticks = kepler_period(bs.orbit_radius_uw)
 		bs.initial_phase_rad = rng.randf_range(0.0, TAU)
 		bodies.append(bs)
@@ -157,10 +157,10 @@ static func _roll_custom(catalog: ContentCatalog, base: ScenarioDefinition, rng:
 	s.star_definition_id = _pick(rng, stars)
 	var total := participants + neutrals
 	var radii: Array[float] = []
-	var r := snappedf(rng.randf_range(380.0, 440.0), 5.0)
+	var r := snappedf(rng.randf_range(530.0, 615.0), 5.0)
 	for i in total:
 		radii.append(r)
-		r = snappedf(r + rng.randf_range(175.0, 215.0), 5.0)
+		r = snappedf(r + rng.randf_range(245.0, 300.0), 5.0)
 	# Sorteio de órbitas: embaralhamento de Fisher–Yates com o RNG da arena.
 	var slots: Array = range(total)
 	for i in range(total - 1, 0, -1):
@@ -225,7 +225,7 @@ static func _roll_custom(catalog: ContentCatalog, base: ScenarioDefinition, rng:
 			var bs := ScenarioBodySetup.new()
 			bs.body_definition_id = _pick(rng, asteroid_ids)
 			bs.parent = "star"
-			bs.orbit_radius_uw = belt_r + rng.randf_range(-12.0, 12.0)
+			bs.orbit_radius_uw = belt_r + rng.randf_range(-17.0, 17.0)
 			bs.period_ticks = kepler_period(bs.orbit_radius_uw)
 			bs.initial_phase_rad = start + TAU * float(i) / float(count) + rng.randf_range(-0.2, 0.2)
 			bodies.append(bs)
@@ -236,14 +236,14 @@ static func _roll_custom(catalog: ContentCatalog, base: ScenarioDefinition, rng:
 		var bs := ScenarioBodySetup.new()
 		bs.body_definition_id = _pick(rng, planetoid_ids)
 		bs.parent = "star"
-		bs.orbit_radius_uw = snappedf(outer + rng.randf_range(180.0, 240.0), 5.0)
+		bs.orbit_radius_uw = snappedf(outer + rng.randf_range(250.0, 335.0), 5.0)
 		bs.period_ticks = kepler_period(bs.orbit_radius_uw)
 		bs.initial_phase_rad = rng.randf_range(0.0, TAU)
 		bodies.append(bs)
 		outer = bs.orbit_radius_uw
 	s.minor_bodies = bodies
 	# A região cresce com o sistema (margens exigidas pela validação).
-	s.region_radius_uw = maxf(base.region_radius_uw, snappedf(outer + 300.0, 50.0))
+	s.region_radius_uw = maxf(base.region_radius_uw, snappedf(outer + 420.0, 50.0))
 	s.initial_phase_jitter_rad = 0.0
 	return s
 

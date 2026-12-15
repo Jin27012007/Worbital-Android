@@ -101,9 +101,12 @@ func _process(_delta: float) -> bool:
 		26:
 			_shot("07_aba_planeta")
 			hud.call("show_tab", 0)
-			_controller.get("view").call("orbit_camera", 0.6, -0.25)
+			var v: Node = _controller.get("view")
+			v.set("_dist", float(v.get("_dist")) * 0.5)
+			v.set("_target", Vector3(2.5, 0.0, 1.5))
+			v.call("_update_camera")
 		33:
-			_shot("08_camera_girada")
+			_shot("08_camera_aproximada")
 			_controller.call("_on_fire")
 		80:
 			_shot("09_disparo_em_voo")

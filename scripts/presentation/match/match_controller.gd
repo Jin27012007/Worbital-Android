@@ -65,7 +65,6 @@ func _ready() -> void:
 	hud.structure_repair_requested.connect(func(sid): _submit(GameCommand.REPAIR, {"planet_id": String(view.aim_planet_id), "structure_id": String(sid)}))
 	hud.diplomacy_requested.connect(_on_diplomacy)
 	hud.fleet_target_changed_signal.connect(_refresh_hud)
-	hud.camera_orbit_requested.connect(func(dy, dp): view.orbit_camera(dy, dp))
 	hud.camera_reset_requested.connect(func(): view.reset_camera())
 
 	# Mira inicial apontando para o adversário.
@@ -443,10 +442,10 @@ func _refresh_hud() -> void:
 		parts.append("[b]%s[/b] %d [color=#7c9](+%d)[/color]" % [Loc.def_name(cat, rid), me.wallet.get_balance(rid), int(prod.get(rid, 0))])
 	parts.append("[color=#889]cap. %d[/color]" % me.wallet.capacity)
 	hud.res_label.text = "  ".join(parts)
-	var status: PackedStringArray = [_planet_status(me, "#9f9")]
+	var status: PackedStringArray = [_planet_status(me, "#" + UiTheme.PLAYER_COLOR.to_html(false))]
 	for e in s.participants:
 		if e.entity_id != _human_id:
-			status.append(_planet_status(s.home_planet(e.entity_id), "#f98") + (" · [color=#889]eliminado[/color]" if e.is_eliminated else ""))
+			status.append(_planet_status(s.home_planet(e.entity_id), "#" + UiTheme.participant_color(s, e.entity_id, _human_id).to_html(false)) + (" · [color=#889]eliminado[/color]" if e.is_eliminated else ""))
 	if s.is_multi():
 		status.append("[color=#889][font_size=13]N = núcleo · E = escudo[/font_size][/color]")
 	hud.status_label.text = "\n".join(status)
@@ -472,8 +471,8 @@ func _refresh_actions(me: PlanetState) -> void:
 		hud.weapons_box.add_child(l)
 	for w in weapons:
 		var wdef := cat.weapon(w.definition_id)
-		var b := UiTheme.big_button("", 44)
-		b.add_theme_font_size_override("font_size", 14)
+		var b := UiTheme.big_button("", 56)
+		b.add_theme_font_size_override("font_size", 15)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.toggle_mode = true
 		b.button_pressed = w.entity_id == _weapon_id
@@ -496,8 +495,8 @@ func _refresh_actions(me: PlanetState) -> void:
 			for aid_s in wdef_sel.ammo_ids:
 				var aid := StringName(aid_s)
 				var adef := cat.ammo(aid)
-				var ab := UiTheme.big_button(Loc.t(adef.name_key), 40)
-				ab.add_theme_font_size_override("font_size", 13)
+				var ab := UiTheme.big_button(Loc.t(adef.name_key), 52)
+				ab.add_theme_font_size_override("font_size", 15)
 				ab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				ab.toggle_mode = true
 				var current := _valid_ammo()
@@ -639,16 +638,16 @@ func _refresh_planet_tab(me: PlanetState, enemy: PlanetState) -> void:
 		hud.structures_box.add_child(row)
 		var id := st.entity_id
 		if st.is_complete() and not st.is_destroyed() and st.integrity < st.integrity_max:
-			var rb := UiTheme.big_button("", 44)
-			rb.add_theme_font_size_override("font_size", 13)
+			var rb := UiTheme.big_button("", 54)
+			rb.add_theme_font_size_override("font_size", 15)
 			rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			rb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			_set_btn(rb, "Reparar", _cost_text(EconomyRules.structure_repair_costs(sdef)),
 				_probe(GameCommand.REPAIR, {"planet_id": String(me.entity_id), "structure_id": String(id)}))
 			rb.pressed.connect(func(): hud.structure_repair_requested.emit(id))
 			row.add_child(rb)
-		var b := UiTheme.big_button("", 44)
-		b.add_theme_font_size_override("font_size", 13)
+		var b := UiTheme.big_button("", 54)
+		b.add_theme_font_size_override("font_size", 15)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var verb := "Limpar destroços" if st.is_destroyed() else ("Cancelar obra" if not st.is_complete() else "Reciclar")

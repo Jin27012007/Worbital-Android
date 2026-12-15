@@ -8,7 +8,6 @@ signal research_requested(technology_id: StringName)
 signal recycle_requested(structure_id: StringName)
 signal weapon_selected(weapon_id: StringName)
 signal surrender_requested
-signal camera_orbit_requested(dyaw: float, dpitch: float)
 signal camera_reset_requested
 signal pass_requested
 signal menu_requested
@@ -71,6 +70,13 @@ var result_detail: RichTextLabel
 var result_again_btn: Button
 var result_campaign_btn: Button
 var _toast_time: float = 0.0
+## Botões − / + da mira: segurar repete o passo (toque fino sem precisar acertar a alça do slider).
+var _repeat_slider: HSlider = null
+var _repeat_step: float = 0.0
+var _repeat_wait: float = 0.0
+const RIGHT_W: int = 378
+const REPEAT_DELAY_S: float = 0.35
+const REPEAT_EVERY_S: float = 0.05
 var _suppress_slider: bool = false
 
 
@@ -85,12 +91,13 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	top_panel.offset_left = 6
 	top_panel.offset_right = -6
 	top_panel.offset_top = 4
-	top_panel.offset_bottom = 58
+	top_panel.offset_bottom = 54
 	add_child(top_panel)
 	var top := HBoxContainer.new()
 	top_panel.add_child(top)
 	top_label = Label.new()
-	top_label.custom_minimum_size = Vector2(300, 0)
+	top_label.custom_minimum_size = Vector2(230, 0)
+	top_label.add_theme_font_size_override("font_size", 18)
 	top.add_child(top_label)
 	res_label = RichTextLabel.new()
 	res_label.bbcode_enabled = true
@@ -98,8 +105,18 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	res_label.scroll_active = false
 	res_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	res_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	res_label.add_theme_font_size_override("normal_font_size", 17)
+	res_label.add_theme_font_size_override("bold_font_size", 17)
+	res_label.clip_contents = true
 	top.add_child(res_label)
-	var menu_btn := UiTheme.big_button("Salvar e sair", 36)
+	var view_btn := UiTheme.big_button("Ver sistema", 40)
+	view_btn.add_theme_font_size_override("font_size", 17)
+	view_btn.custom_minimum_size.x = 124
+	view_btn.pressed.connect(func(): camera_reset_requested.emit())
+	top.add_child(view_btn)
+	var menu_btn := UiTheme.big_button("Salvar e sair", 40)
+	menu_btn.add_theme_font_size_override("font_size", 17)
+	menu_btn.custom_minimum_size.x = 124
 	menu_btn.pressed.connect(func(): menu_requested.emit())
 	top.add_child(menu_btn)
 
@@ -109,9 +126,9 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	right_panel.anchor_right = 1.0
 	right_panel.anchor_top = 0.0
 	right_panel.anchor_bottom = 1.0
-	right_panel.offset_left = -330
+	right_panel.offset_left = -RIGHT_W - 6
 	right_panel.offset_right = -6
-	right_panel.offset_top = 62
+	right_panel.offset_top = 58
 	right_panel.offset_bottom = -6
 	add_child(right_panel)
 	var outer := VBoxContainer.new()
@@ -125,8 +142,8 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	outer.add_child(status_label)
 	var tabs := GridContainer.new()
 	tabs.columns = 3
-	tabs.add_theme_constant_override("h_separation", 4)
-	tabs.add_theme_constant_override("v_separation", 4)
+	tabs.add_theme_constant_override("h_separation", 6)
+	tabs.add_theme_constant_override("v_separation", 6)
 	outer.add_child(tabs)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -136,8 +153,8 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(stack)
 	for title in ["Ações", "Construir", "Pesquisa", "Planeta", "Frota", "Placar"]:
-		var tb := UiTheme.big_button(title, 40)
-		tb.add_theme_font_size_override("font_size", 15)
+		var tb := UiTheme.big_button(title, 52)
+		tb.add_theme_font_size_override("font_size", 18)
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tb.toggle_mode = true
 		var idx := tab_buttons.size()
@@ -157,38 +174,23 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	ammo_box = HBoxContainer.new()
 	ammo_box.add_theme_constant_override("separation", 4)
 	actions_box.add_child(ammo_box)
-	fire_btn = UiTheme.big_button("DISPARAR", 66)
-	fire_btn.add_theme_font_size_override("font_size", 22)
+	fire_btn = UiTheme.big_button("DISPARAR", 78)
+	fire_btn.add_theme_font_size_override("font_size", 24)
 	fire_btn.pressed.connect(func(): fire_requested.emit())
 	actions_box.add_child(fire_btn)
-	repair_btn = UiTheme.big_button("Reparar núcleo", 54)
-	repair_btn.add_theme_font_size_override("font_size", 16)
+	repair_btn = UiTheme.big_button("Reparar núcleo", 62)
+	repair_btn.add_theme_font_size_override("font_size", 17)
 	repair_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	repair_btn.pressed.connect(func(): repair_requested.emit())
 	actions_box.add_child(repair_btn)
-	pass_btn = UiTheme.big_button("Passar turno", 50)
+	pass_btn = UiTheme.big_button("Passar turno", 58)
 	pass_btn.pressed.connect(func(): pass_requested.emit())
 	actions_box.add_child(pass_btn)
 	actions_box.add_child(_section("Eventos do sistema"))
 	events_label = _rich(14)
 	actions_box.add_child(events_label)
-	var cam := HBoxContainer.new()
-	for spec in [["« Gira", -0.35, 0.0], ["Gira »", 0.35, 0.0], ["Alto", 0.0, 0.2], ["Baixo", 0.0, -0.2]]:
-		var cb := UiTheme.big_button(spec[0], 44)
-		cb.add_theme_font_size_override("font_size", 13)
-		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var dy: float = spec[1]
-		var dp: float = spec[2]
-		cb.pressed.connect(func(): camera_orbit_requested.emit(dy, dp))
-		cam.add_child(cb)
-	var cr := UiTheme.big_button("¾", 44)
-	cr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cr.pressed.connect(func(): camera_reset_requested.emit())
-	cam.add_child(cr)
-	actions_box.add_child(_section("Câmera"))
-	actions_box.add_child(cam)
-	surrender_btn = UiTheme.big_button("Render-se", 44)
-	surrender_btn.add_theme_font_size_override("font_size", 15)
+	surrender_btn = UiTheme.big_button("Render-se", 54)
+	surrender_btn.add_theme_font_size_override("font_size", 16)
 	surrender_btn.pressed.connect(func(): surrender_requested.emit())
 	actions_box.add_child(surrender_btn)
 
@@ -206,8 +208,8 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 			continue
 		pages[1].add_child(_section(Loc.t("category." + String(cat_id))))
 		for sid in ids:
-			var b := UiTheme.big_button(Loc.def_name(catalog, sid), 54)
-			b.add_theme_font_size_override("font_size", 14)
+			var b := UiTheme.big_button(Loc.def_name(catalog, sid), 62)
+			b.add_theme_font_size_override("font_size", 16)
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD
 			var captured := sid
 			b.pressed.connect(func(): build_requested.emit(captured))
@@ -225,8 +227,8 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 		ids.sort_custom(func(a, b): return catalog.technology(a).tier < catalog.technology(b).tier)
 		pages[2].add_child(_section(Loc.t("branch." + String(branch))))
 		for tid in ids:
-			var b := UiTheme.big_button(Loc.def_name(catalog, tid), 54)
-			b.add_theme_font_size_override("font_size", 14)
+			var b := UiTheme.big_button(Loc.def_name(catalog, tid), 62)
+			b.add_theme_font_size_override("font_size", 16)
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD
 			var captured := tid
 			b.pressed.connect(func(): research_requested.emit(captured))
@@ -250,18 +252,18 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	# Frota: lançar sondas/extratores, naves em trânsito e corpos disputáveis
 	pages[4].add_child(_section("Destino"))
 	target_option = OptionButton.new()
-	target_option.custom_minimum_size = Vector2(0, 44)
+	target_option.custom_minimum_size = Vector2(0, 54)
 	target_option.focus_mode = Control.FOCUS_NONE
 	target_option.fit_to_longest_item = false
 	target_option.clip_text = true
-	target_option.add_theme_font_size_override("font_size", 15)
+	target_option.add_theme_font_size_override("font_size", 17)
 	target_option.item_selected.connect(func(_i): fleet_target_changed())
 	pages[4].add_child(target_option)
 	fleet_box = VBoxContainer.new()
 	pages[4].add_child(fleet_box)
 	for shid in catalog.ids_of(ShipDefinition):
-		var b := UiTheme.big_button(Loc.def_name(catalog, shid), 54)
-		b.add_theme_font_size_override("font_size", 14)
+		var b := UiTheme.big_button(Loc.def_name(catalog, shid), 62)
+		b.add_theme_font_size_override("font_size", 16)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD
 		var captured := shid
 		b.pressed.connect(func(): _emit_launch(captured))
@@ -286,13 +288,13 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	pages[5].add_child(_section("Diplomacia"))
 	diplomacy_label = _rich(14)
 	pages[5].add_child(diplomacy_label)
-	truce_btn = UiTheme.big_button("Propor trégua", 50)
-	truce_btn.add_theme_font_size_override("font_size", 15)
+	truce_btn = UiTheme.big_button("Propor trégua", 58)
+	truce_btn.add_theme_font_size_override("font_size", 16)
 	truce_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	truce_btn.pressed.connect(func(): diplomacy_requested.emit(GameCommand.DIPLO_PROPOSE, {"kind": "truce"}))
 	pages[5].add_child(truce_btn)
-	war_btn = UiTheme.big_button("Romper trégua (declarar guerra)", 50)
-	war_btn.add_theme_font_size_override("font_size", 15)
+	war_btn = UiTheme.big_button("Romper trégua (declarar guerra)", 58)
+	war_btn.add_theme_font_size_override("font_size", 16)
 	war_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	war_btn.pressed.connect(func(): diplomacy_requested.emit(GameCommand.DIPLO_DECLARE_WAR, {}))
 	pages[5].add_child(war_btn)
@@ -305,32 +307,38 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	bottom_panel.anchor_top = 1.0
 	bottom_panel.anchor_bottom = 1.0
 	bottom_panel.offset_left = 6
-	bottom_panel.offset_right = -342
-	bottom_panel.offset_top = -144
+	bottom_panel.offset_right = -RIGHT_W - 14
+	bottom_panel.offset_top = -166
 	bottom_panel.offset_bottom = -6
 	add_child(bottom_panel)
 	var bottom := HBoxContainer.new()
 	bottom_panel.add_child(bottom)
 	var aim_box := VBoxContainer.new()
 	aim_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	aim_box.size_flags_stretch_ratio = 1.3
+	aim_box.size_flags_stretch_ratio = 1.6
 	bottom.add_child(aim_box)
 	var r1 := HBoxContainer.new()
 	aim_box.add_child(r1)
-	r1.add_child(_fixed_label("Ângulo", 90))
+	r1.add_child(_fixed_label("Ângulo", 84))
 	angle_slider = _slider(-180, 180, 0.5)
+	r1.add_child(_step_button("−", angle_slider, -1.0))
 	r1.add_child(angle_slider)
-	angle_value = _fixed_label("0°", 70)
+	r1.add_child(_step_button("+", angle_slider, 1.0))
+	angle_value = _fixed_label("0°", 62)
 	r1.add_child(angle_value)
 	var r2 := HBoxContainer.new()
 	aim_box.add_child(r2)
-	r2.add_child(_fixed_label("Potência", 90))
+	r2.add_child(_fixed_label("Potência", 84))
 	power_slider = _slider(0, 100, 1)
+	r2.add_child(_step_button("−", power_slider, -1.0))
 	r2.add_child(power_slider)
-	power_value = _fixed_label("60%", 70)
+	r2.add_child(_step_button("+", power_slider, 1.0))
+	power_value = _fixed_label("60%", 62)
 	r2.add_child(power_value)
 	preview_label = Label.new()
-	preview_label.add_theme_font_size_override("font_size", 16)
+	preview_label.add_theme_font_size_override("font_size", 14)
+	preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	preview_label.max_lines_visible = 2
 	preview_label.modulate = Color(0.75, 0.95, 1.0)
 	aim_box.add_child(preview_label)
 	angle_slider.value_changed.connect(_on_slider)
@@ -339,7 +347,8 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	log_label.bbcode_enabled = true
 	log_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	log_label.scroll_following = true
-	log_label.add_theme_font_size_override("normal_font_size", 15)
+	log_label.add_theme_font_size_override("normal_font_size", 14)
+	log_label.custom_minimum_size = Vector2(250, 0)
 	bottom.add_child(log_label)
 
 	skip_btn = UiTheme.big_button("Pular animação »", 56)
@@ -358,9 +367,9 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	toast_label = Label.new()
 	toast_label.anchor_left = 0.0
 	toast_label.anchor_right = 1.0
-	toast_label.offset_top = 66
-	toast_label.offset_bottom = 96
-	toast_label.offset_right = -340
+	toast_label.offset_top = 62
+	toast_label.offset_bottom = 92
+	toast_label.offset_right = -RIGHT_W - 10
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_label.add_theme_color_override("font_color", Color(1, 0.9, 0.6))
 	toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -507,9 +516,22 @@ func _slider(a: float, b: float, step: float) -> HSlider:
 	s.max_value = b
 	s.step = step
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	s.custom_minimum_size = Vector2(0, 40)
+	s.custom_minimum_size = Vector2(0, 50)
 	s.focus_mode = Control.FOCUS_NONE
 	return s
+
+
+func _step_button(text: String, slider: HSlider, step: float) -> Button:
+	var b := UiTheme.big_button(text, 50)
+	b.custom_minimum_size.x = 50
+	b.add_theme_font_size_override("font_size", 24)
+	b.button_down.connect(func():
+		slider.value += step
+		_repeat_slider = slider
+		_repeat_step = step
+		_repeat_wait = REPEAT_DELAY_S)
+	b.button_up.connect(func(): _repeat_slider = null)
+	return b
 
 
 func _on_slider(_v: float) -> void:
@@ -541,6 +563,11 @@ func toast(text: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if _repeat_slider != null:
+		_repeat_wait -= delta
+		while _repeat_wait <= 0.0:
+			_repeat_slider.value += _repeat_step
+			_repeat_wait += REPEAT_EVERY_S
 	if _toast_time > 0.0:
 		_toast_time -= delta
 		toast_label.modulate.a = clampf(_toast_time, 0.0, 1.0)

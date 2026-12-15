@@ -7,12 +7,14 @@ signal aim_changed(angle_rad: float, power: float)
 const S: float = 0.01  # unidades de mundo 3D por UW
 const AIM_MAX_DRAG_PX: float = 220.0
 const TRAIL_LEN: int = 40
-const PITCH_DEFAULT: float = deg_to_rad(52.0)
-const PITCH_MIN: float = deg_to_rad(22.0)
-const PITCH_MAX: float = deg_to_rad(88.0)
-const HUD_RIGHT_PX: float = 340.0
-const HUD_TOP_PX: float = 60.0
-const HUD_BOTTOM_PX: float = 150.0
+## Câmera fixa em ¾: sem girar nem inclinar. Enquadra o sistema inteiro; o dedo arrasta a vista
+## pelo sistema e a pinça (ou a roda do mouse) aproxima até ZOOM_MIN_FRACTION do enquadramento.
+const PITCH_DEFAULT: float = deg_to_rad(56.0)
+const ZOOM_MIN_FRACTION: float = 0.3
+const HUD_RIGHT_PX: float = 384.0
+const HUD_TOP_PX: float = 56.0
+const HUD_BOTTOM_PX: float = 166.0
+const MARKER_MIN_PX: float = 15.0
 
 const WEAPON_COLORS: Dictionary = {
 	&"weapon.kinetic_cannon": Color(1.0, 0.92, 0.65),
@@ -72,9 +74,8 @@ var _touches: Dictionary = {}
 var _aiming_touch: int = -1
 var _pinch_start_dist: float = 0.0
 var _pinch_start_zoom: float = 14.0
-var _pinch_start_angle: float = 0.0
-var _pinch_start_yaw: float = 0.0
-var _rotating_mouse: bool = false
+var _fit_dist: float = 14.0
+var _extent: float = 6.4  # raio do sistema em unidades 3D
 
 
 func _ready() -> void:
@@ -349,11 +350,13 @@ func fit_camera() -> void:
 	for o in session.state.orbits:
 		extent = maxf(extent, o.semi_major_axis_uw + 90.0)
 	var r := extent * S
+	_extent = r
 	var usable := Vector2(maxf(vp.x - HUD_RIGHT_PX, 200.0), maxf(vp.y - HUD_TOP_PX - HUD_BOTTOM_PX, 200.0))
 	var t := tan(deg_to_rad(camera.fov) * 0.5)
 	var d1 := 2.0 * r * (vp.y * 0.5) / (usable.x * t)
 	var d2 := 2.0 * r * sin(_pitch) * 1.2 * (vp.y * 0.5) / (usable.y * t)
 	_dist = maxf(d1, d2) * 1.02
+	_fit_dist = _dist
 	_target = Vector3.ZERO
 	_h_px = HUD_RIGHT_PX * 0.5
 	_v_px = -(HUD_BOTTOM_PX - HUD_TOP_PX) * 0.5
@@ -361,11 +364,16 @@ func fit_camera() -> void:
 
 
 func _update_camera() -> void:
-	_dist = clampf(_dist, 2.0, 60.0)
-	_pitch = clampf(_pitch, PITCH_MIN, PITCH_MAX)
+	_dist = clampf(_dist, _fit_dist * ZOOM_MIN_FRACTION, _fit_dist)
+	# A vista não sai do sistema: quanto mais longe, menos se arrasta (no enquadramento total, nada).
+	var zoom_k := 1.0 - (_dist - _fit_dist * ZOOM_MIN_FRACTION) / maxf(_fit_dist * (1.0 - ZOOM_MIN_FRACTION), 0.001)
+	var max_off := _extent * (0.25 + 0.75 * zoom_k)
+	if Vector2(_target.x, _target.z).length() > max_off:
+		var v := Vector2(_target.x, _target.z).limit_length(max_off)
+		_target = Vector3(v.x, 0.0, v.y)
 	var dir := Vector3(sin(_yaw) * cos(_pitch), sin(_pitch), cos(_yaw) * cos(_pitch))
 	camera.position = _target + dir * _dist
-	camera.look_at(_target, Vector3.UP if _pitch < PITCH_MAX - 0.01 else Vector3(-sin(_yaw), 0, -cos(_yaw)))
+	camera.look_at(_target, Vector3.UP)
 	var vp := get_viewport().get_visible_rect().size
 	var ppu := (vp.y * 0.5) / (_dist * tan(deg_to_rad(camera.fov) * 0.5))
 	camera.h_offset = _h_px / ppu
@@ -511,11 +519,8 @@ func _sync_craters(p: PlanetState, nodes: Dictionary) -> void:
 
 func _owner_color(owner_id: StringName) -> Color:
 	var s := session.state
-	var home := s.home_planet(owner_id)
-	if home == null:
-		return Color(0.8, 0.8, 0.8)
-	var arch := session.catalog.faction(s.archetype_id_of_planet(home.entity_id))
-	return arch.display_color if arch != null else Color(0.8, 0.8, 0.8)
+	var human := s.owner_participant_of_planet(aim_planet_id)
+	return UiTheme.participant_color(s, owner_id, human.entity_id if human != null else &"")
 
 
 ## Aplica um frame interpolado do playback.
@@ -746,58 +751,39 @@ func _rebuild_dynamic() -> void:
 func _draw_overlay() -> void:
 	if session == null:
 		return
+	# Sem textos sobre o sistema: cada planeta ganha um anel na cor do participante (a do painel)
+	# e duas barras finas (núcleo e escudo). Nomes, ETAs e detalhes ficam nas abas da HUD.
 	for p in session.state.planets:
 		var pos: Vector2 = _body_pos.get(p.entity_id, Vector2.ZERO)
-		var top3 := w3(pos) + Vector3(0, p.radius_uw * S + 0.12, 0)
-		if camera.is_position_behind(top3):
+		var c3 := w3(pos)
+		if camera.is_position_behind(c3):
 			continue
-		var sp := camera.unproject_position(top3)
-		var def := session.catalog.planet(p.definition_id)
-		var arch := session.catalog.faction(session.state.archetype_id_of_planet(p.entity_id))
-		var w := 96.0
-		var top := sp + Vector2(-w * 0.5, -26.0)
-		var c := p.combat
-		var name := Loc.t(def.name_key)
+		var sp := camera.unproject_position(c3)
+		var rad_px := maxf(MARKER_MIN_PX, camera.unproject_position(c3 + Vector3(p.radius_uw * S, 0, 0)).distance_to(sp) + 6.0)
 		if p.is_neutral():
-			_overlay.draw_string(_font, top + Vector2(0, 4), name + " · neutro", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.75, 0.78, 0.85, 0.85))
+			_overlay.draw_arc(sp, rad_px, 0.0, TAU, 40, Color(0.7, 0.72, 0.8, 0.45), 1.5, true)
 			continue
-		if arch != null:
-			name += " · " + Loc.t(arch.name_key)
 		var owner := session.state.owner_participant_of_planet(p.entity_id)
+		var col: Color = _owner_color(owner.entity_id) if owner != null else Color(0.9, 0.95, 1.0)
 		if owner != null and owner.is_eliminated:
-			name += " (eliminado)"
-		_overlay.draw_string(_font, top + Vector2(0, -6), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16,
-			arch.display_color if arch != null else Color(0.9, 0.95, 1.0))
-		_overlay.draw_rect(Rect2(top, Vector2(w, 7)), Color(0.1, 0.1, 0.15, 0.9))
-		_overlay.draw_rect(Rect2(top, Vector2(w * float(c.core) / float(c.core_max), 7)), Color(0.95, 0.4, 0.35))
-		var top2 := top + Vector2(0, 9)
-		_overlay.draw_rect(Rect2(top2, Vector2(w, 5)), Color(0.1, 0.1, 0.15, 0.9))
+			_overlay.draw_arc(sp, rad_px, 0.0, TAU, 40, Color(0.5, 0.5, 0.55, 0.5), 1.5, true)
+			_overlay.draw_line(sp + Vector2(-rad_px, -rad_px) * 0.6, sp + Vector2(rad_px, rad_px) * 0.6, Color(0.6, 0.6, 0.65, 0.7), 2.0, true)
+			continue
+		var mine := p.entity_id == aim_planet_id
+		_overlay.draw_arc(sp, rad_px, 0.0, TAU, 48, Color(col.r, col.g, col.b, 0.9), 3.0 if mine else 2.0, true)
+		if mine:
+			# Seu planeta: marcador triangular acima do anel.
+			var tip := sp + Vector2(0, -rad_px - 4.0)
+			_overlay.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-7, -11), tip + Vector2(7, -11)]), col)
+		var c := p.combat
+		var w := maxf(36.0, rad_px * 2.0)
+		var top := sp + Vector2(-w * 0.5, rad_px + 5.0)
+		_overlay.draw_rect(Rect2(top, Vector2(w, 5)), Color(0.1, 0.1, 0.15, 0.85))
+		_overlay.draw_rect(Rect2(top, Vector2(w * float(c.core) / float(maxi(c.core_max, 1)), 5)), Color(0.95, 0.4, 0.35))
 		if c.shield_max > 0:
-			_overlay.draw_rect(Rect2(top2, Vector2(w * float(c.shield) / float(c.shield_max), 5)), Color(0.4, 0.8, 1.0))
-	var st := session.state
-	for b in st.minor_bodies:
-		var bp: Vector2 = _body_pos.get(b.entity_id, Vector2.ZERO)
-		var b3 := w3(bp)
-		if camera.is_position_behind(b3):
-			continue
-		var sp := camera.unproject_position(b3) + Vector2(0, 22)
-		var bdef := session.catalog.minor_body(b.definition_id)
-		var label := Loc.t(bdef.name_key)
-		var col := Color(0.75, 0.75, 0.8, 0.85)
-		if b.is_claimed():
-			col = _owner_color(b.owner_participant_id)
-			label += " · posto %d" % b.outpost_integrity
-		var tw := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-		_overlay.draw_string(_font, sp + Vector2(-tw * 0.5, 0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, col)
-	for ship in st.ships:
-		var p3s := w3(ship.position_at(int(_view_tick)), 0.06)
-		if camera.is_position_behind(p3s):
-			continue
-		var sdef := session.catalog.ship(ship.definition_id)
-		var eta := ship.eta_rounds(st.round_number)
-		_overlay.draw_string(_font, camera.unproject_position(p3s) + Vector2(8, -6),
-			"%s · %s" % [Loc.t(sdef.name_key), "chega nesta rodada" if eta <= 1 else "%d rodadas" % eta],
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, _owner_color(ship.owner_participant_id).lightened(0.3))
+			var top2 := top + Vector2(0, 7)
+			_overlay.draw_rect(Rect2(top2, Vector2(w, 4)), Color(0.1, 0.1, 0.15, 0.85))
+			_overlay.draw_rect(Rect2(top2, Vector2(w * float(c.shield) / float(c.shield_max), 4)), Color(0.4, 0.8, 1.0))
 	for f in _flashes:
 		var k := float(f["age"]) / 1.2
 		var p3 := w3(f["pos"])
@@ -829,12 +815,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				var pts := _touches.values()
 				_pinch_start_dist = (pts[0] as Vector2).distance_to(pts[1])
 				_pinch_start_zoom = _dist
-				_pinch_start_angle = ((pts[1] as Vector2) - (pts[0] as Vector2)).angle()
-				_pinch_start_yaw = _yaw
 		else:
 			_touches.erase(e.index)
 			if e.index == _aiming_touch:
 				_aiming_touch = -1
+			if _touches.size() < 2:
+				_pinch_start_dist = 0.0
 	elif event is InputEventScreenDrag:
 		var e := event as InputEventScreenDrag
 		if not _touches.has(e.index):
@@ -847,8 +833,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			var pts := _touches.values()
 			var d := (pts[0] as Vector2).distance_to(pts[1])
 			_dist = _pinch_start_zoom * _pinch_start_dist / maxf(d, 1.0)
-			var ang := ((pts[1] as Vector2) - (pts[0] as Vector2)).angle()
-			_yaw = _pinch_start_yaw - angle_difference(_pinch_start_angle, ang)
 			_update_camera()
 		elif _touches.size() == 1:
 			_pan(prev, e.position)
@@ -860,13 +844,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_dist *= 1.1
 			_update_camera()
-		elif mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
-			_rotating_mouse = mb.pressed
-	elif event is InputEventMouseMotion and _rotating_mouse:
-		var mm := event as InputEventMouseMotion
-		_yaw -= mm.relative.x * 0.006
-		_pitch += mm.relative.y * 0.006
-		_update_camera()
 	elif event is InputEventMagnifyGesture:
 		_dist /= (event as InputEventMagnifyGesture).factor
 		_update_camera()
@@ -882,16 +859,8 @@ func _pan(from: Vector2, to: Vector2) -> void:
 	_update_camera()
 
 
-## Câmera: girar (yaw), inclinar (pitch) e enquadrar; usada pelos botões da HUD.
-func orbit_camera(dyaw: float, dpitch: float) -> void:
-	_yaw += dyaw
-	_pitch += dpitch
-	_update_camera()
-
-
+## Volta ao enquadramento do sistema inteiro (botão "Ver sistema" da HUD).
 func reset_camera() -> void:
-	_yaw = 0.0
-	_pitch = PITCH_DEFAULT
 	fit_camera()
 
 

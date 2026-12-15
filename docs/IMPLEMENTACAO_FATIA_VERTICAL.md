@@ -16,7 +16,7 @@
 | Economia | Energia, Metal, Cristal e Dados (inteiros, com capacidade); 20 estruturas instantâneas em 6 slots (econômicas, pesquisa, suporte, defesa, armas e uma exclusiva por arquétipo); reciclagem; 8 tecnologias em 4 ramos e 2 níveis | `scripts/domain/economy/`, `data/definitions/` |
 | IA | Utilidade + busca limitada de mira com a mesma prévia do jogador; passa pelo mesmo validador; determinística; registra motivo da escolha | `scripts/domain/ai/simple_ai.gd` |
 | Persistência | Snapshot versionado, payload JSON canônico com SHA-256, floats exatos, gravação via temporário + revalidação + backup + substituição, carregamento em sessão temporária com validação de invariantes, migrações sequenciais | `scripts/infrastructure/persistence/` |
-| Apresentação | Menu, seleção de arquétipo, vista 3D em perspectiva ¾ (câmera orbitável), HUD de toque em abas (Ações, Construir, Pesquisa, Planeta), prévia pontilhada, playback do intervalo T_turn com opção de pular, resultado, salvamento automático no início do turno do jogador | `scripts/presentation/`, `scenes/` |
+| Apresentação | Menu, seleção de arquétipo, vista 3D em perspectiva ¾ (câmera fixa com arraste e zoom), HUD de toque em abas (Ações, Construir, Pesquisa, Planeta), prévia pontilhada, playback do intervalo T_turn com opção de pular, resultado, salvamento automático no início do turno do jogador | `scripts/presentation/`, `scenes/` |
 | Arquétipos | 6 especializações planetárias (Industrial, Energética, Bélica, Fortificada, Científica, Logística) com modificadores aditivos limitados, estruturas iniciais, estrutura exclusiva com habilidade e vieses de IA | `faction_archetype.gd`, `data/definitions/factions/` |
 | Eventos | Eventos dinâmicos com aviso prévio (erupção solar, tempestade iônica, chuva de meteoros), sorteados por fluxo RNG salvo e sempre simétricos | `dynamic_event_definition.gd`, `match_session.gd` |
 | Testes | 64 testes headless (conteúdo, órbitas, física, turnos, combate, economia, save, IA, determinismo, arquétipos, arsenal, interceptação, eventos, rendição) | `tests/` |
@@ -65,9 +65,9 @@ Todos ficam em `data/scenarios/duel_two_planets.tres` e nas definições de cont
 | Parâmetro | Valor inicial |
 |---|---|
 | G interno / massa da estrela / raio | 1,0 / 5 400 000 UM / 110 UW (anã vermelha 4 000 000 / 85; branca 6 900 000 / 125) |
-| Terra Nova: órbita, período, massa, raio | 430 UW, 90 s, 30 000 UM, 26 UW |
-| Kharon: órbita, período, massa, raio | 760 UW, 150 s, 40 000 UM, 32 UW |
-| Região de combate | raio de 1 850 UW |
+| Terra Nova: órbita, período, massa, raio | 600 UW, 90 s, 30 000 UM, 26 UW |
+| Kharon: órbita, período, massa, raio | 1 065 UW, 150 s, 40 000 UM, 32 UW |
+| Região de combate | raio de 2 600 UW |
 | T_turn | 120 ticks (2 s) |
 | Canhão cinético | 25 de dano, 8 Energia + 4 Metal, 70–240 UW/s, vida útil de 15 s, até 3 projéteis ativos por lado, dispersão ±1,0° |
 | Slots / Cristal inicial | 6 por planeta / 10 |
@@ -405,6 +405,16 @@ Novo modo `mode.free_combat` ("Combate livre"), escolhido no campo **Modo** da e
 - **Sem objetivos secundários.** Economia, obras, reparos, pesquisa e eventos seguem normais.
 
 Campos novos em `MatchModeDefinition`: `free_fire` e `full_arsenal`. Os testes (3) verificam as cinco armas e todas as munições, o disparo sem gasto e uma partida IA × IA com 3 participantes.
+
+## 10.2 Câmera fixa, HUD de toque e órbitas maiores
+
+![Partida com câmera fixa](img/camera_fixa.png)
+
+- **Câmera fixa em ¾ (56°).** Não gira nem inclina mais: saíram os botões *Gira/Alto/Baixo/¾*, o giro com dois dedos e o botão direito do mouse. Ao abrir a partida, a câmera enquadra o sistema inteiro, descontando os painéis da HUD.
+- **Mover e aproximar.** Um dedo arrastado em área vazia move a vista pelo sistema. A pinça (ou a roda do mouse) aproxima até 30% do enquadramento total e não afasta além dele. Quanto mais longe, menos a vista se desloca, para nunca sair do sistema. O botão **Ver sistema**, na barra superior, volta ao enquadramento total. Arrastar a partir do próprio planeta continua sendo a mira.
+- **Sem caixas de texto no sistema.** Nomes de planetas e arquétipos, "neutro", nomes de corpos menores e postos, e ETA das naves saíram da vista 3D (continuam nas abas **Frota**, **Planeta** e **Placar**). Cada planeta tem agora um anel na cor do participante (você em verde, cada inimigo num tom próprio, as mesmas cores dos nomes no painel) e duas barras finas: núcleo e escudo. O seu planeta tem anel mais grosso e um triângulo acima. Os planetas neutros têm anel cinza, e os eliminados, anel cinza riscado. Só os números de dano e o aviso de interceptação aparecem por um instante.
+- **HUD para o polegar.** O painel direito ficou mais largo (378 px). As abas medem 52 px de altura; DISPARAR, 78; armas, munições, construções, pesquisas e naves, 52 a 62. Os sliders de ângulo e potência têm trilho grosso, alça de 34 px e botões **−** e **+** de 50 px (segurar repete o passo de 1° ou 1%). A barra de rolagem do painel ficou larga.
+- **Órbitas cerca de 40% mais afastadas da estrela,** com o mesmo período de jogo: Terra Nova a 600 UW e Kharon a 1 065 UW. Cinturão a ~835 UW, planetoide a 1 435, tempestade com Thalassa a 625 e Glacies a 1 100, região de 2 600 UW. O gerador procedural (`REFERENCE_RADIUS_UW` 600) passa a sortear a órbita interna em 530–680 e a externa a +355–565. A customizada começa em 530–615, com intervalos de 245–300. As naves ficaram mais rápidas (sonda 490, extrator 380 UW por rodada), e a IA estima tiros longos até 900 ticks.
 
 ## 11. Pendências conhecidas
 
