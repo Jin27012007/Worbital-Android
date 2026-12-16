@@ -104,6 +104,8 @@ static func fire_costs(catalog: ContentCatalog, state: MatchState, planet: Plane
 		energy = apply_pct(energy, mod(catalog, state, planet, FactionArchetype.MOD_ACTIVE_ENERGY))
 	if metal > 0 and ready_ability(catalog, planet, StructureDefinition.ABILITY_FREE_SHOT_METAL, state.round_number) != null:
 		metal = 0
+	if state.is_solar_fury():
+		metal = 0  # fúria solar: a estrela alimenta as armas, só a Energia paga o disparo
 	return {METAL: metal, ENERGY: energy}
 
 

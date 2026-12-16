@@ -42,6 +42,13 @@ var ai_coalition: bool = false
 ## Poços gravitacionais abertos por projetores de singularidade:
 ## {position: [x, y], mass_um, owner, start_round, end_round} (somente primitivos).
 var gravity_wells: Array = []
+## Relógio da partida (tempo de jogo, ms) e limite: ao estourar, a estrela entra em fúria solar
+## (mata-mata: defesas desligadas, Energia abundante). A fúria é fixada numa rodada para o resto ser
+## determinístico: o relógio só decide *quando* começa, no fim de um turno.
+const DEFAULT_CLOCK_LIMIT_MS: int = 20 * 60 * 1000
+var match_clock_ms: int = 0
+var clock_limit_ms: int = DEFAULT_CLOCK_LIMIT_MS
+var solar_fury_round: int = -1
 ## objective_id -> participant_id de quem cumpriu primeiro.
 var objectives_done: Dictionary = {}
 ## participant_id (String) -> {estatística: int} (somente primitivos).
@@ -67,6 +74,15 @@ func allocate_entity_id() -> StringName:
 	var id := StringName("ent_%06d" % next_entity_serial)
 	next_entity_serial += 1
 	return id
+
+
+## Fúria solar em vigor (a partir da rodada em que o relógio estourou).
+func is_solar_fury() -> bool:
+	return solar_fury_round >= 0 and round_number >= solar_fury_round
+
+
+func clock_remaining_ms() -> int:
+	return maxi(0, clock_limit_ms - match_clock_ms) if clock_limit_ms > 0 else -1
 
 
 func is_finished() -> bool:

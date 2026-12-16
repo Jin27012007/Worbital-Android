@@ -25,6 +25,7 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 	s.mode_id = StringName(options.get("mode_id", "mode.duel.classic"))
 	assert(catalog.mode(s.mode_id) != null, "modo inexistente")
 	s.ai_coalition = catalog.mode(s.mode_id).ai_coalition
+	s.clock_limit_ms = int(options.get("clock_limit_ms", MatchState.DEFAULT_CLOCK_LIMIT_MS))
 	s.root_seed = root_seed
 	s.turn_physics_ticks = scenario.turn_physics_ticks
 

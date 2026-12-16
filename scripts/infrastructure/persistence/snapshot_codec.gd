@@ -69,6 +69,7 @@ static func encode(state: MatchState, catalog: ContentCatalog) -> Dictionary:
 			"dynamic_events": dyn, "next_event_round": state.next_event_round,
 			"minor_bodies": bodies, "ships": ships, "diplomacy": state.diplomacy.to_dict(),
 			"mode_id": String(state.mode_id), "arena_seed": state.arena_seed, "ai_coalition": state.ai_coalition, "gravity_wells": state.gravity_wells.duplicate(true),
+			"match_clock_ms": state.match_clock_ms, "clock_limit_ms": state.clock_limit_ms, "solar_fury_round": state.solar_fury_round,
 			"objectives_done": state.objectives_done.duplicate(), "stats": state.stats.duplicate(true),
 			"processed_commands": processed, "processed_command_order": order,
 			"result": state.result.to_dict() if state.result != null else null,
@@ -136,6 +137,9 @@ static func decode(d: Dictionary, result: ValidationResult) -> MatchState:
 	s.mode_id = StringName(md["mode_id"])
 	s.arena_seed = int(md["arena_seed"])
 	s.ai_coalition = bool(md.get("ai_coalition", false))
+	s.match_clock_ms = int(md.get("match_clock_ms", 0))
+	s.clock_limit_ms = int(md.get("clock_limit_ms", MatchState.DEFAULT_CLOCK_LIMIT_MS))
+	s.solar_fury_round = int(md.get("solar_fury_round", -1))
 	for w in md.get("gravity_wells", []) as Array:
 		var wd: Dictionary = (w as Dictionary).duplicate(true)
 		for k in ["start_round", "end_round"]:

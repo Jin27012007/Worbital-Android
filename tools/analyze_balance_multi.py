@@ -31,6 +31,12 @@ for kind, rs in sorted(by_kind.items()):
           % (kind, len(rs), sum(rounds) / len(rounds), rounds[0], rounds[-1], sum(r["ms"] for r in rs) / len(rs) / 1000))
     print("  motivos:", dict(collections.Counter(r["reason"] for r in rs)))
     print("  rejeitados:", sum(r["rejected"] for r in rs))
+    fury = [r for r in rs if r.get("fury_round", -1) >= 0]
+    if fury:
+        after = [r["rounds"] - r["fury_round"] for r in fury]
+        print("  fúria solar: %d/%d partidas · começou na rodada %.1f em média · fim %.1f rodadas depois · motivos %s"
+              % (len(fury), len(rs), sum(r["fury_round"] for r in fury) / len(fury), sum(after) / len(after),
+                 dict(collections.Counter(r["reason"] for r in fury))))
     seat = collections.Counter()
     for r in rs:
         for w in r["winners"]:

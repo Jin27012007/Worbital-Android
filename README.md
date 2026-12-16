@@ -15,15 +15,16 @@ Jogo original de estratégia espacial e artilharia orbital, planejado para Andro
   - Luas, asteroides e planetoide com postos de extração; sondas e extratores com rota e ETA.
   - Duelo clássico, por pontos, de controle, domínio econômico, sobrevivência contra coalizão de IAs e combate livre (disparos sem custo, sem limite de rodadas, progressão natural), com pontuação pública e objetivos secundários.
   - Turno de ataque em câmera lenta (0,35×, alternável); a IA decide aos poucos, sem congelar a tela.
+  - Relógio de 20 minutos em toda partida: ao zerar, a estrela entra em **fúria solar** (escudos, antiaéreo, iscas e reparo de núcleo desligados, alianças desfeitas, Energia abundante, disparos sem Metal e dano crescente) e força o mata-mata.
   - Contramedidas (iscas, blindagem reativa, campo de dispersão, reparador automático), plataforma de defesa orbital, satélite de reconhecimento, lente gravitacional, corveta, cargueiro, mina orbital, fragata em cerco e interceptador em patrulha.
   - Multijogador local no mesmo aparelho (2 jogadores).
   - 9 eventos dinâmicos (incluindo anomalia gravitacional e cometa que curvam os disparos), trégua, comércio, alianças com vitória conjunta (3+ participantes) e pesquisa pausável.
   - Escaramuça customizável: 1 a 4 inimigos (todos contra todos) e até 7 planetas, com planetas neutros.
   - Arena procedural determinística por seed e campanha de 6 missões com escolha de rota e finais alternativos.
   - IA por utilidade com percepção de ameaças e 3 dificuldades.
-  - Save versionado (v3) com SHA-256 e backup; 139 testes automatizados headless.
-  - Simulador de balanceamento IA × IA em lote (`tests/tools/balance.gd`).
-  - Detalhes e decisões em [Implementação da Fatia Vertical](docs/IMPLEMENTACAO_FATIA_VERTICAL.md) (§9: balanceamento desta iteração; §10: partida customizada; §10.4: progressão, câmera lenta e sistemas novos; §10.5: fragatas, interceptadores, alianças e armas gravitacionais; §11.1: o que falta do planejamento).
+  - Save versionado (v3) com SHA-256 e backup; 146 testes automatizados headless.
+  - Simuladores de balanceamento IA × IA em lote (`tests/tools/balance.gd` para duelos, `tests/tools/balance_multi.gd` para 3–4 participantes, sobrevivência e combate livre).
+  - Detalhes e decisões em [Implementação da Fatia Vertical](docs/IMPLEMENTACAO_FATIA_VERTICAL.md) (§9: balanceamento desta iteração; §10: partida customizada; §10.4: progressão, câmera lenta e sistemas novos; §10.5: fragatas, interceptadores, alianças e armas gravitacionais; §10.6: balanceamento por simulação; §10.7: relógio e fúria solar; §11.1: o que falta do planejamento).
 - **Ainda não validado:** execução em aparelho Android real (a exportação exige SDK e templates instalados localmente) e balanceamento com pessoas (as simulações IA × IA estão em §9).
 - Visão do jogo e escopo conceitual documentados.
 - Sistemas de física planetária, dinâmica orbital, combate, economia, frotas, IA, diplomacia, eventos, campanha e geração procedural especificados.

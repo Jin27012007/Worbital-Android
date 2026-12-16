@@ -1,4 +1,7 @@
 extends SceneTree
+
+## Tempo de partida simulado por turno (mira + animação em câmera lenta), para o relógio de 20 min.
+const SIM_TURN_MS: int = 25000
 ## Balanceamento com N participantes (todos IA): todos contra todos com alianças, sobrevivência
 ## contra coalizão e combate livre longo (onde a árvore de pesquisa chega ao fim: fragatas,
 ## interceptadores e armas gravitacionais). Uma linha JSON por partida, métricas por participante.
@@ -70,6 +73,7 @@ func _play(job: Dictionary, index: int) -> Dictionary:
 				rejected += 1
 			if st.is_finished():
 				break
+		s.advance_clock(SIM_TURN_MS)  # relógio de 20 min: tempo médio estimado de um turno com animação
 		var d := SimpleAI.decide(s, actor.entity_id)
 		if not s.submit(GameCommand.create(st, actor.entity_id, d["command_type"], d["payload"], StringName("m_%d" % i))).accepted:
 			rejected += 1
@@ -158,7 +162,7 @@ func _metrics(job: Dictionary, s: MatchSession, archs: Dictionary, rejected: int
 		per[i]["score"] = st.participants[i].score_total()
 		per[i]["core"] = st.home_planet(st.participants[i].entity_id).combat.core
 		per[i]["human_kind"] = not st.participants[i].is_ai()
-	return {"kind": job["kind"], "mode": job["mode"], "n": n, "seed": job["seed"], "rounds": st.round_number, "turns": st.turn_number,
+	return {"kind": job["kind"], "mode": job["mode"], "n": n, "seed": job["seed"], "rounds": st.round_number, "fury_round": st.solar_fury_round, "turns": st.turn_number,
 		"reason": reason, "winners": winners, "rejected": rejected, "alliances": alliances, "alliances_broken": broken,
 		"alliance_proposals": proposals, "ships_lost": ships_lost, "per": per,
 		"alliances_end": st.diplomacy.alliances.size()}

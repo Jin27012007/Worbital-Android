@@ -23,6 +23,7 @@ signal speed_toggle_requested
 signal research_pause_requested
 
 var top_label: Label
+var clock_label: Label
 var res_label: RichTextLabel
 var status_label: RichTextLabel
 var preview_label: Label
@@ -122,9 +123,14 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	var top := HBoxContainer.new()
 	top_panel.add_child(top)
 	top_label = Label.new()
-	top_label.custom_minimum_size = Vector2(230, 0)
+	top_label.custom_minimum_size = Vector2(200, 0)
 	top_label.add_theme_font_size_override("font_size", 18)
 	top.add_child(top_label)
+	clock_label = Label.new()
+	clock_label.custom_minimum_size = Vector2(0, 0)
+	clock_label.add_theme_font_size_override("font_size", 18)
+	clock_label.tooltip_text = "Relógio da partida: ao zerar, a estrela entra em fúria solar"
+	top.add_child(clock_label)
 	res_label = RichTextLabel.new()
 	res_label.bbcode_enabled = true
 	res_label.fit_content = true
@@ -715,3 +721,19 @@ func _process(delta: float) -> void:
 	if _toast_time > 0.0:
 		_toast_time -= delta
 		toast_label.modulate.a = clampf(_toast_time, 0.0, 1.0)
+
+
+## Relógio da partida no topo: contagem regressiva; nos 2 minutos finais em laranja; zerado, fúria solar.
+func set_clock(remaining_ms: int, fury: bool, blink: bool) -> void:
+	if fury:
+		clock_label.text = "FÚRIA SOLAR"
+		clock_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.2) if blink else Color(1.0, 0.75, 0.3))
+		return
+	if remaining_ms < 0:
+		clock_label.text = ""
+		return
+	@warning_ignore("integer_division")
+	var secs := (remaining_ms + 999) / 1000
+	@warning_ignore("integer_division")
+	clock_label.text = "Tempo %02d:%02d" % [secs / 60, secs % 60]
+	clock_label.add_theme_color_override("font_color", Color(1.0, 0.6, 0.25) if secs <= 120 else Color(0.85, 0.9, 1.0))

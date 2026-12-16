@@ -1,4 +1,7 @@
 extends SceneTree
+
+## Tempo de partida simulado por turno (mira + animação em câmera lenta), para o relógio de 20 min.
+const SIM_TURN_MS: int = 25000
 ## Simulação de balanceamento: partidas IA × IA em lote, uma linha JSON por partida.
 ## Uso: godot --headless --path . -s res://tests/tools/balance.gd -- <saida.jsonl> <shard> <shards> <seeds> [conjunto]
 ## Conjuntos: "matrix" (arquétipo × arquétipo no duelo clássico) e "modes" (mapas e modos).
@@ -87,6 +90,7 @@ func _play(job: Dictionary) -> Dictionary:
 			actions[idx][String(fd["command_type"])] = int(actions[idx].get(String(fd["command_type"]), 0)) + 1
 			if st.is_finished():
 				break
+		s.advance_clock(SIM_TURN_MS)  # relógio de 20 min: tempo médio estimado de um turno com animação
 		var d := SimpleAI.decide(s, actor.entity_id)
 		var res := s.submit(GameCommand.create(st, actor.entity_id, d["command_type"], d["payload"], StringName("b_%d" % i)))
 		if not res.accepted:
@@ -164,7 +168,7 @@ func _play(job: Dictionary) -> Dictionary:
 		winner = st.participants.find(st.get_participant(st.result.winner_participant_id))
 	return {"scenario": job["scenario"], "mode": job["mode"], "arena": job["arena"], "seed": job["seed"],
 		"a": String(job["a"]).get_slice(".", 2), "b": String(job["b"]).get_slice(".", 2),
-		"swap": swap, "winner": winner, "reason": reason, "rounds": st.round_number,
+		"swap": swap, "winner": winner, "reason": reason, "rounds": st.round_number, "fury_round": st.solar_fury_round,
 		"core": [st.get_planet(homes[0]).combat.core, st.get_planet(homes[1]).combat.core],
 		"shots": shots, "hits": hits_enemy, "self": hits_self, "body": hits_body, "star": hits_star, "lost": lost,
 		"intercepted": intercepted, "core_dmg": core_dmg, "struct_dmg": struct_dmg, "destroyed": destroyed,

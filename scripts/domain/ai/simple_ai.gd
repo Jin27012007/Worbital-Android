@@ -46,7 +46,9 @@ static func rank_enemies(session: MatchSession, participant_id: StringName) -> A
 		var p := state.get_planet(e.home_planet_id)
 		var d := here.distance_to(state.planet_position(p.entity_id, state.simulation_tick))
 		var frac := float(p.combat.core) / float(maxi(p.combat.core_max, 1))
-		scored.append([d * (0.55 + 0.45 * frac), e.turn_order_index, e])
+		# Fúria solar: mata-mata, acabar com o mais avariado vale mais que a distância.
+		var w := (0.25 + 0.75 * frac) if state.is_solar_fury() else (0.55 + 0.45 * frac)
+		scored.append([d * w, e.turn_order_index, e])
 	scored.sort_custom(func(x, y): return x[0] < y[0] if x[0] != y[0] else x[1] < y[1])
 	var out: Array[ParticipantState] = []
 	for row in scored:
@@ -85,6 +87,8 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 	# Coalizão da sobrevivência: relógio curto e alvo único; investimento longo (renovação, laboratório extra,
 	# pesquisa acima do disparo) só atrasa o cerco.
 	var coalition := mode != null and mode.victory_kind == MatchModeDefinition.VICTORY_SURVIVAL and me.is_ai()
+	# Fúria solar (relógio estourado): mata-mata. Sem escudo nem reparo, investir não paga mais; atirar paga.
+	var fury := state.is_solar_fury()
 	# Percepção (IA_E_FACOES Fase 0): ameaças em voo previstas com o mesmo horizonte do jogador.
 	var threats := assess_threats(session, participant_id)
 	var interceptable_threats := 0
@@ -111,7 +115,7 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 	var best_owned_damage := 0
 	var owned_classes := {}
 	for w in state.weapons_of_planet(planet.entity_id):
-		best_owned_damage = maxi(best_owned_damage, _expected_damage(catalog.weapon(w.definition_id)))
+		best_owned_damage = maxi(best_owned_damage, _expected_damage(catalog.weapon(w.definition_id), enemy_charges > 0))
 		owned_classes[catalog.weapon(w.definition_id).weapon_class] = true
 	var truce := state.diplomacy.truce_active(state.round_number)
 	# Alvo secundário: posto inimigo no planetoide (controle) ou o mais valioso (pontos).
@@ -187,9 +191,9 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 	# --- Renovação: com os slots cheios, a pesquisa só vira poder trocando a arma mais fraca (ou o laboratório
 	# extra, já no fim da partida) pela arma nova ou pela doca de um casco já pesquisado.
 	# (Em duelo há dano quase toda rodada: o critério é a saúde do núcleo, não a pressão.)
-	if not coalition and planet.free_slot_index() < 0 and state.round_number > OPENING_ROUNDS + 4 \
+	if not coalition and not fury and planet.free_slot_index() < 0 and state.round_number > OPENING_ROUNDS + 4 \
 			and float(planet.combat.core) >= 0.5 * float(planet.combat.core_max):
-		var renew := _renovation(session, planet, best_owned_damage, owned_classes, profile.energy_reserve)
+		var renew := _renovation(session, planet, best_owned_damage, owned_classes, profile.energy_reserve, enemy_charges > 0)
 		if not renew.is_empty():
 			candidates.append(Candidate.new(GameCommand.RECYCLE, {"planet_id": String(planet.entity_id), "structure_id": String(renew[0])},
 				profile.weight_fire_hit * 1.35, "reciclar %s para abrir espaço a %s" % [renew[1], renew[2]]))
@@ -276,7 +280,7 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 				continue
 			if not String(udef.required_technology_id).is_empty() and not planet.research.has_completed(udef.required_technology_id):
 				continue
-			unlocked.append([_expected_damage(catalog.weapon(udef.grants_weapon_id)), String(sid)])
+			unlocked.append([_expected_damage(catalog.weapon(udef.grants_weapon_id), enemy_charges > 0), String(sid)])
 		unlocked.sort_custom(func(x, y): return x[0] > y[0] if x[0] != y[0] else x[1] < y[1])
 		for row in unlocked:
 			order.append(StringName(row[1]))
@@ -297,7 +301,7 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 		for sid in order:
 			var sdef := catalog.structure(sid)
 			rank += 1
-			if sdef == null:
+			if sdef == null or (fury and not sdef.is_weapon()):
 				continue
 			var costs := EconomyRules.structure_costs(catalog, state, planet, sdef)
 			if energy - int(costs.get(EconomyRules.ENERGY, 0)) < profile.energy_reserve and not (sdef.is_weapon() and not has_weapon):
@@ -309,7 +313,7 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 				var owned := state.weapons_of_planet(planet.entity_id).size()
 				# Arma nova = mais dano, ou uma classe que ainda não tem (energia, míssil...): diversifica o arsenal.
 				var upgrade := planet.count_structure(sid) == 0 \
-					and (_expected_damage(catalog.weapon(sdef.grants_weapon_id)) > best_owned_damage or not owned_classes.has(catalog.weapon(sdef.grants_weapon_id).weapon_class))
+					and (_expected_damage(catalog.weapon(sdef.grants_weapon_id), enemy_charges > 0) > best_owned_damage or not owned_classes.has(catalog.weapon(sdef.grants_weapon_id).weapon_class))
 				if not has_weapon:
 					w = 3.0
 					why = "sem arma instalada: construir %s" % sid
@@ -317,7 +321,7 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 					if not String(sdef.required_technology_id).is_empty() and planet.research.has_completed(sdef.required_technology_id):
 						pending_upgrade = true
 					# Entre duas novas, a de salva maior (senão a recém-reciclada voltaria por ser "classe nova").
-					w = 2.5 + 0.1 * float(owned == 1) + 0.006 * float(_expected_damage(catalog.weapon(sdef.grants_weapon_id)))
+					w = 2.5 + 0.1 * float(owned == 1) + 0.006 * float(_expected_damage(catalog.weapon(sdef.grants_weapon_id), enemy_charges > 0))
 					why = "nova arma liberada pela pesquisa: construir %s" % sid
 					priority = true
 				elif owned >= 2:
@@ -367,7 +371,7 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 				maxf(profile.weight_build * w, profile.weight_fire_hit * 1.15 + profile.weight_build * w * 0.25) if priority else profile.weight_build * w, why))
 
 	# --- Pesquisa: ordem do arquétipo; sob pressão, defesa primeiro.
-	if String(planet.research.active_technology_id).is_empty():
+	if String(planet.research.active_technology_id).is_empty() and not fury:
 		var techs: Array[StringName] = []
 		if archetype != null:
 			for tid in archetype.ai_research_bias:
@@ -727,7 +731,7 @@ static func _has_combat_hull(planet: PlanetState) -> bool:
 
 ## Troca que vale a pena com os slots cheios: [id da estrutura a reciclar, o que ela é, o que entra no lugar],
 ## ou vazio. Só propõe quando a substituta já está liberada e paga, para não abrir um buraco à toa.
-static func _renovation(session: MatchSession, planet: PlanetState, best_owned_damage: int, owned_classes: Dictionary, reserve: int) -> Array:
+static func _renovation(session: MatchSession, planet: PlanetState, best_owned_damage: int, owned_classes: Dictionary, reserve: int, enemy_aa: bool = false) -> Array:
 	var catalog := session.catalog
 	var state := session.state
 	var want: StringName = &""
@@ -740,13 +744,13 @@ static func _renovation(session: MatchSession, planet: PlanetState, best_owned_d
 				or not planet.research.has_completed(udef.required_technology_id):
 			continue
 		var wdef := catalog.weapon(udef.grants_weapon_id)
-		if _expected_damage(wdef) <= best_owned_damage and owned_classes.has(wdef.weapon_class):
+		if _expected_damage(wdef, enemy_aa) <= best_owned_damage and owned_classes.has(wdef.weapon_class):
 			continue
 		if not _buildable_now(session, planet, udef, reserve):
 			continue
-		if _expected_damage(wdef) > want_damage:
+		if _expected_damage(wdef, enemy_aa) > want_damage:
 			want = sid
-			want_damage = _expected_damage(wdef)
+			want_damage = _expected_damage(wdef, enemy_aa)
 	if want == &"" and not planet.has_structure(&"structure.orbital_dock") and _has_combat_hull(planet):
 		var dock := catalog.structure(&"structure.orbital_dock")
 		if dock != null and _buildable_now(session, planet, dock, reserve):
@@ -779,7 +783,7 @@ static func _renovation(session: MatchSession, planet: PlanetState, best_owned_d
 			var st := planet.get_structure(w.structure_id)
 			if st == null or not st.is_complete() or not catalog.structure(st.definition_id).recyclable:
 				continue
-			var dmg := _expected_damage(catalog.weapon(w.definition_id))
+			var dmg := _expected_damage(catalog.weapon(w.definition_id), enemy_aa)
 			if want.begins_with("structure.weapon.") and dmg * 5 > want_damage * 4:
 				continue  # a nova precisa ser ao menos 25% mais forte que a substituída
 			if dmg < worst:
@@ -805,5 +809,9 @@ static func _buildable_now(session: MatchSession, planet: PlanetState, sdef: Str
 
 ## Dano esperado de uma salva para comparar armas: a dispersão maior erra mais (morteiro de 34 com 3° rende
 ## menos que o canhão de 25 com 1°), então trocar uma pela outra não seria progresso.
-static func _expected_damage(wdef: WeaponDefinition) -> int:
-	return int(round(float(wdef.salvo_damage()) / (0.75 + 0.25 * wdef.dispersion_deg)))
+## Contra antiaéreo, foguetes e mísseis (interceptáveis) rendem 60%: o enxame deixa de parecer a melhor arma.
+static func _expected_damage(wdef: WeaponDefinition, enemy_aa: bool = false) -> int:
+	var d := float(wdef.salvo_damage()) / (0.75 + 0.25 * wdef.dispersion_deg)
+	if enemy_aa and wdef.interceptable:
+		d *= 0.6
+	return int(round(d))

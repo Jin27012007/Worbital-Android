@@ -447,6 +447,7 @@ const TABLE: Dictionary = {
 	"ERR_INSUFFICIENT_RESOURCE": "recursos insuficientes",
 	"ERR_OUT_OF_RANGE": "fora de alcance",
 	"ERR_COOLDOWN": "em recarga",
+	"ERR_SOLAR_FURY": "bloqueado pela fúria solar",
 	"ERR_ACTION_BUDGET_EXHAUSTED": "ação já usada",
 	"ERR_LIMIT_REACHED": "limite atingido",
 	"ERR_MATCH_FINISHED": "partida encerrada",

@@ -122,6 +122,50 @@ func available_ammo(weapon_id: StringName) -> Array[StringName]:
 	return out
 
 
+## Fúria solar (relógio estourado): Energia extra por rodada para cada planeta.
+const SOLAR_FURY_ENERGY_PER_ROUND: int = 60
+const SOLAR_FURY_BASE_DAMAGE_MULT: float = 1.5
+const SOLAR_FURY_DAMAGE_STEP: float = 0.5
+const SOLAR_FURY_MAX_DAMAGE_MULT: float = 4.0
+
+
+## Avança o relógio da partida (tempo real de jogo, chamado pela apresentação ou pelo simulador).
+## Não muda a simulação por si: a fúria começa no próximo fim de turno (_check_solar_fury).
+func advance_clock(ms: int) -> void:
+	if state.is_finished() or ms <= 0:
+		return
+	state.match_clock_ms += ms
+
+
+## Fúria solar: a tempestade supercarrega os projéteis, e mais a cada rodada (×1,5 e +0,5 por rodada, até ×4).
+func solar_fury_damage_mult() -> float:
+	if not state.is_solar_fury():
+		return 1.0
+	return minf(SOLAR_FURY_MAX_DAMAGE_MULT, SOLAR_FURY_BASE_DAMAGE_MULT + SOLAR_FURY_DAMAGE_STEP * float(state.round_number - state.solar_fury_round))
+
+
+func _check_solar_fury() -> void:
+	if state.solar_fury_round >= 0 or state.clock_limit_ms <= 0 or state.match_clock_ms < state.clock_limit_ms:
+		return
+	state.solar_fury_round = state.round_number
+	# Tempestades solares: escudos caem, antiaéreo e iscas desligam e as alianças se desfazem.
+	for planet: PlanetState in _sorted_planets():
+		planet.combat.shield = 0
+		planet.combat.intercept_charges = 0
+		planet.combat.decoy_charges = 0
+	var broken := state.diplomacy.alliances.size()
+	state.diplomacy.alliances.clear()
+	if state.diplomacy.has_pending() and StringName(state.diplomacy.pending_kind) != DiplomacyState.PROPOSAL_TRADE:
+		state.diplomacy.pending_kind = &""
+		state.diplomacy.pending_from = &""
+		state.diplomacy.pending_to = &""
+		state.diplomacy.pending_terms = {}
+	if state.diplomacy.relation == DiplomacyState.RELATION_TRUCE:
+		state.diplomacy.relation = DiplomacyState.RELATION_WAR
+	_emit(&"star.solar_fury_started", &"", &"", {"round": state.round_number, "clock_ms": state.match_clock_ms,
+		"alliances_broken": broken})
+
+
 func max_rounds() -> int:
 	return mode.max_rounds if mode != null and mode.max_rounds > 0 else scenario.max_rounds
 
@@ -383,6 +427,8 @@ func _validate_domain(cmd: GameCommand) -> StringName:
 				return &"ERR_REQUIREMENT_NOT_MET"  # trégua bilateral só no duelo
 			if StringName(p["kind"]) != DiplomacyState.PROPOSAL_TRUCE:
 				return &"ERR_INVALID_PAYLOAD"
+			if state.is_solar_fury():
+				return &"ERR_SOLAR_FURY"
 			if d.has_pending() or d.relation != DiplomacyState.RELATION_WAR:
 				return &"ERR_REQUIREMENT_NOT_MET"
 			if state.round_number < d.next_proposal_round:
@@ -455,6 +501,8 @@ func _validate_domain(cmd: GameCommand) -> StringName:
 				return &""
 			if planet.combat.core <= 0 or planet.combat.core >= planet.combat.core_max:
 				return &"ERR_REQUIREMENT_NOT_MET"
+			if state.is_solar_fury():
+				return &"ERR_SOLAR_FURY"  # mata-mata: sem reparo de núcleo
 			if state.round_number < planet.combat.repair_ready_round:
 				return &"ERR_COOLDOWN"
 			if EconomyRules.repair_amount_for(catalog, state, planet, scenario) <= 0:
@@ -825,6 +873,8 @@ func _make_projectile(planet_id: StringName, wdef: WeaponDefinition, angle_rad: 
 	proj.spawn_tick = state.simulation_tick
 	proj.lifetime_ticks = wdef.projectile_lifetime_ticks
 	proj.damage = CombatRules.projectile_damage(wdef, planet.research, catalog, ammo)
+	if state.is_solar_fury():
+		proj.damage = int(round(float(proj.damage) * solar_fury_damage_mult()))
 	proj.damage_type = CombatRules.damage_type_of(wdef, ammo)
 	proj.drag_factor = wdef.drag_factor
 	proj.shield_bypass_pct = wdef.shield_bypass_pct
@@ -1236,6 +1286,7 @@ func _end_turn() -> void:
 		d.pending_to = &""
 		d.pending_terms = {}
 	_emit(&"turn.ended", ending.entity_id, &"", {})
+	_check_solar_fury()
 	# Pula eliminados antes de decidir se a rodada fecha: se o último da ordem saiu, a rodada
 	# precisa fechar ao passar por ele (senão a vez volta ao primeiro e a rodada nunca termina).
 	var next := state.active_participant_index + 1
@@ -1302,6 +1353,12 @@ func _round_upkeep() -> void:
 		if owner != null:
 			@warning_ignore("integer_division")
 			owner.add_score(ScoreRules.ECONOMY, total / ScoreRules.ECONOMY_DIVISOR)
+	# 2b. Fúria solar: a tempestade carrega os planetas de Energia.
+	if state.is_solar_fury():
+		for planet: PlanetState in planets:
+			var surge := planet.wallet.credit(EconomyRules.ENERGY, SOLAR_FURY_ENERGY_PER_ROUND)
+			planet.combat.shield = 0
+			_emit(&"economy.solar_surge", planet.entity_id, &"", {"amount": surge})
 	# 3. Habilidades periódicas: Banco de Capacitores libera Energia.
 	for planet: PlanetState in planets:
 		var bank := EconomyRules.ready_ability(catalog, planet, StructureDefinition.ABILITY_ENERGY_RELEASE, state.round_number)
@@ -1313,7 +1370,7 @@ func _round_upkeep() -> void:
 	for planet: PlanetState in planets:
 		var c := planet.combat
 		if CombatRules.shield_recharge_eligible(c, state.round_number) and not EconomyRules.shield_recharge_blocked(catalog, state, planet) \
-				and not is_emp_active(planet):
+				and not is_emp_active(planet) and not state.is_solar_fury():
 			var cost := EconomyRules.shield_recharge_cost(catalog, state, planet, scenario)
 			if planet.wallet.can_afford(cost):
 				planet.wallet.debit(cost)
@@ -1363,6 +1420,9 @@ func _round_upkeep() -> void:
 	for planet: PlanetState in planets:
 		planet.combat.intercept_charges = EconomyRules.intercept_charges_for(catalog, planet) + patrol_count(planet)
 		planet.combat.decoy_charges = EconomyRules.decoy_charges_for(catalog, planet)
+		if state.is_solar_fury():
+			planet.combat.intercept_charges = 0
+			planet.combat.decoy_charges = 0
 	# 8. Controle territorial (postos mantidos) e pontuação de território.
 	for body in state.minor_bodies:
 		if body.is_claimed():
@@ -1848,6 +1908,8 @@ func alliance_block_reason(from: StringName, to: StringName, on_accept: bool = f
 	var d := state.diplomacy
 	if not state.is_multi() or state.ai_coalition:
 		return &"ERR_REQUIREMENT_NOT_MET"
+	if state.is_solar_fury():
+		return &"ERR_SOLAR_FURY"
 	var other := state.get_participant(to)
 	if other == null or other.is_eliminated or to == from:
 		return &"ERR_INVALID_TARGET"

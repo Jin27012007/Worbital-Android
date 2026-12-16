@@ -85,6 +85,13 @@ var _time: float = 0.0
 
 var _touches: Dictionary = {}
 var _aiming_touch: int = -1
+var _star_mat: StandardMaterial3D
+var _star_core: Color = Color.WHITE
+var _star_glow: Sprite3D
+var _star_glow_color: Color = Color.WHITE
+var _star_glow_px: float = 0.01
+var _star_light: OmniLight3D
+var _flare_rings: Array[MeshInstance3D] = []
 var _pinch_start_dist: float = 0.0
 var _pinch_start_zoom: float = 14.0
 var _fit_dist: float = 14.0
@@ -194,6 +201,8 @@ func _build_static() -> void:
 	star.material_override = smat
 	star.position = w3(s.star.position_uw)
 	add_child(star)
+	_star_mat = smat
+	_star_core = sdef.core_color
 	var glow := Sprite3D.new()
 	var grad := Gradient.new()
 	grad.set_color(0, Color(1, 1, 1, 0.9))
@@ -212,6 +221,29 @@ func _build_static() -> void:
 	glow.pixel_size = s.star.radius_uw * S * 4.0 / 128.0
 	glow.position = star.position
 	add_child(glow)
+	_star_glow = glow
+	_star_glow_color = sdef.glow_color
+	_star_glow_px = glow.pixel_size
+	# Fúria solar: anéis de plasma que se expandem da estrela (ocultos até o relógio estourar).
+	for i in 3:
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.96
+		tm.outer_radius = 1.0
+		tm.rings = 64
+		tm.ring_segments = 6
+		ring.mesh = tm
+		var rmat := StandardMaterial3D.new()
+		rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rmat.albedo_color = Color(1.0, 0.45, 0.15, 0.0)
+		rmat.emission_enabled = true
+		rmat.emission = Color(1.0, 0.4, 0.1)
+		ring.material_override = rmat
+		ring.position = star.position
+		ring.visible = false
+		add_child(ring)
+		_flare_rings.append(ring)
 	var light := OmniLight3D.new()
 	light.position = star.position
 	light.light_color = sdef.core_color.lerp(Color.WHITE, 0.6)
@@ -219,6 +251,7 @@ func _build_static() -> void:
 	light.omni_range = 60.0
 	light.omni_attenuation = 0.4
 	add_child(light)
+	_star_light = light
 
 	# Órbitas e região válida
 	var im := ImmediateMesh.new()
@@ -587,6 +620,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	if session == null:
 		return
+	_update_solar_fury()
 	# Planetas
 	for p in session.state.planets:
 		var nodes: Dictionary = _planet_nodes.get(p.entity_id, {})
@@ -954,3 +988,36 @@ func _update_aim_from_screen(screen_pos: Vector2) -> void:
 	aim_angle = d.angle()
 	aim_power = clampf(screen_d.length() / AIM_MAX_DRAG_PX, 0.0, 1.0)
 	aim_changed.emit(aim_angle, aim_power)
+
+
+## Fúria solar: a estrela pulsa vermelho-alaranjada e solta anéis de plasma em direção às órbitas.
+func _update_solar_fury() -> void:
+	if _star_glow == null:
+		return
+	var fury := session.state.is_solar_fury()
+	if not fury:
+		if _flare_rings.size() > 0 and _flare_rings[0].visible:
+			_star_glow.modulate = _star_glow_color
+			_star_glow.pixel_size = _star_glow_px
+			_star_mat.emission = _star_core
+			_star_mat.emission_energy_multiplier = 2.0
+			_star_light.light_color = _star_core.lerp(Color.WHITE, 0.6)
+			for r in _flare_rings:
+				r.visible = false
+		return
+	var pulse := 0.5 + 0.5 * sin(_time * 5.0)
+	var hot := Color(1.0, 0.42, 0.12)
+	_star_glow.modulate = hot.lerp(Color(1.0, 0.8, 0.3), pulse * 0.4)
+	_star_glow.pixel_size = _star_glow_px * (1.7 + 0.35 * pulse)
+	_star_mat.emission = hot
+	_star_mat.emission_energy_multiplier = 3.0 + 2.0 * pulse
+	_star_light.light_color = hot.lerp(Color.WHITE, 0.3)
+	var star_r := session.state.star.radius_uw * S
+	var reach := star_r * 9.0
+	for i in _flare_rings.size():
+		var r := _flare_rings[i]
+		var phase := fmod(_time * 0.45 + float(i) / float(_flare_rings.size()), 1.0)
+		var radius := lerpf(star_r * 1.1, reach, phase)
+		r.visible = true
+		r.scale = Vector3(radius, radius * 0.6, radius)
+		(r.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.45, 0.15, 0.55 * (1.0 - phase))

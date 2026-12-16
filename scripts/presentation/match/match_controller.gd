@@ -30,6 +30,7 @@ var _ammo_id: StringName = &""
 var _result_shown: bool = false
 var _surrender_armed_until: float = -1.0
 var _clock: float = 0.0
+var _match_ms_frac: float = 0.0
 var _planner: AIPlanner = null
 ## Multijogador local: o "humano" da interface troca a cada turno de pessoa.
 var _hotseat: bool = false
@@ -142,6 +143,14 @@ func _enter_next_mode() -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	# Relógio de 20 min: conta o tempo real de partida (mira, animação e turno da IA).
+	if session != null and mode != Mode.FINISHED:
+		_match_ms_frac += delta * 1000.0
+		var whole := int(_match_ms_frac)
+		if whole > 0:
+			_match_ms_frac -= float(whole)
+			session.advance_clock(whole)
+		hud.set_clock(session.state.clock_remaining_ms(), session.state.is_solar_fury(), int(_clock * 2.0) % 2 == 0)
 	if _surrender_armed_until > 0.0 and _clock > _surrender_armed_until:
 		_surrender_armed_until = -1.0
 		hud.surrender_btn.text = "Render-se"
@@ -1230,6 +1239,11 @@ func _log_event(e: DomainEvent) -> void:
 			_append_log("Nave avariada: casco %d" % int(e.payload["hull"]))
 		&"combat.gravity_well_opened":
 			_append_log("[color=#c9f]Poço gravitacional aberto: ativo nas rodadas %d–%d[/color]" % [int(e.payload["start_round"]), int(e.payload["end_round"])])
+		&"star.solar_fury_started":
+			var broke := int(e.payload.get("alliances_broken", 0))
+			_append_log("[color=#f84][b]FÚRIA SOLAR[/b]: o relógio acabou. Escudos, antiaéreo, iscas e reparo de núcleo desligados; disparos sem Metal, +%d de Energia por rodada e dano ×1,5 e +0,5 a cada rodada (até ×4)%s[/color]"
+				% [MatchSession.SOLAR_FURY_ENERGY_PER_ROUND, (" · %d aliança(s) desfeita(s)" % broke) if broke > 0 else ""])
+			hud.toast("FÚRIA SOLAR! Defesas desligadas: mata-mata")
 		&"diplomacy.alliance_formed":
 			_append_log("[color=#6ff]Aliança: %s e %s[/color]" % [_who(e.source_entity_id), _who(e.target_entity_id)])
 			hud.toast("Aliança formada: %s e %s" % [_who(e.source_entity_id), _who(e.target_entity_id)])
