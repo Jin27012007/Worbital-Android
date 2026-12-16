@@ -30,7 +30,7 @@ const MAX_ENEMIES_EVALUATED: int = 2
 ## Armas instaladas a partir das quais a IA só troca por uma melhor (slots são escassos).
 const MAX_WEAPON_STRUCTURES: int = 3
 const COUNTERMEASURES: Array[StringName] = [&"structure.reactive_armor", &"structure.dispersion_field", &"structure.decoy_launcher",
-	&"structure.auto_repairer", &"structure.orbital_defense_platform", &"structure.recon_satellite"]
+	&"structure.auto_repairer", &"structure.orbital_defense_platform", &"structure.recon_satellite", &"structure.gravity_lens"]
 ## Valor relativo dos recursos para o comércio (Cristal e Dados são mais escassos).
 const TRADE_VALUE: Dictionary = {&"resource.metal": 1.0, &"resource.energy": 1.0, &"resource.crystal": 3.0, &"resource.science_data": 2.0}
 
@@ -213,6 +213,21 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 				"ship_definition_id": "ship.orbital_mine", "target_body_id": String(s.target_body_id)},
 				profile.weight_build * 0.9, "mina no destino de uma nave inimiga"))
 			break
+		# P2: fragata em cerco contra o inimigo; interceptadores quando há naves hostis vindo ou em cerco.
+		if not truce:
+			var charges := EconomyRules.intercept_charges_for(catalog, enemy) + session.patrol_count(enemy)
+			candidates.append(Candidate.new(GameCommand.LAUNCH_SHIP, {"planet_id": String(planet.entity_id),
+				"ship_definition_id": "ship.frigate", "target_body_id": String(enemy.entity_id)},
+				profile.weight_fire_hit * (0.85 if charges <= 1 else 0.5), "fragata em cerco"))
+		var hostile_ships := 0
+		for s in state.ships:
+			if s.target_body_id == planet.entity_id and s.owner_participant_id != participant_id \
+					and state.enemies_of(participant_id).has(state.get_participant(s.owner_participant_id)):
+				hostile_ships += 1
+		if hostile_ships > 0 or interceptable_threats > 0:
+			candidates.append(Candidate.new(GameCommand.LAUNCH_SHIP, {"planet_id": String(planet.entity_id),
+				"ship_definition_id": "ship.interceptor", "target_body_id": String(planet.entity_id)},
+				profile.weight_fire_hit * (0.95 if hostile_ships > 0 else 0.5), "interceptador em patrulha"))
 		if me.intel_until_round < state.round_number and EconomyRules.intercept_charges_for(catalog, enemy) == 0:
 			candidates.append(Candidate.new(GameCommand.LAUNCH_SHIP, {"planet_id": String(planet.entity_id),
 				"ship_definition_id": "ship.probe", "target_body_id": String(enemy.entity_id)},
@@ -363,6 +378,27 @@ static func decide_free(session: MatchSession, participant_id: StringName) -> Di
 		var ok := keeps and receive >= pay * 1.1
 		return {"command_type": GameCommand.DIPLO_RESPOND, "payload": {"accept": ok},
 			"reason": "aceitar troca vantajosa" if ok else "recusar troca"}
+	# Aliança (3+ participantes): aceita de quem não lidera o placar; propõe contra o líder.
+	if d.has_pending() and d.pending_kind == DiplomacyState.PROPOSAL_ALLIANCE and d.pending_to == participant_id:
+		var proposer := state.get_participant(d.pending_from)
+		var leader := _score_leader(state, &"")
+		var accept_ally := proposer != null and leader != null and (leader.entity_id != proposer.entity_id or leader.entity_id == participant_id)
+		return {"command_type": GameCommand.DIPLO_RESPOND, "payload": {"accept": accept_ally},
+			"reason": "aceitar aliança contra o líder" if accept_ally else "recusar aliança com o líder do placar"}
+	if state.is_multi() and not state.ai_coalition and state.round_number >= 4 and d.allies_of(participant_id).is_empty():
+		var leader := _score_leader(state, &"")
+		if leader != null and leader.entity_id != participant_id:
+			var partner: ParticipantState = null
+			for other in state.others_alive(participant_id):
+				if other.entity_id == leader.entity_id:
+					continue
+				if partner == null or other.score_total() > partner.score_total() \
+						or (other.score_total() == partner.score_total() and String(other.entity_id) < String(partner.entity_id)):
+					partner = other
+			if partner != null:
+				var ally := {"kind": "alliance", "to_participant_id": String(partner.entity_id)}
+				if session.check_command(GameCommand.create(state, participant_id, GameCommand.DIPLO_PROPOSE, ally, &"ai_probe")) == &"":
+					return {"command_type": GameCommand.DIPLO_PROPOSE, "payload": ally, "reason": "propor aliança contra o líder"}
 	if state.is_multi():
 		return {}  # trégua bilateral só existe no duelo
 	# Proposta de comércio quando sobra Metal e falta Cristal.
@@ -387,6 +423,17 @@ static func decide_free(session: MatchSession, participant_id: StringName) -> Di
 	if my_frac < 0.35 and their_frac > my_frac + 0.25 and session.check_command(propose) == &"":
 		return {"command_type": GameCommand.DIPLO_PROPOSE, "payload": {"kind": "truce"}, "reason": "propor trégua para reconstruir"}
 	return {}
+
+
+## Participante vivo de maior pontuação (desempate pelo id), ignorando `skip`.
+static func _score_leader(state: MatchState, skip: StringName) -> ParticipantState:
+	var best: ParticipantState = null
+	for p in state.participants:
+		if p.is_eliminated or p.entity_id == skip:
+			continue
+		if best == null or p.score_total() > best.score_total() or (p.score_total() == best.score_total() and String(p.entity_id) < String(best.entity_id)):
+			best = p
+	return best
 
 
 ## Ameaças: projéteis inimigos que, dentro do horizonte de prévia do próprio planeta, atingem

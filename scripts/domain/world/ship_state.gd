@@ -14,6 +14,14 @@ var arrival_round: int
 var arrival_tick: int
 var start_uw: Vector2
 var end_uw: Vector2
+## Casco restante (0 = valor da definição, preenchido no lançamento).
+var hull: int = 0
+## Em posição (fragata em cerco, interceptador em patrulha) até esta rodada; -1 = em trânsito.
+var stationed_until_round: int = -1
+
+
+func is_stationed() -> bool:
+	return stationed_until_round >= 0
 
 
 ## Posição de apresentação na rota (interpolação linear pelo relógio da simulação).
@@ -28,11 +36,16 @@ func eta_rounds(round_number: int) -> int:
 
 
 func to_dict() -> Dictionary:
-	return {"entity_id": String(entity_id), "definition_id": String(definition_id),
+	var d := {"entity_id": String(entity_id), "definition_id": String(definition_id),
 		"owner_participant_id": String(owner_participant_id), "origin_planet_id": String(origin_planet_id),
 		"target_body_id": String(target_body_id), "launch_tick": launch_tick, "launch_round": launch_round,
 		"arrival_round": arrival_round, "arrival_tick": arrival_tick,
 		"start_uw": CanonicalJson.vec_to_array(start_uw), "end_uw": CanonicalJson.vec_to_array(end_uw)}
+	if hull != 0:
+		d["hull"] = hull
+	if stationed_until_round >= 0:
+		d["stationed_until_round"] = stationed_until_round
+	return d
 
 
 static func from_dict(d: Dictionary) -> ShipState:
@@ -48,4 +61,6 @@ static func from_dict(d: Dictionary) -> ShipState:
 	s.arrival_tick = int(d.get("arrival_tick", -1))
 	s.start_uw = CanonicalJson.array_to_vec(d.get("start_uw"))
 	s.end_uw = CanonicalJson.array_to_vec(d.get("end_uw"))
+	s.hull = int(d.get("hull", 0))
+	s.stationed_until_round = int(d.get("stationed_until_round", -1))
 	return s

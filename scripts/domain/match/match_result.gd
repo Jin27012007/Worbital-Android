@@ -13,17 +13,24 @@ const REASON_CONTROL: StringName = &"control_held"
 const REASON_POINTS: StringName = &"points_at_limit"
 const REASON_SURVIVED: StringName = &"survived"
 const REASON_ECONOMY: StringName = &"economic_domination"
+const REASON_ALLIANCE: StringName = &"alliance_victory"
 
 var outcome: StringName
 var winner_participant_id: StringName = &""
 var reason: StringName
 var finished_at_tick: int
 var finished_round: int
+## Vitória de aliança: os outros aliados vivos, que vencem junto com o vencedor nominal.
+var co_winner_ids: Array = []
+
+
+func is_winner(participant_id: StringName) -> bool:
+	return winner_participant_id == participant_id or co_winner_ids.has(String(participant_id))
 
 
 func to_dict() -> Dictionary:
 	return {"outcome": String(outcome), "winner_participant_id": String(winner_participant_id),
-		"reason": String(reason), "finished_at_tick": finished_at_tick, "finished_round": finished_round}
+		"reason": String(reason), "finished_at_tick": finished_at_tick, "finished_round": finished_round, "co_winner_ids": co_winner_ids.duplicate()}
 
 
 static func from_dict(d: Dictionary) -> MatchResult:
@@ -33,4 +40,6 @@ static func from_dict(d: Dictionary) -> MatchResult:
 	r.reason = StringName(d.get("reason", ""))
 	r.finished_at_tick = int(d.get("finished_at_tick", 0))
 	r.finished_round = int(d.get("finished_round", 0))
+	for x in d.get("co_winner_ids", []) as Array:
+		r.co_winner_ids.append(String(x))
 	return r

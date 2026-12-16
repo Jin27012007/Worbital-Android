@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.repulsor_cannon"
+name_key = &"content.weapon.repulsor_cannon.name"
+description_key = &"content.weapon.repulsor_cannon.desc"
+weapon_class = &"gravitic"
+damage_type = &"kinetic"
+dispersion_deg = 1.0
+base_damage = 34
+energy_cost = 12
+metal_cost = 8
+min_speed_uw_s = 70.0
+max_speed_uw_s = 230.0
+projectile_lifetime_ticks = 1000
+cooldown_rounds = 1
+gravity_scale = -1.0
+drag_factor = 0.8
+ammo_ids = PackedStringArray("ammo.kinetic.standard", "ammo.kinetic.piercing", "ammo.kinetic.explosive", "ammo.kinetic.high_velocity", "ammo.kinetic.calibrated", "ammo.kinetic.fragmentation", "ammo.kinetic.incendiary")

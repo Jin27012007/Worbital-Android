@@ -29,6 +29,8 @@ var splash_pct: int = -1
 var splash_radius_slots: int = 1
 var proximity_fuse_uw: float = 0.0
 var emp_rounds: int = 0
+var gravity_well_um: float = 0.0
+var gravity_well_rounds: int = 0
 
 
 func duplicate_state() -> ProjectileState:
@@ -52,6 +54,9 @@ func to_dict() -> Dictionary:
 	if splash_radius_slots != 1: d["splash_radius_slots"] = splash_radius_slots
 	if proximity_fuse_uw != 0.0: d["proximity_fuse_uw"] = proximity_fuse_uw
 	if emp_rounds != 0: d["emp_rounds"] = emp_rounds
+	if gravity_well_um != 0.0:
+		d["gravity_well_um"] = gravity_well_um
+		d["gravity_well_rounds"] = gravity_well_rounds
 	return d
 
 
@@ -82,4 +87,6 @@ static func from_dict(d: Dictionary) -> ProjectileState:
 	p.splash_radius_slots = int(d.get("splash_radius_slots", 1))
 	p.proximity_fuse_uw = float(d.get("proximity_fuse_uw", 0.0))
 	p.emp_rounds = int(d.get("emp_rounds", 0))
+	p.gravity_well_um = float(d.get("gravity_well_um", 0.0))
+	p.gravity_well_rounds = int(d.get("gravity_well_rounds", 0))
 	return p

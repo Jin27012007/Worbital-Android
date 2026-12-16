@@ -4,7 +4,7 @@ extends ContentDefinition
 ## custos de disparo são pagos por tiro. Parâmetros independentes: dano, custo, velocidade,
 ## gravidade sentida, propulsão, guiagem, interceptabilidade e recarga.
 
-const CLASSES: Array[StringName] = [&"ballistic", &"rocket", &"guided", &"energy"]
+const CLASSES: Array[StringName] = [&"ballistic", &"rocket", &"guided", &"energy", &"gravitic"]
 ## Tipos de dano (SISTEMA_DE_COMBATE §5.4). Efeitos em CombatRules: parte que vai à estrutura
 ## atingida, estilhaços nos slots vizinhos, multiplicadores no escudo e no núcleo.
 const DAMAGE_TYPES: Array[StringName] = [&"kinetic", &"explosive", &"energy", &"thermal", &"electromagnetic", &"seismic"]
@@ -50,6 +50,10 @@ const DAMAGE_TYPES: Array[StringName] = [&"kinetic", &"explosive", &"energy", &"
 ## Pulso eletromagnético: rodadas em que o planeta atingido fica sem recarga de escudo e sem
 ## interceptação, com dispersão +50% (SISTEMA_DE_COMBATE §13). Não acumula: renova.
 @export var emp_rounds: int = 0
+## Projetor de singularidade: onde o projétil termina (impacto ou fim do tempo de voo) abre um poço
+## gravitacional com esta massa (UM), ativo a partir da rodada seguinte por `gravity_well_rounds`.
+@export var gravity_well_um: float = 0.0
+@export var gravity_well_rounds: int = 0
 @export_group("Salva")
 ## Projéteis por disparo (enxame). Cada um tem o dano base; espalhados em leque de `salvo_spread_deg`.
 @export var projectiles_per_shot: int = 1
@@ -100,8 +104,10 @@ func _validate_specific(r: ValidationResult, c: ContentCatalog, p: String) -> vo
 	if projectile_lifetime_ticks <= 0:
 		r.add_error(&"ERR_OUT_OF_RANGE", p + ".projectile_lifetime_ticks")
 	r.check_non_negative(spawn_offset_uw, p + ".spawn_offset_uw")
-	# > 1: projéteis pesados "atraídos" pelos corpos (torpedo gravitacional).
-	r.check_range(gravity_scale, 0.0, 2.5, p + ".gravity_scale")
+	# > 1: projéteis pesados "atraídos" pelos corpos (torpedo gravitacional); < 0: repelidos (canhão repulsor).
+	r.check_range(gravity_scale, -1.5, 2.5, p + ".gravity_scale")
+	if gravity_well_um < 0.0 or (gravity_well_um > 0.0) != (gravity_well_rounds > 0) or gravity_well_rounds > 4:
+		r.add_error(&"ERR_OUT_OF_RANGE", p + ".gravity_well")
 	if shield_bypass_pct < 0 or shield_bypass_pct > 60 or structure_share_pct > 100 or splash_pct > 100:
 		r.add_error(&"ERR_OUT_OF_RANGE", p + ".impact")
 	if splash_radius_slots < 0 or splash_radius_slots > 3 or emp_rounds < 0 or emp_rounds > 2:

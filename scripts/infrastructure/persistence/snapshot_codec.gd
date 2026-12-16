@@ -68,7 +68,7 @@ static func encode(state: MatchState, catalog: ContentCatalog) -> Dictionary:
 			"weapons": weapons, "projectiles": projs, "event_log": events,
 			"dynamic_events": dyn, "next_event_round": state.next_event_round,
 			"minor_bodies": bodies, "ships": ships, "diplomacy": state.diplomacy.to_dict(),
-			"mode_id": String(state.mode_id), "arena_seed": state.arena_seed, "ai_coalition": state.ai_coalition,
+			"mode_id": String(state.mode_id), "arena_seed": state.arena_seed, "ai_coalition": state.ai_coalition, "gravity_wells": state.gravity_wells.duplicate(true),
 			"objectives_done": state.objectives_done.duplicate(), "stats": state.stats.duplicate(true),
 			"processed_commands": processed, "processed_command_order": order,
 			"result": state.result.to_dict() if state.result != null else null,
@@ -136,6 +136,12 @@ static func decode(d: Dictionary, result: ValidationResult) -> MatchState:
 	s.mode_id = StringName(md["mode_id"])
 	s.arena_seed = int(md["arena_seed"])
 	s.ai_coalition = bool(md.get("ai_coalition", false))
+	for w in md.get("gravity_wells", []) as Array:
+		var wd: Dictionary = (w as Dictionary).duplicate(true)
+		for k in ["start_round", "end_round"]:
+			wd[k] = int(wd.get(k, 0))  # JSON devolve float
+		wd["mass_um"] = float(wd.get("mass_um", 0.0))
+		s.gravity_wells.append(wd)
 	var od: Dictionary = md["objectives_done"]
 	for k in od:
 		s.objectives_done[String(k)] = String(od[k])

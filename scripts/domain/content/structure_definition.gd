@@ -57,6 +57,8 @@ const ABILITIES: Array[StringName] = [ABILITY_BUILD_DISCOUNT, ABILITY_ENERGY_REL
 @export var auto_repair_per_round: int = 0
 ## Lançador de iscas: mísseis e foguetes desviados por rodada antes do impacto.
 @export var decoy_charges_per_round: int = 0
+## Lente gravitacional: massa negativa (UM) presa ao planeta; repele projéteis que passam perto.
+@export var gravity_lens_um: float = 0.0
 @export_group("Habilidade")
 @export var ability_kind: StringName
 @export var ability_value: int = 0
@@ -87,6 +89,8 @@ func _validate_specific(r: ValidationResult, c: ContentCatalog, p: String) -> vo
 			damage_reduction_pct, auto_repair_per_round, decoy_charges_per_round]:
 		if int(v) < 0:
 			r.add_error(&"ERR_OUT_OF_RANGE", p + ".effects", str(v))
+	if gravity_lens_um > 0.0:
+		r.add_error(&"ERR_OUT_OF_RANGE", p + ".gravity_lens_um", "a lente só repele (valor <= 0)")
 	if not String(produces_resource_id).is_empty() and not c.has_definition_of(produces_resource_id, ResourceDefinition):
 		r.add_error(&"ERR_BROKEN_REFERENCE", p + ".produces_resource_id", produces_resource_id)
 	if not String(required_structure_id).is_empty() and not c.has_definition_of(required_structure_id, StructureDefinition):

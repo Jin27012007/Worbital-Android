@@ -85,6 +85,11 @@ var objectives_label: RichTextLabel
 var diplomacy_label: RichTextLabel
 var truce_btn: Button
 var war_btn: Button
+## Alianças (3+ participantes): com quem, propor e romper.
+var ally_option: OptionButton
+var ally_ids: Array[StringName] = []
+var ally_btn: Button
+var break_ally_btn: Button
 var proposal_panel: PanelContainer
 var proposal_label: Label
 var result_detail: RichTextLabel
@@ -336,6 +341,25 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	war_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	war_btn.pressed.connect(func(): diplomacy_requested.emit(GameCommand.DIPLO_DECLARE_WAR, {}))
 	pages[5].add_child(war_btn)
+	ally_option = OptionButton.new()
+	ally_option.custom_minimum_size = Vector2(0, 54)
+	ally_option.focus_mode = Control.FOCUS_NONE
+	ally_option.clip_text = true
+	ally_option.add_theme_font_size_override("font_size", 16)
+	ally_option.item_selected.connect(func(_i): fleet_target_changed())
+	pages[5].add_child(ally_option)
+	ally_btn = UiTheme.big_button("Propor aliança", 56)
+	ally_btn.add_theme_font_size_override("font_size", 16)
+	ally_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ally_btn.pressed.connect(func(): diplomacy_requested.emit(GameCommand.DIPLO_PROPOSE,
+		{"kind": "alliance", "to_participant_id": String(selected_ally())}))
+	pages[5].add_child(ally_btn)
+	break_ally_btn = UiTheme.big_button("Romper aliança", 56)
+	break_ally_btn.add_theme_font_size_override("font_size", 16)
+	break_ally_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	break_ally_btn.pressed.connect(func(): diplomacy_requested.emit(GameCommand.DIPLO_DECLARE_WAR,
+		{"to_participant_id": String(selected_ally())}))
+	pages[5].add_child(break_ally_btn)
 	pages[5].add_child(_section("Comércio (não gasta o turno)"))
 	for preset in TRADE_PRESETS:
 		var tb := UiTheme.big_button("", 54)
@@ -561,6 +585,26 @@ func fleet_target_changed() -> void:
 
 func _emit_launch(shid: StringName) -> void:
 	launch_requested.emit(shid, selected_target())
+
+
+func selected_ally() -> StringName:
+	if ally_option.selected < 0 or ally_option.selected >= ally_ids.size():
+		return &""
+	return ally_ids[ally_option.selected]
+
+
+func set_ally_choices(ids: Array[StringName], labels: PackedStringArray) -> void:
+	var keep := selected_ally()
+	if ids == ally_ids:
+		for i in labels.size():
+			ally_option.set_item_text(i, labels[i])
+		return
+	ally_ids = ids.duplicate()
+	ally_option.clear()
+	for l in labels:
+		ally_option.add_item(l)
+	var idx := ally_ids.find(keep)
+	ally_option.select(idx if idx >= 0 else (0 if ally_ids.size() > 0 else -1))
 
 
 func set_targets(ids: Array[StringName], labels: PackedStringArray) -> void:

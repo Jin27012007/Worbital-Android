@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ShipDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/ship_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"ship.interceptor"
+name_key = &"content.ship.interceptor.name"
+description_key = &"content.ship.interceptor.desc"
+role = &"interceptor"
+metal_cost = 30
+energy_cost = 10
+crystal_cost = 1
+speed_uw_per_round = 520.0
+required_structure_id = &"structure.orbital_dock"
+required_technology_id = &"technology.defense.interceptor_wing_1"
+attack_damage = 2
+hull_points = 1
+station_rounds = 4
+max_active_per_owner = 3

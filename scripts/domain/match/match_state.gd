@@ -39,6 +39,9 @@ var mode_id: StringName = &"mode.duel.classic"
 var arena_seed: int = -1
 ## Sobrevivência: as IAs formam uma coalizão contra os humanos (não se atacam entre si).
 var ai_coalition: bool = false
+## Poços gravitacionais abertos por projetores de singularidade:
+## {position: [x, y], mass_um, owner, start_round, end_round} (somente primitivos).
+var gravity_wells: Array = []
 ## objective_id -> participant_id de quem cumpriu primeiro.
 var objectives_done: Dictionary = {}
 ## participant_id (String) -> {estatística: int} (somente primitivos).
@@ -170,6 +173,17 @@ func enemies_of(participant_id: StringName) -> Array[ParticipantState]:
 		if p.entity_id != participant_id and not p.is_eliminated:
 			if ai_coalition and me != null and me.is_ai() and p.is_ai():
 				continue
+			if diplomacy.are_allied(participant_id, p.entity_id):
+				continue
+			out.append(p)
+	return out
+
+
+## Todos os outros participantes vivos (aliados incluídos).
+func others_alive(participant_id: StringName) -> Array[ParticipantState]:
+	var out: Array[ParticipantState] = []
+	for p in participants:
+		if p.entity_id != participant_id and not p.is_eliminated:
 			out.append(p)
 	return out
 

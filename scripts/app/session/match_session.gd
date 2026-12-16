@@ -34,11 +34,33 @@ func sync_event_masses() -> void:
 		if e.mass_um > 0.0 and e.start_tick >= 0 and e.is_active(state.round_number):
 			masses.append({"gm": scenario.gravitational_constant * e.mass_um, "soft_r": EVENT_MASS_SOFTENING_UW,
 				"p0": e.position_uw, "v": e.velocity_uw_s, "t0": e.start_tick})
+	# Poços gravitacionais (projetor de singularidade), ativos da rodada seguinte ao disparo.
+	for w in state.gravity_wells:
+		if state.round_number >= int(w["start_round"]) and state.round_number <= int(w["end_round"]):
+			masses.append({"gm": scenario.gravitational_constant * float(w["mass_um"]), "soft_r": GRAVITY_WELL_SOFTENING_UW,
+				"p0": CanonicalJson.array_to_vec(w["position"]), "v": Vector2.ZERO, "t0": 0})
+	# Lentes gravitacionais: massa negativa (repulsão) presa ao planeta, enquanto a estrutura opera.
+	var planets := state.planets.duplicate()
+	planets.sort_custom(func(a, b): return String(a.entity_id) < String(b.entity_id))
+	for planet: PlanetState in planets:
+		var lens := 0.0
+		for st in planet.operational_structures():
+			var sd := catalog.structure(st.definition_id)
+			if sd != null:
+				lens += sd.gravity_lens_um
+		if lens < 0.0:
+			masses.append({"gm": scenario.gravitational_constant * lens, "soft_r": planet.radius_uw + GRAVITY_LENS_SOFTENING_UW,
+				"p0": Vector2.ZERO, "v": Vector2.ZERO, "t0": 0, "body": simulator.body_index(planet.entity_id)})
 	simulator.set_extra_masses(masses)
 
 
 ## Raio de suavização das massas de evento (UW): perto do centro a aceleração satura.
 const EVENT_MASS_SOFTENING_UW: float = 28.0
+const GRAVITY_WELL_SOFTENING_UW: float = 24.0
+## Interceptadores em patrulha derrubam mísseis e foguetes até esta distância da superfície.
+const PATROL_INTERCEPT_RANGE_UW: float = 110.0
+## Somado ao raio do planeta: a repulsão da lente satura logo acima da superfície.
+const GRAVITY_LENS_SOFTENING_UW: float = 14.0
 
 
 ## `archetypes`: índice de ordem do participante -> definition_id do arquétipo escolhido.
@@ -140,7 +162,16 @@ func launch_block_reason(planet_id: StringName, ship_id: StringName, target_id: 
 		var bdef := catalog.minor_body(body.definition_id)
 		if bdef.yield_per_round <= 0 and bdef.control_points_per_round <= 0:
 			return &"ERR_INVALID_TARGET"
-	elif sdef.role == ShipDefinition.ROLE_CORVETTE:
+	elif sdef.role == ShipDefinition.ROLE_INTERCEPTOR:
+		var guarded := state.get_planet(target_id)
+		if guarded == null or guarded.is_neutral():
+			return &"ERR_INVALID_TARGET"
+		var guarded_owner := state.owner_participant_of_planet(target_id)
+		if guarded_owner == null or guarded_owner.is_eliminated:
+			return &"ERR_INVALID_TARGET"
+		if guarded_owner.entity_id != owner.entity_id and not state.diplomacy.are_allied(owner.entity_id, guarded_owner.entity_id):
+			return &"ERR_INVALID_TARGET"
+	elif sdef.role == ShipDefinition.ROLE_CORVETTE or sdef.role == ShipDefinition.ROLE_FRIGATE:
 		var enemy_planet := state.get_planet(target_id)
 		if enemy_planet == null or enemy_planet.is_neutral() or enemy_planet.entity_id == planet_id:
 			return &"ERR_INVALID_TARGET"
@@ -284,7 +315,7 @@ func _validate_structural(cmd: GameCommand) -> StringName:
 		optional = {"target_hint_id": true, "ammo_id": true}
 	elif cmd.command_type == GameCommand.REPAIR:
 		optional = {"structure_id": true}
-	elif cmd.command_type == GameCommand.DIPLO_PROPOSE:
+	elif cmd.command_type == GameCommand.DIPLO_PROPOSE or cmd.command_type == GameCommand.DIPLO_DECLARE_WAR:
 		optional = {"to_participant_id": true}
 	for key in cmd.payload:
 		if not required.has(key) and not optional.has(key):
@@ -339,6 +370,13 @@ func _validate_domain(cmd: GameCommand) -> StringName:
 			return &""
 		GameCommand.DIPLO_PROPOSE when StringName(p["kind"]) == DiplomacyState.PROPOSAL_TRADE:
 			return trade_block_reason(actor.entity_id, p)
+		GameCommand.DIPLO_PROPOSE when StringName(p["kind"]) == DiplomacyState.PROPOSAL_ALLIANCE:
+			return alliance_block_reason(actor.entity_id, StringName(p.get("to_participant_id", "")))
+		GameCommand.DIPLO_DECLARE_WAR when not String(p.get("to_participant_id", "")).is_empty():
+			# Romper aliança (com vários participantes).
+			if not state.diplomacy.are_allied(actor.entity_id, StringName(p["to_participant_id"])):
+				return &"ERR_REQUIREMENT_NOT_MET"
+			return &""
 		GameCommand.DIPLO_PROPOSE:
 			var d := state.diplomacy
 			if state.is_multi():
@@ -507,6 +545,38 @@ func _apply(cmd: GameCommand) -> void:
 			_emit(&"diplomacy.proposed", actor.entity_id, to, {"kind": "trade", "terms": d.pending_terms.duplicate()})
 		GameCommand.DIPLO_RESPOND when state.diplomacy.pending_kind == DiplomacyState.PROPOSAL_TRADE:
 			_respond_trade(actor, bool(p["accept"]))
+		GameCommand.DIPLO_PROPOSE when StringName(p["kind"]) == DiplomacyState.PROPOSAL_ALLIANCE:
+			var d := state.diplomacy
+			var to := StringName(p["to_participant_id"])
+			d.pending_kind = DiplomacyState.PROPOSAL_ALLIANCE
+			d.pending_from = actor.entity_id
+			d.pending_to = to
+			d.pending_round = state.round_number
+			d.history.append({"round": state.round_number, "kind": "proposed_alliance", "actor": String(actor.entity_id)})
+			_emit(&"diplomacy.proposed", actor.entity_id, to, {"kind": "alliance"})
+		GameCommand.DIPLO_RESPOND when state.diplomacy.pending_kind == DiplomacyState.PROPOSAL_ALLIANCE:
+			var d := state.diplomacy
+			var accept := bool(p["accept"])
+			var from := d.pending_from
+			d.pending_kind = &""
+			d.pending_from = &""
+			d.pending_to = &""
+			# Recusa (ou outra aliança que fecharia o jogo entre aliados) só esfria a proposta.
+			if accept and alliance_block_reason(from, actor.entity_id, true) == &"":
+				d.add_alliance(from, actor.entity_id)
+				d.history.append({"round": state.round_number, "kind": "allied", "actor": String(actor.entity_id)})
+				_emit(&"diplomacy.alliance_formed", actor.entity_id, from, {})
+			else:
+				d.next_alliance_round = state.round_number + 2
+				d.history.append({"round": state.round_number, "kind": "rejected_alliance", "actor": String(actor.entity_id)})
+				_emit(&"diplomacy.proposal_rejected", actor.entity_id, from, {"kind": "alliance"})
+		GameCommand.DIPLO_DECLARE_WAR when not String(p.get("to_participant_id", "")).is_empty():
+			var d := state.diplomacy
+			var other := StringName(p["to_participant_id"])
+			d.remove_alliance(actor.entity_id, other)
+			d.next_alliance_round = state.round_number + DiplomacyState.ALLIANCE_COOLDOWN_ROUNDS
+			d.history.append({"round": state.round_number, "kind": "alliance_broken", "actor": String(actor.entity_id)})
+			_emit(&"diplomacy.alliance_broken", actor.entity_id, other, {})
 		GameCommand.DIPLO_PROPOSE:
 			var d := state.diplomacy
 			d.pending_kind = StringName(p["kind"])
@@ -545,11 +615,13 @@ func _apply(cmd: GameCommand) -> void:
 		GameCommand.SURRENDER:
 			actor.is_eliminated = true
 			_emit(&"faction.surrendered", actor.entity_id, actor.faction_id, {})
-			var alive := state.enemies_of(actor.entity_id)
+			var alive := state.others_alive(actor.entity_id)
 			if state.ai_coalition:
 				_check_coalition_end(MatchResult.REASON_SURRENDER)
 			elif alive.size() == 1:
 				_finish(MatchResult.OUTCOME_VICTORY, alive[0].entity_id, MatchResult.REASON_SURRENDER)
+			else:
+				_check_alliance_victory()
 		GameCommand.FIRE:
 			var weapon := state.get_weapon(StringName(p["weapon_instance_id"]))
 			var wdef := catalog.weapon(weapon.definition_id)
@@ -657,6 +729,7 @@ func _make_ship(planet: PlanetState, sdef: ShipDefinition, target_id: StringName
 	s.launch_tick = state.simulation_tick
 	s.launch_round = state.round_number
 	s.arrival_round = state.round_number + ship_eta(planet.entity_id, sdef.definition_id, target_id)
+	s.hull = sdef.hull_points
 	_set_ship_arrival_tick(s)
 	s.start_uw = state.body_position(planet.entity_id, s.launch_tick)
 	s.end_uw = state.body_position(target_id, s.arrival_tick)
@@ -760,6 +833,8 @@ func _make_projectile(planet_id: StringName, wdef: WeaponDefinition, angle_rad: 
 	proj.splash_radius_slots = wdef.splash_radius_slots
 	proj.proximity_fuse_uw = wdef.proximity_fuse_uw
 	proj.emp_rounds = wdef.emp_rounds
+	proj.gravity_well_um = wdef.gravity_well_um
+	proj.gravity_well_rounds = wdef.gravity_well_rounds
 	if ammo != null:
 		proj.ammo_id = ammo.definition_id
 		proj.shield_bypass_pct = mini(60, wdef.shield_bypass_pct + ammo.shield_bypass_pct)
@@ -800,11 +875,13 @@ func _advance_turn_time() -> void:
 				ProjectileSimulator.Step.EXPIRED:
 					removed.append(proj)
 					_emit(&"projectile.expired", proj.owner_participant_id, proj.entity_id, {}, tick, 1.0)
+					_open_gravity_well(proj, proj.position_uw, tick)
 		state.phase = MatchState.Phase.RESOLVING_STEP_EVENTS
 		_resolve_interceptions(tick, hits, removed)
 		for h in hits:
 			_resolve_impact(h, tick)
 			removed.append(h["projectile"])
+			_open_gravity_well(h["projectile"], h["position"], tick)
 		for r in removed:
 			state.projectiles.erase(r)
 		state.simulation_tick += 1
@@ -818,6 +895,19 @@ func _advance_turn_time() -> void:
 		state.phase = MatchState.Phase.ADVANCING_TIME
 	_capture_frame()
 	_playback.end_tick = state.simulation_tick
+
+
+## Projetor de singularidade: o fim do projétil abre um poço gravitacional que entra no simulador
+## no início da rodada seguinte (a prévia da rodada atual continua exata) e dura `gravity_well_rounds`.
+func _open_gravity_well(proj: ProjectileState, pos: Vector2, tick: int) -> void:
+	if proj.gravity_well_um <= 0.0:
+		return
+	var w := {"position": CanonicalJson.vec_to_array(pos), "mass_um": proj.gravity_well_um,
+		"owner": String(proj.owner_participant_id), "start_round": state.round_number + 1,
+		"end_round": state.round_number + proj.gravity_well_rounds}
+	state.gravity_wells.append(w)
+	_emit(&"combat.gravity_well_opened", proj.owner_participant_id, proj.entity_id, {"position_uw": w["position"],
+		"start_round": w["start_round"], "end_round": w["end_round"]}, tick, 1.0)
 
 
 ## Defesas automáticas: projéteis interceptáveis que entram no alcance de um planeta inimigo
@@ -840,12 +930,15 @@ func _resolve_interceptions(tick: int, hits: Array, removed: Array) -> void:
 			if owner != null and owner.entity_id == proj.owner_participant_id:
 				continue
 			var defense := _interceptor_of(planet)
-			if defense == null:
+			var reach := defense.intercept_range_uw if defense != null else PATROL_INTERCEPT_RANGE_UW
+			if defense == null and patrol_count(planet) == 0:
+				continue
+			if owner != null and state.diplomacy.are_allied(owner.entity_id, proj.owner_participant_id):
 				continue
 			var center := state.planet_position(planet.entity_id, tick + 1)
-			if proj.position_uw.distance_to(center) - planet.radius_uw > defense.intercept_range_uw:
+			if proj.position_uw.distance_to(center) - planet.radius_uw > reach:
 				continue
-			var cost := {EconomyRules.ENERGY: defense.intercept_energy_cost}
+			var cost := {EconomyRules.ENERGY: defense.intercept_energy_cost if defense != null else 0}
 			if not planet.wallet.can_afford(cost):
 				continue
 			planet.wallet.debit(cost)
@@ -1037,6 +1130,8 @@ func _check_core_termination() -> void:
 		_finish(MatchResult.OUTCOME_VICTORY, alive[0].entity_id, MatchResult.REASON_CORE_DESTROYED)
 	elif alive.is_empty():
 		_finish(MatchResult.OUTCOME_DRAW, &"", MatchResult.REASON_SIMULTANEOUS)
+	else:
+		_check_alliance_victory()
 
 
 func _check_round_limit() -> void:
@@ -1107,8 +1202,9 @@ func _check_control_victory() -> void:
 			return
 
 
-func _finish(outcome: StringName, winner: StringName, reason: StringName) -> void:
+func _finish(outcome: StringName, winner: StringName, reason: StringName, co_winners: Array = []) -> void:
 	var r := MatchResult.new()
+	r.co_winner_ids = co_winners.duplicate()
 	r.outcome = outcome
 	r.winner_participant_id = winner
 	r.reason = reason
@@ -1131,6 +1227,8 @@ func _end_turn() -> void:
 		_emit(&"diplomacy.proposal_expired", ending.entity_id, d.pending_from, {})
 		if d.pending_kind == DiplomacyState.PROPOSAL_TRADE:
 			d.next_trade_round = state.round_number + DiplomacyState.TRADE_COOLDOWN_ROUNDS
+		elif d.pending_kind == DiplomacyState.PROPOSAL_ALLIANCE:
+			d.next_alliance_round = state.round_number + 2
 		else:
 			d.next_proposal_round = state.round_number + DiplomacyState.PROPOSAL_COOLDOWN_ROUNDS
 		d.pending_kind = &""
@@ -1146,6 +1244,11 @@ func _end_turn() -> void:
 			return
 		state.round_number += 1
 		next = 0
+		var open_wells := []
+		for w in state.gravity_wells:
+			if int(w["end_round"]) >= state.round_number:
+				open_wells.append(w)
+		state.gravity_wells = open_wells
 		sync_event_masses()
 	while state.participants[next].is_eliminated:
 		next = (next + 1) % state.participants.size()
@@ -1254,7 +1357,7 @@ func _round_upkeep() -> void:
 	_resolve_ship_arrivals()
 	# 7. Recargas: defesas automáticas recuperam cargas.
 	for planet: PlanetState in planets:
-		planet.combat.intercept_charges = EconomyRules.intercept_charges_for(catalog, planet)
+		planet.combat.intercept_charges = EconomyRules.intercept_charges_for(catalog, planet) + patrol_count(planet)
 		planet.combat.decoy_charges = EconomyRules.decoy_charges_for(catalog, planet)
 	# 8. Controle territorial (postos mantidos) e pontuação de território.
 	for body in state.minor_bodies:
@@ -1298,9 +1401,10 @@ func _activate_structure(planet: PlanetState, st: StructureState) -> void:
 
 
 func _resolve_ship_arrivals() -> void:
+	_resolve_stationed_ships()
 	var arriving: Array[ShipState] = []
 	for s in state.ships:
-		if s.arrival_round <= state.round_number + 1:
+		if not s.is_stationed() and s.arrival_round <= state.round_number + 1:
 			arriving.append(s)
 	arriving.sort_custom(func(a, b): return String(a.entity_id) < String(b.entity_id))
 	for ship in arriving:
@@ -1319,14 +1423,32 @@ func _resolve_ship_arrivals() -> void:
 				"body_id": String(body.entity_id)})
 			continue
 		if target_planet != null:
-			# Nave sobre planeta: defesas automáticas podem abatê-la (contrajogo).
-			var defense := _interceptor_of(target_planet)
-			if defense != null and target_planet.combat.intercept_charges > 0:
-				target_planet.combat.intercept_charges -= 1
-				_emit(&"fleet.ship_destroyed", target_planet.entity_id, ship.entity_id, {"definition_id": String(ship.definition_id), "by": "point_defense"})
+			if sdef.role == ShipDefinition.ROLE_INTERCEPTOR:
+				# Interceptador chega ao planeta guardado e entra em patrulha.
+				var guard_owner := state.owner_participant_of_planet(target_planet.entity_id)
+				if guard_owner == null or guard_owner.is_eliminated or (guard_owner.entity_id != owner.entity_id \
+						and not state.diplomacy.are_allied(owner.entity_id, guard_owner.entity_id)):
+					_emit(&"fleet.ship_lost", owner.entity_id, ship.entity_id, {"reason": "not_friendly"})
+					continue
+				_station(ship, sdef, target_planet)
+				_emit(&"fleet.patrol_started", owner.entity_id, target_planet.entity_id, {"ship_id": String(ship.entity_id),
+					"until_round": ship.stationed_until_round})
+				continue
+			var hostile := _hostile_to_planet(owner.entity_id, target_planet)
+			# Nave sobre planeta hostil: interceptadores em patrulha e defesas automáticas podem abatê-la.
+			if hostile and not _survives_defenses(ship, target_planet):
 				continue
 			if sdef.role == ShipDefinition.ROLE_CORVETTE:
 				_corvette_attack(ship, sdef, owner, target_planet)
+				continue
+			if sdef.role == ShipDefinition.ROLE_FRIGATE:
+				if not hostile:
+					_emit(&"fleet.ship_lost", owner.entity_id, ship.entity_id, {"reason": "not_hostile"})
+					continue
+				_corvette_attack(ship, sdef, owner, target_planet)
+				_station(ship, sdef, target_planet)
+				_emit(&"fleet.siege_started", owner.entity_id, target_planet.entity_id, {"ship_id": String(ship.entity_id),
+					"until_round": ship.stationed_until_round, "hull": ship.hull})
 				continue
 			owner.intel_until_round = maxi(owner.intel_until_round, state.round_number + sdef.intel_rounds)
 			owner.add_score(ScoreRules.EXPLORATION, ScoreRules.PER_SURVEY)
@@ -1364,6 +1486,112 @@ func _resolve_ship_arrivals() -> void:
 			_emit(&"fleet.ship_lost", owner.entity_id, ship.entity_id, {"reason": "contested"})
 
 
+## Planeta com dono inimigo de `owner_id` (aliados e planetas neutros não contam).
+func _hostile_to_planet(owner_id: StringName, planet: PlanetState) -> bool:
+	var victim := state.owner_participant_of_planet(planet.entity_id)
+	return victim != null and victim.entity_id != owner_id and state.enemies_of(owner_id).has(victim)
+
+
+## Nave em posição (cerco ou patrulha): volta à lista de naves presa ao planeta.
+func _station(ship: ShipState, sdef: ShipDefinition, planet: PlanetState) -> void:
+	ship.stationed_until_round = state.round_number + sdef.station_rounds
+	ship.end_uw = state.body_position(planet.entity_id, state.simulation_tick)
+	if not state.ships.has(ship):
+		state.ships.append(ship)
+
+
+## Interceptadores em patrulha no planeta que são hostis ao dono da nave, em ordem estável.
+func _patrol_defenders(planet: PlanetState, hostile_owner: StringName) -> Array[ShipState]:
+	var out: Array[ShipState] = []
+	for s in state.ships:
+		if not s.is_stationed() or s.target_body_id != planet.entity_id or s.owner_participant_id == hostile_owner:
+			continue
+		if catalog.ship(s.definition_id).role != ShipDefinition.ROLE_INTERCEPTOR:
+			continue
+		if state.enemies_of(s.owner_participant_id).has(state.get_participant(hostile_owner)):
+			out.append(s)
+	out.sort_custom(func(a, b): return String(a.entity_id) < String(b.entity_id))
+	return out
+
+
+## Interceptadores amigos em patrulha no planeta (dono ou aliados): cada um soma 1 carga de interceptação.
+func patrol_count(planet: PlanetState) -> int:
+	var owner := state.owner_participant_of_planet(planet.entity_id)
+	if owner == null:
+		return 0
+	var n := 0
+	for s in state.ships:
+		if s.is_stationed() and s.target_body_id == planet.entity_id \
+				and catalog.ship(s.definition_id).role == ShipDefinition.ROLE_INTERCEPTOR \
+				and (s.owner_participant_id == owner.entity_id or state.diplomacy.are_allied(s.owner_participant_id, owner.entity_id)):
+			n += 1
+	return n
+
+
+## Combate de chegada ou de cerco: interceptadores trocam-se pelo casco da nave (cada um tira
+## `attack_damage` e é perdido); depois cada carga do antiaéreo tira 1. Devolve se a nave sobrevive.
+func _survives_defenses(ship: ShipState, planet: PlanetState) -> bool:
+	var hull := ship.hull if ship.hull > 0 else catalog.ship(ship.definition_id).hull_points
+	for guard in _patrol_defenders(planet, ship.owner_participant_id):
+		if hull <= 0:
+			break
+		hull -= catalog.ship(guard.definition_id).attack_damage
+		state.ships.erase(guard)
+		_emit(&"fleet.ship_destroyed", guard.owner_participant_id, guard.entity_id, {"definition_id": String(guard.definition_id),
+			"by": "dogfight", "against": String(ship.entity_id)})
+		if hull <= 0:
+			state.ships.erase(ship)
+			_emit(&"fleet.ship_destroyed", guard.owner_participant_id, ship.entity_id, {"definition_id": String(ship.definition_id), "by": "interceptor"})
+			return false
+	var defense := _interceptor_of(planet)
+	if defense != null:
+		while hull > 0 and planet.combat.intercept_charges > 0:
+			planet.combat.intercept_charges -= 1
+			hull -= 1
+		if hull <= 0:
+			state.ships.erase(ship)
+			_emit(&"fleet.ship_destroyed", planet.entity_id, ship.entity_id, {"definition_id": String(ship.definition_id), "by": "point_defense"})
+			return false
+	if hull < ship.hull:
+		_emit(&"fleet.ship_damaged", planet.entity_id, ship.entity_id, {"hull": hull})
+	ship.hull = hull
+	return true
+
+
+## Naves em posição no fechamento da rodada: a fragata enfrenta as defesas e volta a atacar;
+## quem termina o tempo em posição volta à doca (sai do mapa).
+func _resolve_stationed_ships() -> void:
+	var stationed: Array[ShipState] = []
+	for s in state.ships:
+		if s.is_stationed():
+			stationed.append(s)
+	stationed.sort_custom(func(a, b): return String(a.entity_id) < String(b.entity_id))
+	for ship in stationed:
+		if not state.ships.has(ship):
+			continue
+		var sdef := catalog.ship(ship.definition_id)
+		var owner := state.get_participant(ship.owner_participant_id)
+		var planet := state.get_planet(ship.target_body_id)
+		var planet_owner := state.owner_participant_of_planet(ship.target_body_id) if planet != null else null
+		if owner == null or owner.is_eliminated or planet == null or planet_owner == null or planet_owner.is_eliminated:
+			state.ships.erase(ship)
+			continue
+		if sdef.role == ShipDefinition.ROLE_FRIGATE:
+			if not _hostile_to_planet(owner.entity_id, planet):
+				state.ships.erase(ship)
+				_emit(&"fleet.siege_ended", owner.entity_id, planet.entity_id, {"ship_id": String(ship.entity_id), "reason": "not_hostile"})
+				continue
+			if not _survives_defenses(ship, planet):
+				continue
+			_corvette_attack(ship, sdef, owner, planet)
+			if state.round_number >= ship.stationed_until_round:
+				state.ships.erase(ship)
+				_emit(&"fleet.siege_ended", owner.entity_id, planet.entity_id, {"ship_id": String(ship.entity_id), "reason": "done"})
+		elif state.round_number >= ship.stationed_until_round:
+			state.ships.erase(ship)
+			_emit(&"fleet.patrol_ended", owner.entity_id, planet.entity_id, {"ship_id": String(ship.entity_id)})
+
+
 ## Corveta: ataque cinético no slot sob a órbita de chegada (escudo primeiro, como um impacto).
 func _corvette_attack(ship: ShipState, sdef: ShipDefinition, owner: ParticipantState, planet: PlanetState) -> void:
 	var slot := (state.round_number * 7 + int(String(ship.entity_id).hash() & 0xff)) % maxi(planet.build_slots, 1)
@@ -1371,7 +1599,8 @@ func _corvette_attack(ship: ShipState, sdef: ShipDefinition, owner: ParticipantS
 		EconomyRules.mod(catalog, state, planet, FactionArchetype.MOD_SHIELD_ABSORB), 0)
 	_add_crater(planet, TAU * float(slot) / float(maxi(planet.build_slots, 1)), sdef.attack_damage)
 	_after_planet_damage(planet, owner.entity_id, int(res["core"]), res["structures"])
-	_emit(&"fleet.corvette_attack", owner.entity_id, planet.entity_id, {"slot": slot, "shield_damage": res["shield"],
+	_emit(&"fleet.corvette_attack", owner.entity_id, planet.entity_id, {"slot": slot, "ship_id": String(ship.entity_id),
+		"definition_id": String(ship.definition_id), "shield_damage": res["shield"],
 		"core_damage": res["core"], "structures": res["structures"]})
 
 
@@ -1608,6 +1837,40 @@ func _trade_partner(from: StringName, p: Dictionary) -> StringName:
 
 
 ## Motivo pelo qual a proposta de comércio não pode ser feita ("" = pode).
+## Motivo pelo qual `from` não pode propor aliança a `to` ("" = pode). `on_accept`: revalida na resposta
+## (a proposta pendente não conta). Só com 3+ participantes, fora da coalizão, e nunca a aliança que
+## deixaria todos os vivos aliados entre si (a vitória conjunta vem de vencer os outros).
+func alliance_block_reason(from: StringName, to: StringName, on_accept: bool = false) -> StringName:
+	var d := state.diplomacy
+	if not state.is_multi() or state.ai_coalition:
+		return &"ERR_REQUIREMENT_NOT_MET"
+	var other := state.get_participant(to)
+	if other == null or other.is_eliminated or to == from:
+		return &"ERR_INVALID_TARGET"
+	if d.are_allied(from, to):
+		return &"ERR_REQUIREMENT_NOT_MET"
+	if not on_accept:
+		if d.has_pending():
+			return &"ERR_REQUIREMENT_NOT_MET"
+		if state.round_number < d.next_alliance_round:
+			return &"ERR_COOLDOWN"
+	var alive := []
+	for part in state.participants:
+		if not part.is_eliminated:
+			alive.append(part.entity_id)
+	var everyone := true
+	for i in alive.size():
+		for j in range(i + 1, alive.size()):
+			var a: StringName = alive[i]
+			var b: StringName = alive[j]
+			var pair_allied := d.are_allied(a, b) or (a == from and b == to) or (a == to and b == from)
+			if not pair_allied:
+				everyone = false
+	if everyone:
+		return &"ERR_REQUIREMENT_NOT_MET"
+	return &""
+
+
 func trade_block_reason(from: StringName, p: Dictionary) -> StringName:
 	var d := state.diplomacy
 	var to := _trade_partner(from, p)
@@ -1675,6 +1938,30 @@ func _check_coalition_end(reason: StringName) -> void:
 		_finish(MatchResult.OUTCOME_VICTORY, ais[0].entity_id, reason)
 	elif ais.is_empty():
 		_finish(MatchResult.OUTCOME_VICTORY, humans[0].entity_id, reason)
+
+
+## Só restam aliados (todos com todos): vitória conjunta; o vencedor nominal é o de maior pontuação
+## e os demais entram como covencedores no resultado.
+func _check_alliance_victory() -> void:
+	var alive: Array[ParticipantState] = []
+	for part in state.participants:
+		if not part.is_eliminated:
+			alive.append(part)
+	if alive.size() < 2:
+		return
+	for i in alive.size():
+		for j in range(i + 1, alive.size()):
+			if not state.diplomacy.are_allied(alive[i].entity_id, alive[j].entity_id):
+				return
+	var best := alive[0]
+	for part in alive:
+		if part.score_total() > best.score_total():
+			best = part
+	var co := []
+	for part in alive:
+		if part != best:
+			co.append(String(part.entity_id))
+	_finish(MatchResult.OUTCOME_VICTORY, best.entity_id, MatchResult.REASON_ALLIANCE, co)
 
 
 func _check_economy_victory() -> void:

@@ -30,6 +30,8 @@ var _x_soft: PackedFloat64Array = PackedFloat64Array()
 var _x_p0: PackedVector2Array = PackedVector2Array()
 var _x_v: PackedVector2Array = PackedVector2Array()
 var _x_t0: PackedInt32Array = PackedInt32Array()
+## Massa presa a um corpo (índice; -1 = livre): a lente gravitacional acompanha o planeta.
+var _x_body := PackedInt32Array()
 var _xpos0: PackedVector2Array = PackedVector2Array()
 var _xposh: PackedVector2Array = PackedVector2Array()
 var _xpos1: PackedVector2Array = PackedVector2Array()
@@ -81,14 +83,17 @@ static func from_match(state: MatchState, catalog: ContentCatalog, g: float, reg
 	return sim
 
 
-## Substitui as massas temporárias. `masses`: [{gm, soft_r, p0, v, t0}] em ordem estável.
+## Substitui as massas temporárias. `masses`: [{gm, soft_r, p0, v, t0, body?}] em ordem estável.
+## gm < 0 repele (lente gravitacional); `body` prende a massa à posição de um corpo.
 func set_extra_masses(masses: Array) -> void:
 	_x_gm = PackedFloat64Array()
 	_x_soft = PackedFloat64Array()
 	_x_p0 = PackedVector2Array()
 	_x_v = PackedVector2Array()
 	_x_t0 = PackedInt32Array()
+	_x_body = PackedInt32Array()
 	for m in masses:
+		_x_body.append(int(m.get("body", -1)))
 		_x_gm.append(float(m["gm"]))
 		_x_soft.append(float(m["soft_r"]))
 		_x_p0.append(m["p0"])
@@ -97,11 +102,21 @@ func set_extra_masses(masses: Array) -> void:
 	_cache_tick = -1
 
 
+func extra_gm(i: int) -> float:
+	return _x_gm[i]
+
+
+func extra_body(i: int) -> int:
+	return _x_body[i]
+
+
 func extra_mass_count() -> int:
 	return _x_gm.size()
 
 
 func extra_position(i: int, tick: int, frac: float = 0.0) -> Vector2:
+	if _x_body[i] >= 0:
+		return body_position(_x_body[i], tick, frac)
 	return _x_p0[i] + _x_v[i] * ((float(tick - _x_t0[i]) + frac) * SimConstants.DT)
 
 

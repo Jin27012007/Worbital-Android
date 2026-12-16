@@ -14,6 +14,10 @@ const TRADE_MAX: int = 120
 const TRADE_COOLDOWN_ROUNDS: int = 2
 const TRUCE_ROUNDS: int = 3
 const PROPOSAL_COOLDOWN_ROUNDS: int = 4
+## Aliança (DIPLOMACIA P2, só com 3+ participantes): aliados não se atacam, a IA não os mira e,
+## se só restarem aliados, eles vencem juntos. Romper é imediato e bloqueia nova aliança por um tempo.
+const PROPOSAL_ALLIANCE: StringName = &"alliance"
+const ALLIANCE_COOLDOWN_ROUNDS: int = 3
 
 var relation: StringName = RELATION_WAR
 ## Última rodada coberta pela trégua (inclusive).
@@ -26,12 +30,45 @@ var next_proposal_round: int = 1
 var pending_to: StringName = &""
 var pending_terms: Dictionary = {}
 var next_trade_round: int = 1
+## Pares aliados "a|b" (ids em ordem) e rodada a partir da qual uma nova aliança pode ser proposta.
+var alliances: Array = []
+var next_alliance_round: int = 1
 ## Entradas {round, kind, actor} (somente primitivos).
 var history: Array = []
 
 
 func has_pending() -> bool:
 	return not String(pending_kind).is_empty()
+
+
+static func pair_key(a: StringName, b: StringName) -> String:
+	return "%s|%s" % [a, b] if String(a) < String(b) else "%s|%s" % [b, a]
+
+
+func are_allied(a: StringName, b: StringName) -> bool:
+	return a != b and alliances.has(pair_key(a, b))
+
+
+func allies_of(id: StringName) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for k in alliances:
+		var parts := String(k).split("|")
+		if parts[0] == String(id):
+			out.append(StringName(parts[1]))
+		elif parts[1] == String(id):
+			out.append(StringName(parts[0]))
+	return out
+
+
+func add_alliance(a: StringName, b: StringName) -> void:
+	var k := pair_key(a, b)
+	if not alliances.has(k):
+		alliances.append(k)
+		alliances.sort()
+
+
+func remove_alliance(a: StringName, b: StringName) -> void:
+	alliances.erase(pair_key(a, b))
 
 
 func truce_active(round_number: int) -> bool:
@@ -42,7 +79,8 @@ func to_dict() -> Dictionary:
 	return {"relation": String(relation), "truce_end_round": truce_end_round, "pending_kind": String(pending_kind),
 		"pending_from": String(pending_from), "pending_round": pending_round,
 		"next_proposal_round": next_proposal_round, "history": history.duplicate(true),
-		"pending_to": String(pending_to), "pending_terms": pending_terms.duplicate(), "next_trade_round": next_trade_round}
+		"pending_to": String(pending_to), "pending_terms": pending_terms.duplicate(), "next_trade_round": next_trade_round,
+		"alliances": alliances.duplicate(), "next_alliance_round": next_alliance_round}
 
 
 static func from_dict(d: Dictionary) -> DiplomacyState:
@@ -58,6 +96,9 @@ static func from_dict(d: Dictionary) -> DiplomacyState:
 	for k in t:
 		s.pending_terms[String(k)] = String(t[k]) if String(k).ends_with("resource") else int(t[k])
 	s.next_trade_round = int(d.get("next_trade_round", 1))
+	for k in d.get("alliances", []) as Array:
+		s.alliances.append(String(k))
+	s.next_alliance_round = int(d.get("next_alliance_round", 1))
 	s.history = []
 	for h in d.get("history", []) as Array:
 		var e: Dictionary = (h as Dictionary).duplicate(true)

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.singularity_projector"
+name_key = &"content.weapon.singularity_projector.name"
+description_key = &"content.weapon.singularity_projector.desc"
+weapon_class = &"gravitic"
+damage_type = &"kinetic"
+dispersion_deg = 0.8
+base_damage = 16
+energy_cost = 22
+metal_cost = 6
+min_speed_uw_s = 60.0
+max_speed_uw_s = 200.0
+projectile_lifetime_ticks = 600
+cooldown_rounds = 2
+drag_factor = 0.5
+max_active_projectiles_per_owner = 2
+gravity_well_um = 45000.0
+gravity_well_rounds = 2

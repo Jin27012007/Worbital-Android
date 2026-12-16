@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.weapon.singularity_projector"
+name_key = &"content.structure.singularity_projector.name"
+description_key = &"content.structure.singularity_projector.desc"
+category = &"weapon"
+metal_cost = 70
+energy_cost = 20
+crystal_cost = 12
+grants_weapon_id = &"weapon.singularity_projector"
+required_technology_id = &"technology.energy.singularity_1"
+tags = PackedStringArray("weapon.advanced")
+build_rounds = 2
+max_per_planet = 1
+integrity = 50

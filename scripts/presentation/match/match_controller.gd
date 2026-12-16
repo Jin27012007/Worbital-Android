@@ -555,7 +555,8 @@ func _refresh_hud() -> void:
 	var status: PackedStringArray = [_planet_status(me, "#" + UiTheme.PLAYER_COLOR.to_html(false))]
 	for e in s.participants:
 		if e.entity_id != _human_id:
-			status.append(_planet_status(s.home_planet(e.entity_id), "#" + UiTheme.participant_color(s, e.entity_id, _human_id).to_html(false)) + (" · [color=#889]eliminado[/color]" if e.is_eliminated else ""))
+			status.append(_planet_status(s.home_planet(e.entity_id), "#" + UiTheme.participant_color(s, e.entity_id, _human_id).to_html(false)) + (" · [color=#889]eliminado[/color]" if e.is_eliminated else "")
+				+ (" · [color=#6ff]aliado[/color]" if s.diplomacy.are_allied(_human_id, e.entity_id) else ""))
 	if s.is_multi():
 		status.append("[color=#889][font_size=13]N = núcleo · E = escudo[/font_size][/color]")
 	hud.status_label.text = "\n".join(status)
@@ -873,6 +874,15 @@ func _refresh_fleet(me: PlanetState) -> void:
 		var enemy := s.home_planet(e.entity_id)
 		ids.append(enemy.entity_id)
 		labels.append("%s (planeta inimigo)" % Loc.def_name(cat, enemy.definition_id))
+	# Destinos de patrulha (interceptador): o próprio planeta e os dos aliados.
+	ids.append(me.entity_id)
+	labels.append("%s (seu planeta: patrulha)" % Loc.def_name(cat, me.definition_id))
+	for aid in s.diplomacy.allies_of(_human_id):
+		var ally_part := s.get_participant(aid)
+		if ally_part != null and not ally_part.is_eliminated:
+			var ap := s.home_planet(aid)
+			ids.append(ap.entity_id)
+			labels.append("%s (aliado: patrulha)" % Loc.def_name(cat, ap.definition_id))
 	hud.set_targets(ids, labels)
 	var target := hud.selected_target()
 	for shid in hud.launch_buttons:
@@ -897,9 +907,13 @@ func _refresh_fleet(me: PlanetState) -> void:
 	for ship in s.ships:
 		var mine := ship.owner_participant_id == _human_id
 		var eta := ship.eta_rounds(s.round_number)
-		tl.append("[color=%s]%s[/color] %s → %s · %s" % ["#9f9" if mine else "#f98", "Você" if mine else "IA",
-			Loc.def_name(cat, ship.definition_id), _body_name(ship.target_body_id),
-			"chega no fim desta rodada" if eta <= 1 else "chega em %d rodadas" % eta])
+		var when := "chega no fim desta rodada" if eta <= 1 else "chega em %d rodadas" % eta
+		if ship.is_stationed():
+			var siege := cat.ship(ship.definition_id).role == ShipDefinition.ROLE_FRIGATE
+			when = ("em cerco até a rodada %d · casco %d" % [ship.stationed_until_round, ship.hull]) if siege \
+				else "em patrulha até a rodada %d" % ship.stationed_until_round
+		tl.append("[color=%s]%s[/color] %s → %s · %s" % ["#9f9" if mine else "#f98", "Você" if mine else _who(ship.owner_participant_id),
+			Loc.def_name(cat, ship.definition_id), _body_name(ship.target_body_id), when])
 	hud.transit_label.text = "\n".join(tl) if tl.size() > 0 else "[color=#889]Nenhuma nave em trânsito.[/color]"
 	var bl: PackedStringArray = []
 	for b in s.minor_bodies:
@@ -965,7 +979,8 @@ func _refresh_score(me: PlanetState) -> void:
 	hud.diplomacy_label.text = dl + "\n[color=#889]Ações diplomáticas não gastam o turno.[/color]"
 	hud.truce_btn.visible = not s.is_multi()
 	if s.is_multi():
-		hud.diplomacy_label.text = "[color=#889]Todos contra todos: a trégua bilateral só existe no duelo.[/color]"
+		hud.diplomacy_label.text = "[color=#889]%s[/color]" % ("Sobrevivência: as IAs estão aliadas contra você; sem trégua nem alianças." if s.ai_coalition
+			else "A trégua só existe no duelo; aqui valem alianças: aliados não se atacam e, se só restarem aliados, vencem juntos.")
 	_set_btn(hud.truce_btn, "Propor trégua", "%d rodadas sem disparos" % DiplomacyState.TRUCE_ROUNDS, _probe(GameCommand.DIPLO_PROPOSE, {"kind": "truce"}))
 	hud.war_btn.visible = d.truce_active(s.round_number)
 	_set_btn(hud.war_btn, "Romper trégua", "a guerra volta na próxima rodada", _probe(GameCommand.DIPLO_DECLARE_WAR, {}))
@@ -974,11 +989,15 @@ func _refresh_score(me: PlanetState) -> void:
 		_set_btn(hud.trade_buttons[i], "Oferecer " + _trade_text(preset), "a IA aceita se valer a pena", _probe(GameCommand.DIPLO_PROPOSE, preset))
 	if s.is_multi():
 		hud.diplomacy_label.text += "\n[color=#889]Comércio: a oferta vai para o inimigo mais próximo.[/color]"
+	_refresh_alliances()
 	var incoming := d.has_pending() and d.pending_from != _human_id and mode == Mode.INPUT \
 		and (String(d.pending_to).is_empty() or d.pending_to == _human_id)
 	hud.proposal_panel.visible = incoming
 	if incoming:
-		if d.pending_kind == DiplomacyState.PROPOSAL_TRADE:
+		if d.pending_kind == DiplomacyState.PROPOSAL_ALLIANCE:
+			hud.proposal_label.text = "%s propõe uma aliança: vocês param de se atacar e, se só restarem aliados, vencem juntos. Responder não gasta seu turno." % _who(d.pending_from)
+			hud.proposal_accept_btn.text = "Aceitar aliança"
+		elif d.pending_kind == DiplomacyState.PROPOSAL_TRADE:
 			var t := d.pending_terms
 			hud.proposal_label.text = "%s oferece %d %s em troca de %d %s seus. Responder não gasta seu turno." % [_who(d.pending_from),
 				int(t["give_amount"]), Loc.def_name(session.catalog, StringName(t["give_resource"])),
@@ -987,6 +1006,38 @@ func _refresh_score(me: PlanetState) -> void:
 		else:
 			hud.proposal_label.text = "A IA propõe uma trégua de %d rodadas (sem disparos de nenhum lado). Responder não gasta seu turno." % DiplomacyState.TRUCE_ROUNDS
 			hud.proposal_accept_btn.text = "Aceitar trégua"
+
+
+## Alianças (3+ participantes, fora da coalizão): escolha do participante, propor e romper.
+func _refresh_alliances() -> void:
+	var s := session.state
+	var d := s.diplomacy
+	var allowed := s.is_multi() and not s.ai_coalition
+	hud.ally_option.visible = allowed
+	hud.ally_btn.visible = allowed
+	hud.break_ally_btn.visible = allowed
+	if not allowed:
+		return
+	var ids: Array[StringName] = []
+	var labels: PackedStringArray = []
+	for other in s.others_alive(_human_id):
+		ids.append(other.entity_id)
+		labels.append("%s%s" % [_who(other.entity_id), " · aliado" if d.are_allied(_human_id, other.entity_id) else ""])
+	hud.set_ally_choices(ids, labels)
+	var who := hud.selected_ally()
+	var allied := d.are_allied(_human_id, who)
+	hud.ally_btn.visible = not allied
+	hud.break_ally_btn.visible = allied
+	_set_btn(hud.ally_btn, "Propor aliança a %s" % _who(who), "não se atacam; só aliados de pé = vitória conjunta",
+		_probe(GameCommand.DIPLO_PROPOSE, {"kind": "alliance", "to_participant_id": String(who)}))
+	_set_btn(hud.break_ally_btn, "Romper aliança com %s" % _who(who), "imediato; nova aliança só daqui a %d rodadas" % DiplomacyState.ALLIANCE_COOLDOWN_ROUNDS,
+		_probe(GameCommand.DIPLO_DECLARE_WAR, {"to_participant_id": String(who)}))
+	var mine := d.allies_of(_human_id)
+	if not mine.is_empty():
+		var names: PackedStringArray = []
+		for a in mine:
+			names.append(_who(a))
+		hud.diplomacy_label.text += "\n[color=#6ff]Aliados: %s[/color]" % ", ".join(names)
 
 
 ## Tabela de pontuação com uma coluna por participante (você primeiro) e estatísticas opcionais.
@@ -1028,7 +1079,7 @@ func _score_table_compact(parts: Array[ParticipantState], stats: Array) -> Strin
 		legend.append("%s = %s" % [String(spec[1]).substr(0, 4), spec[1]])
 	for p in parts:
 		rows.append("[cell expand=5][color=%s]%s[/color]  [/cell][cell expand=3][b]%d[/b][/cell]" % ["#9f9" if p.entity_id == _human_id else "#f98",
-			_who(p.entity_id) + (" (elim.)" if p.is_eliminated else ""), p.score_total()])
+			_who(p.entity_id) + (" (elim.)" if p.is_eliminated else "") + (" [color=#6ff]◆[/color]" if s.diplomacy.are_allied(_human_id, p.entity_id) else ""), p.score_total()])
 		for k in ScoreRules.CATEGORIES:
 			rows.append("[cell expand=2]%d[/cell]" % int(p.score.get(k, 0)))
 		for spec in stats:
@@ -1118,7 +1169,8 @@ func _log_event(e: DomainEvent) -> void:
 		&"construction.completed":
 			_append_log("Obra concluída: " + Loc.def_name(cat, StringName(e.payload.get("definition_id", ""))))
 		&"fleet.ship_destroyed":
-			var by := "por uma mina orbital" if String(e.payload.get("by", "")) == "orbital_mine" else "pela defesa de ponto"
+			var by: String = {"orbital_mine": "por uma mina orbital", "interceptor": "por interceptadores",
+				"dogfight": "em combate com uma nave inimiga"}.get(String(e.payload.get("by", "")), "pela defesa de ponto")
 			_append_log("[color=#6ff]%s abatida %s[/color]" % [Loc.def_name(cat, StringName(e.payload["definition_id"])), by])
 		&"fleet.intel_gathered":
 			_append_log("Sonda: informações do adversário até a rodada %d" % int(e.payload["until_round"]))
@@ -1145,6 +1197,10 @@ func _log_event(e: DomainEvent) -> void:
 				_append_log("Proposta de comércio: " + _trade_text(e.payload["terms"]))
 				if e.source_entity_id != _human_id:
 					hud.toast("A IA propõe uma troca")
+			elif String(e.payload.get("kind", "")) == "alliance":
+				_append_log("%s propõe aliança a %s" % [_who(e.source_entity_id), _who(e.target_entity_id)])
+				if e.target_entity_id == _human_id:
+					hud.toast("%s propõe uma aliança" % _who(e.source_entity_id))
 			elif e.source_entity_id != _human_id:
 				hud.toast("A IA propõe uma trégua")
 		&"diplomacy.trade_completed":
@@ -1158,8 +1214,28 @@ func _log_event(e: DomainEvent) -> void:
 		&"structure.auto_repaired":
 			_append_log("Reparador automático: +%d de integridade" % int(e.payload["amount"]))
 		&"fleet.corvette_attack":
-			_append_log("[color=#fc6]Corveta atacou %s: escudo -%d, núcleo -%d[/color]" % [_body_name(e.target_entity_id),
+			_append_log("[color=#fc6]%s atacou" % Loc.def_name(cat, StringName(e.payload.get("definition_id", "ship.corvette"))) + " %s: escudo -%d, núcleo -%d[/color]" % [_body_name(e.target_entity_id),
 				int(e.payload["shield_damage"]), int(e.payload["core_damage"])])
+		&"fleet.siege_started":
+			_append_log("[color=#fc6]%s: fragata em cerco sobre %s até a rodada %d[/color]" % [_who(e.source_entity_id), _body_name(e.target_entity_id), int(e.payload["until_round"])])
+			if e.target_entity_id == session.state.get_participant(_human_id).home_planet_id:
+				hud.toast("Fragata inimiga em cerco: interceptadores e antiaéreo desgastam o casco")
+		&"fleet.siege_ended":
+			_append_log("Cerco encerrado sobre " + _body_name(e.target_entity_id))
+		&"fleet.patrol_started":
+			_append_log("%s: interceptador em patrulha sobre %s" % [_who(e.source_entity_id), _body_name(e.target_entity_id)])
+		&"fleet.patrol_ended":
+			_append_log("Patrulha encerrada sobre " + _body_name(e.target_entity_id))
+		&"fleet.ship_damaged":
+			_append_log("Nave avariada: casco %d" % int(e.payload["hull"]))
+		&"combat.gravity_well_opened":
+			_append_log("[color=#c9f]Poço gravitacional aberto: ativo nas rodadas %d–%d[/color]" % [int(e.payload["start_round"]), int(e.payload["end_round"])])
+		&"diplomacy.alliance_formed":
+			_append_log("[color=#6ff]Aliança: %s e %s[/color]" % [_who(e.source_entity_id), _who(e.target_entity_id)])
+			hud.toast("Aliança formada: %s e %s" % [_who(e.source_entity_id), _who(e.target_entity_id)])
+		&"diplomacy.alliance_broken":
+			_append_log("[color=#f66]%s rompeu a aliança com %s[/color]" % [_who(e.source_entity_id), _who(e.target_entity_id)])
+			hud.toast("%s rompeu a aliança com %s" % [_who(e.source_entity_id), _who(e.target_entity_id)])
 		&"fleet.cargo_delivered":
 			_append_log("Cargueiro entregou %d %s" % [int(e.payload["amount"]), Loc.def_name(cat, StringName(e.payload["resource_id"]))])
 		&"body.mine_laid":
@@ -1169,7 +1245,7 @@ func _log_event(e: DomainEvent) -> void:
 		&"diplomacy.truce_accepted":
 			_append_log("[color=#6ff]Trégua até a rodada %d[/color]" % int(e.payload["truce_end_round"]))
 		&"diplomacy.proposal_rejected":
-			_append_log("Proposta de %s recusada" % ("comércio" if String(e.payload.get("kind", "")) == "trade" else "trégua"))
+			_append_log("Proposta de %s recusada" % {"trade": "comércio", "alliance": "aliança"}.get(String(e.payload.get("kind", "")), "trégua"))
 		&"diplomacy.proposal_expired":
 			_append_log("Proposta de trégua expirou")
 		&"diplomacy.war_declared":
@@ -1205,7 +1281,7 @@ func _show_result() -> void:
 	elif _hotseat:
 		var w := session.state.get_participant(r.winner_participant_id)
 		text = "VITÓRIA — %s" % (_player_name(w) if w != null and not w.is_ai() else "IA")
-	elif r.winner_participant_id == _human_id:
+	elif r.is_winner(_human_id):
 		text = "VITÓRIA"
 	else:
 		text = "DERROTA"
@@ -1219,7 +1295,10 @@ func _show_result() -> void:
 		MatchResult.REASON_POINTS: "Maior pontuação no limite de rodadas",
 		MatchResult.REASON_SURVIVED: "Resistiu à coalizão até o fim",
 		MatchResult.REASON_ECONOMY: "Domínio econômico",
+		MatchResult.REASON_ALLIANCE: "Vitória da aliança: só restaram aliados",
 	}.get(r.reason, String(r.reason))
+	if r.reason == MatchResult.REASON_ALLIANCE and r.is_winner(_human_id) and not _hotseat:
+		text = "VITÓRIA DA ALIANÇA"
 	hud.result_label.text = "%s\n%s · rodada %d" % [text, reason, r.finished_round]
 	var s := session.state
 	var table := _score_table([[ScoreRules.STAT_CORE_DAMAGE, "Dano ao núcleo"], [ScoreRules.STAT_STRUCTURES_DESTROYED, "Estruturas destruídas"],

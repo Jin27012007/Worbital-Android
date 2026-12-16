@@ -617,7 +617,8 @@ func _process(delta: float) -> void:
 		if sn == null:
 			sn = MeshInstance3D.new()
 			var pm := PrismMesh.new()
-			pm.size = Vector3(0.07, 0.12, 0.04)
+			var big := ship.definition_id == &"ship.frigate"
+			pm.size = Vector3(0.11, 0.18, 0.06) if big else Vector3(0.07, 0.12, 0.04)
 			sn.mesh = pm
 			var sm := StandardMaterial3D.new()
 			sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -628,6 +629,15 @@ func _process(delta: float) -> void:
 			sn.material_override = sm
 			add_child(sn)
 			_ship_nodes[ship.entity_id] = sn
+		if ship.is_stationed() and _body_pos.has(ship.target_body_id):
+			# Em posição (cerco/patrulha): órbita curta em volta do planeta.
+			var host := session.state.get_planet(ship.target_body_id)
+			var r := (host.radius_uw if host != null else 20.0) + 14.0
+			var ang := _time * 0.9 + float(String(ship.entity_id).hash() % 628) * 0.01
+			var orbit_pos: Vector2 = _body_pos[ship.target_body_id] + Vector2.from_angle(ang) * r
+			sn.position = w3(orbit_pos, 0.06)
+			sn.rotation = Vector3(-PI * 0.5, -(ang + PI * 0.5) - PI * 0.5, 0.0)
+			continue
 		var sp := ship.position_at(int(_view_tick))
 		sn.position = w3(sp, 0.06)
 		var heading := ship.end_uw - ship.start_uw
@@ -697,6 +707,8 @@ func _rebuild_dynamic() -> void:
 			any = true
 	# Rotas das naves
 	for ship in s.ships:
+		if ship.is_stationed():
+			continue
 		var oc := _owner_color(ship.owner_participant_id)
 		var route := PackedVector3Array()
 		var from := ship.position_at(int(_view_tick))
@@ -772,6 +784,12 @@ func _draw_overlay() -> void:
 		if camera.is_position_behind(mc3):
 			continue
 		var msp := camera.unproject_position(mc3)
+		if sim.extra_gm(i) < 0.0:
+			# Lente gravitacional: anéis cianos pulsando para fora (repulsão).
+			for k in 3:
+				var ph := fmod(_time * 0.6 + float(k) / 3.0, 1.0)
+				_overlay.draw_arc(msp, 26.0 + 26.0 * ph, 0.0, TAU, 40, Color(0.45, 0.95, 1.0, 0.55 * (1.0 - ph)), 2.0, true)
+			continue
 		var moving := sim.extra_position(i, int(_view_tick) + 60).distance_to(mp) > 1.0
 		if moving:
 			var back := camera.unproject_position(w3(sim.extra_position(i, int(_view_tick) - 240)))
@@ -782,6 +800,20 @@ func _draw_overlay() -> void:
 				var rr := 10.0 + 9.0 * float(k) + 4.0 * sin(_time * 2.0 + float(k))
 				_overlay.draw_arc(msp, rr, _time * (1.5 + k), _time * (1.5 + k) + PI * 1.4, 24, Color(0.75, 0.45, 1.0, 0.75 - 0.2 * k), 2.5, true)
 			_overlay.draw_circle(msp, 5.0, Color(0.85, 0.6, 1.0, 0.95))
+	# Naves em posição: setas na cor do dono girando em volta do planeta (fragata maior).
+	for ship in session.state.ships:
+		if not ship.is_stationed() or not _body_pos.has(ship.target_body_id):
+			continue
+		var host_sp := camera.unproject_position(w3(_body_pos[ship.target_body_id]))
+		var big := ship.definition_id == &"ship.frigate"
+		var ang := _time * (0.7 if big else 1.4) + float(String(ship.entity_id).hash() % 628) * 0.01
+		var rad := 30.0 if big else 22.0
+		var at := host_sp + Vector2.from_angle(ang) * rad
+		var fwd := Vector2.from_angle(ang + PI * 0.5)
+		var side := fwd.orthogonal()
+		var sz := 9.0 if big else 6.0
+		var tri := PackedVector2Array([at + fwd * sz, at - fwd * sz * 0.6 + side * sz * 0.7, at - fwd * sz * 0.6 - side * sz * 0.7])
+		_overlay.draw_colored_polygon(tri, _owner_color(ship.owner_participant_id).lightened(0.25))
 	for body in session.state.minor_bodies:
 		if String(body.mine_owner_id).is_empty() or not _body_pos.has(body.entity_id):
 			continue

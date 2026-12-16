@@ -139,7 +139,7 @@ func record_result(catalog: ContentCatalog, state: MatchState) -> Dictionary:
 	var mission := catalog.mission(active_mission_id)
 	var campaign := catalog.campaign(campaign_id)
 	var human := _human(state)
-	var won := state.result != null and state.result.winner_participant_id == human.entity_id
+	var won := state.result != null and state.result.is_winner(human.entity_id)
 	var secondary := 0
 	for oid in state.objectives_done:
 		if state.objectives_done[oid] == String(human.entity_id):

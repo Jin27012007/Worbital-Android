@@ -498,6 +498,38 @@ Na amostra de 36 duelos clássicos (6×6 arquétipos), as pesquisas iniciadas su
 
 Os saves antigos continuam válidos, porque os campos novos (pausa, prateleira de pesquisa, iscas, mina, massa de evento, termos de comércio, coalizão) têm valor padrão ao carregar. Testes novos: `tests/unit/test_doc_systems.gd` (14), mais planejamento incremental, escada de armas e ramificação da campanha.
 
+## 10.5 Fragatas, interceptadores, alianças e armas gravitacionais avançadas
+
+![Fragata em cerco, interceptador em patrulha, lente gravitacional e poço de singularidade](img/cerco_patrulha_lente_poco.png)
+
+**Naves que ficam em posição.** Fragata e interceptador não somem ao chegar: ficam presos ao planeta-alvo e aparecem na vista como setas girando em volta dele. Os dois saem da Doca orbital.
+
+| Nave | Papel | Números | Contrajogo |
+|---|---|---|---|
+| **Fragata** (Casco de fragata I, depois da corveta) | Cerco: ataca o planeta inimigo ao chegar e no fechamento das 2 rodadas seguintes, 18 de dano por ataque (escudo primeiro) | 80 Metal, 25 Energia, 6 Cristal · casco 4 · 1 ativa | Cada carga de antiaéreo tira 1 do casco, e cada interceptador tira 2 (e se perde na troca). As cargas gastas em mísseis durante o turno não sobram para a fragata |
+| **Interceptador** (Ala de interceptadores I, depois de Interceptação I) | Patrulha o próprio planeta ou o de um aliado por 4 rodadas: +1 carga de interceptação (alcance de 110 UW mesmo sem antiaéreo) e combate as naves hostis que chegam | 30 Metal, 10 Energia, 1 Cristal · até 3 ativos | Uma corveta ou sonda morre no primeiro choque; a fragata aguenta dois |
+
+**Alianças** (DIPLOMACIA P2, só com 3 ou mais participantes e fora da sobrevivência):
+
+- Na aba Placar, escolha o participante e toque em **Propor aliança**. Proposta e resposta não gastam o turno, e o destinatário responde na própria vez.
+- Aliados não entram em `enemies_of`: a IA não os mira, não lança corveta ou fragata contra eles e o antiaéreo de um não abate os mísseis do outro. O interceptador pode patrulhar o planeta aliado.
+- **Vitória conjunta**: se só restarem aliados, todos vencem. O resultado mostra "Vitória da aliança", o de maior pontuação fica como vencedor nominal e os outros como covencedores (o save guarda os dois).
+- A aliança que deixaria todos os vivos aliados entre si é recusada: a vitória vem de vencer os outros, não de assinar um papel.
+- **Romper** é imediato e bloqueia nova aliança por 3 rodadas.
+- A IA aceita aliança de quem não lidera o placar e, a partir da rodada 4, propõe a mais forte contra o líder.
+
+![Alianças no Placar](img/aliancas.png) ![Proposta de aliança](img/proposta_alianca.png)
+
+**Armas gravitacionais avançadas** (todas depois de Gravítica I; a classe nova "gravitacional" conta para a IA diversificar o arsenal):
+
+| Arma | Tecnologia | Efeito |
+|---|---|---|
+| **Projetor de singularidade** | Singularidades I | Onde o projétil termina (impacto ou fim do voo, ~10 s) abre um **poço gravitacional** de 45 000 UM que curva os tiros das 2 rodadas seguintes. O poço só entra no simulador na rodada seguinte, então a prévia da rodada atual continua exata. 16 de dano, recarga de 2 rodadas |
+| **Canhão repulsor** | Repulsão gravitacional I | Gravidade sentida −1: a estrela e os planetas empurram o projétil em vez de puxar. Serve para contornar a estrela. 34 de dano e munições cinéticas |
+| **Lente gravitacional** (defesa) | Lente gravitacional I | Massa negativa (−36 000 UM) presa ao planeta, que acompanha a órbita e empurra para longe os projéteis que passam perto. Lasers e lança de partículas não sentem gravidade e ignoram a lente |
+
+As massas novas (poços e lentes) passam pelo mesmo simulador das anomalias, então prévia, IA e resolução enxergam o mesmo desvio, e um save carregado reconstrói tudo. Testes novos: `tests/unit/test_fleet_alliance_gravity.gd` (9).
+
 ## 11. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).
@@ -510,14 +542,14 @@ Os saves antigos continuam válidos, porque os campos novos (pausa, prateleira d
 
 | Documento | Feito | Falta |
 |---|---|---|
-| SISTEMA_DE_COMBATE | P0, P1, dispersão, arsenal ampliado (§10.3) e P2 (§10.4: satélite de reconhecimento, plataforma de defesa orbital, minas, iscas, blindagem reativa, campo de dispersão e reparador automático) | P3: frotas e escoltas. Raio contínuo, canhão ricochete, carga nuclear, bomba de proximidade autônoma, armas gravitacionais de controle (bomba, poço, repulsão, âncora, maré) e escudo direcional |
-| NAVES_FROTAS_E_GUERRA_ORBITAL | P0 (sonda e extrator) e P1 parcial (corveta, cargueiro e mina orbital, §10.4) | Fragata e interceptor como naves, com ordens. P2: combate de frota (detecção, salvas, relatório). P3: rotas, manutenção e bloqueio |
+| SISTEMA_DE_COMBATE | P0, P1, dispersão, arsenal ampliado (§10.3) e P2 (§10.4: satélite de reconhecimento, plataforma de defesa orbital, minas, iscas, blindagem reativa, campo de dispersão e reparador automático) e gravitacionais avançadas (§10.5: poço de singularidade, canhão repulsor e lente gravitacional) | P3: frotas e escoltas. Raio contínuo, canhão ricochete, carga nuclear, bomba de proximidade autônoma, âncora e maré gravitacionais e escudo direcional |
+| NAVES_FROTAS_E_GUERRA_ORBITAL | P0 (sonda e extrator), P1 (corveta, cargueiro e mina orbital, §10.4) e fragata e interceptador em posição (§10.5) | Ordens de frota (escolta, retirada). P2: combate de frota com detecção, salvas e relatório. P3: rotas, manutenção e bloqueio |
 | FISICA_PLANETARIA | P0–P2; P3 parcial (slots e crateras) | Tipos de terreno por slot e compatibilidade de estruturas |
 | DINAMICA_ORBITAL_E_CORPOS_MENORES | P0, P1, P2 parcial (extração e disputa), transporte de carga (cargueiro) e cometa como massa em trânsito | P3: órbitas elípticas, inclinações, aproximações e perturbações |
 | ECONOMIA_E_PROGRESSAO | P0, P1 e P2 (25 tecnologias de nível 1–4 nos quatro ramos, pesquisa pausável com progresso guardado) | P3: logística, manutenção e abastecimento. P4: economia de sistemas |
 | EVENTOS_DINAMICOS | P0, P1, atividade estelar e P2 parcial (anomalia gravitacional e cometa no simulador) | Perturbação orbital e cadeias de eventos. P3: crise de fronteira, piratas, mobilização e conferência de paz |
-| DIPLOMACIA_ESPIONAGEM_E_POLITICA | P0 (trégua, guerra e histórico) e P1 parcial (comércio de recursos, também com vários participantes) | Contratos e passagem. P2: alianças. P3: espionagem (infiltração, sabotagem, contraespionagem) |
-| CONDICOES_DE_VITORIA_E_MODOS | P0, P1, P2 (controle), todos contra todos com até 5 participantes, domínio econômico e sobrevivência contra coalizão | P3: guerra de sistemas (vários planetas por lado). P4: vitória diplomática |
+| DIPLOMACIA_ESPIONAGEM_E_POLITICA | P0 (trégua, guerra e histórico), P1 parcial (comércio de recursos, também com vários participantes) e P2 parcial (alianças com vitória conjunta, §10.5) | Contratos e passagem; memória diplomática. P3: espionagem (infiltração, sabotagem, contraespionagem) |
+| CONDICOES_DE_VITORIA_E_MODOS | P0, P1, P2 (controle), todos contra todos com até 5 participantes, domínio econômico, sobrevivência contra coalizão e vitória de aliança | P3: guerra de sistemas (vários planetas por lado). P4: vitória diplomática |
 | CAMPANHA_MISSOES_E_NARRATIVA | P0, P1 e P2 (6 missões, escolha exclusiva entre duas rotas finais com epílogos próprios e validação do grafo) | Território e frotas persistentes. P3: facções persistentes |
 | GERACAO_PROCEDURAL_E_SIMULACAO | Arena de um sistema reproduzível | Mapa de vários sistemas com conectividade, distribuição territorial, simulação estratégica agregada, diretor de eventos e missões emergentes |
 | IA_E_FACOES | 3 dificuldades e 6 arquétipos | Personalidades e memória diplomática, IA de frota e planejamento de longo prazo |
