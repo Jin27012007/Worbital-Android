@@ -6,7 +6,12 @@ extends ContentDefinition
 
 const ROLE_PROBE: StringName = &"probe"
 const ROLE_EXTRACTOR: StringName = &"extractor"
-const ROLES: Array[StringName] = [ROLE_PROBE, ROLE_EXTRACTOR]
+## P1: corveta ataca o planeta-alvo ao chegar; cargueiro traz várias rodadas de rendimento de um
+## posto próprio; mina orbital fica num corpo menor e destrói a próxima nave inimiga que chegar lá.
+const ROLE_CORVETTE: StringName = &"corvette"
+const ROLE_CARGO: StringName = &"cargo"
+const ROLE_MINE: StringName = &"mine"
+const ROLES: Array[StringName] = [ROLE_PROBE, ROLE_EXTRACTOR, ROLE_CORVETTE, ROLE_CARGO, ROLE_MINE]
 
 @export var role: StringName = ROLE_PROBE
 @export var metal_cost: int = 0
@@ -18,6 +23,11 @@ const ROLES: Array[StringName] = [ROLE_PROBE, ROLE_EXTRACTOR]
 ## Sonda: rodadas de informação sobre o planeta visitado.
 @export var intel_rounds: int = 0
 @export var max_active_per_owner: int = 2
+@export var required_technology_id: StringName
+## Corveta: dano do ataque na chegada (escudo primeiro, como um impacto cinético).
+@export var attack_damage: int = 0
+## Cargueiro: rodadas de rendimento do posto entregues na chegada.
+@export var cargo_rounds: int = 0
 
 
 func expected_namespace() -> String:
@@ -27,6 +37,10 @@ func expected_namespace() -> String:
 func _validate_specific(r: ValidationResult, c: ContentCatalog, p: String) -> void:
 	if not ROLES.has(role):
 		r.add_error(&"ERR_UNKNOWN_ENUM", p + ".role", role)
+	if not String(required_technology_id).is_empty() and not c.has_definition_of(required_technology_id, TechnologyDefinition):
+		r.add_error(&"ERR_BROKEN_REFERENCE", p + ".required_technology_id", required_technology_id)
+	if (role == ROLE_CORVETTE) != (attack_damage > 0) or (role == ROLE_CARGO) != (cargo_rounds > 0):
+		r.add_error(&"ERR_RELATION", p + ".role", "parâmetros do papel")
 	if metal_cost < 0 or energy_cost < 0 or crystal_cost < 0 or intel_rounds < 0 or max_active_per_owner < 1:
 		r.add_error(&"ERR_OUT_OF_RANGE", p + ".cost")
 	r.check_positive(speed_uw_per_round, p + ".speed_uw_per_round")

@@ -39,8 +39,40 @@ func test_missions_unlock_in_order() -> void:
 	_play_mission(cs, &"mission.m03_sentinel_moon", true)
 	check(cs.bonus_techs.has("technology.defense.shield_harmonics_1"), "tecnologia concedida")
 	check(not cs.is_finished(catalog), "campanha ainda não terminou")
+	var ids5 := cs.available_missions(catalog).map(func(m): return m.definition_id)
+	check(ids5.has(&"mission.m05_wandering_planetoid") and ids5.has(&"mission.m06_crystal_route"), "escolha entre as duas rotas finais")
 	_play_mission(cs, &"mission.m05_wandering_planetoid", true)
 	check(cs.is_finished(catalog), "missão opcional não é exigida")
+	check_eq(cs.ending_mission(catalog).definition_id, &"mission.m05_wandering_planetoid", "final da conquista")
+	check(not cs.is_unlocked(catalog.mission(&"mission.m06_crystal_route"), catalog), "rota não escolhida fica fechada")
+	check(cs.available_missions(catalog).is_empty(), "nada mais a jogar depois do final")
+
+
+func test_alternate_ending_by_economic_route() -> void:
+	var cs := CampaignState.create(catalog.campaign(CAMPAIGN))
+	for mid in [&"mission.m01_first_contact", &"mission.m02_iron_belt", &"mission.m03_sentinel_moon", &"mission.m06_crystal_route"]:
+		_play_mission(cs, mid, true)
+	check(cs.is_finished(catalog), "final alternativo encerra a campanha")
+	check_eq(cs.epilogue_key(catalog), &"content.mission.m06.ending", "epílogo do comércio")
+	check(cs.choice_taken_instead(catalog.mission(&"mission.m05_wandering_planetoid"), catalog) != null, "planetoide virou caminho não escolhido")
+
+
+func test_campaign_graph_validation_rejects_cycles_and_lonely_choices() -> void:
+	var c := CampaignDefinition.new()
+	c.definition_id = &"campaign.test"
+	c.name_key = &"x"
+	c.description_key = &"x"
+	c.mission_ids = PackedStringArray(["mission.m02_iron_belt"])  # exige m01, fora da campanha
+	var r := ValidationResult.new()
+	c._validate_graph(r, catalog, "c")
+	check(not r.is_valid(), "pré-requisito fora da campanha é erro")
+	var r2 := ValidationResult.new()
+	c.mission_ids = PackedStringArray(["mission.m01_first_contact", "mission.m02_iron_belt", "mission.m03_sentinel_moon", "mission.m05_wandering_planetoid"])
+	c._validate_graph(r2, catalog, "c")
+	check(not r2.is_valid(), "grupo de escolha com uma só opção é erro")
+	var r3 := ValidationResult.new()
+	catalog.campaign(CAMPAIGN).validate_definition(r3, catalog)
+	check(r3.is_valid(), "campanha real válida: " + r3.describe())
 
 
 func test_bonuses_apply_to_next_match_and_are_capped() -> void:

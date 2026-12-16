@@ -399,7 +399,7 @@ Ferramenta visual: `tests/tools/screenshot_custom.gd`.
 
 Novo modo `mode.free_combat` ("Combate livre"), escolhido no campo **Modo** da escaramuça e combinável com qualquer mapa e com a quantidade de inimigos e de planetas.
 
-- **Arsenal completo:** cada planeta com dono começa com uma estrutura de cada arma comum (canhão, canhão pesado, foguete, míssil, laser), além das iniciais do arquétipo, enquanto houver slot. As exclusivas de arquétipo ficam de fora. Todas as munições já vêm liberadas.
+- **Progressão natural (desde §10.4):** o combate livre não instala mais o arsenal completo. Cada planeta começa só com a estrutura inicial do arquétipo, e as armas e munições novas vêm da pesquisa e da construção, como nos outros modos. O campo `full_arsenal` continua no esquema, desligado.
 - **Disparos sem custo:** a regra está em `EconomyRules.fire_costs_with_ammo`. Recargas das armas (`cooldown_rounds`) e o limite de projéteis ativos continuam valendo, assim como a dispersão.
 - **Sem limite de rodadas:** `max_rounds` 999, e a interface mostra só "Rodada N". Vence quem destruir os núcleos inimigos.
 - **Sem objetivos secundários.** Economia, obras, reparos, pesquisa e eventos seguem normais.
@@ -458,12 +458,51 @@ Segue SISTEMA_DE_COMBATE §7 e CONCEITO_BASE §8. Cada arma troca uma vantagem p
 
 Testes novos (`tests/unit/test_new_arsenal.gd`, 9): catálogo e pesquisas, salva de 5, espoleta antes do contato (prévia), estilhaços em 2 slots, EMP (escudo, antiaéreo, dispersão e save), eletromagnético e sísmico, perfurador e munições, arsenal do combate livre e partida IA × IA usando várias armas.
 
+## 10.4 Progressão natural, câmera lenta e sistemas que faltavam
+
+![Câmera lenta no turno de ataque](img/camera_lenta.png)
+
+**Turno de ataque em câmera lenta, sem congelar.** A animação do turno roda a 0,35× por padrão, com os projéteis também em câmera lenta. O botão **Velocidade** alterna entre lenta e normal, e **Pular animação** continua disponível. O travamento vinha da decisão da IA: centenas de simulações de trajetória feitas de uma vez na thread única da versão web. Agora a decisão é calculada aos poucos (`AIPlanner`):
+
+- A busca de mira (`SimpleAI.ShotSearch`) é retomável e avança por fatias de 6 a 12 ms por quadro.
+- O planejamento já começa durante a animação do turno anterior, porque o estado final do turno é conhecido assim que o comando é resolvido.
+- O resultado é idêntico ao da decisão síncrona: as mesmas buscas, só guardadas num cache por turno/tick. Um teste compara os dois caminhos em duas seeds.
+- Enquanto a IA termina, a tela mostra "IA planejando o disparo…" sem parar de desenhar.
+
+**Progressão natural.** O combate livre deixou de instalar as 15 armas. A IA agora sobe a escada de armas:
+
+- Toda arma já liberada pela pesquisa entra na lista de construção, da mais forte para a mais fraca.
+- Uma arma nova e melhor que as instaladas ganha prioridade depois da abertura, até 3 estruturas de arma.
+- Tecnologias que liberam armas valem 30% a mais depois da abertura.
+- Em duelo há dano quase toda rodada, então a IA decide pesquisar pela saúde do núcleo (≥ 45%), não pela ausência de dano. O laboratório entra cedo quando ela já está armada.
+- Uma arma de classe que ela ainda não tem (energia, míssil…) também conta como arma nova. Com uma arma liberada à espera de recursos, a IA não abre outro projeto, para poupar cristal.
+
+Na amostra de 36 duelos clássicos (6×6 arquétipos), as pesquisas iniciadas subiram de 2 para 120. As armas usadas passaram de canhão e foguete para canhão (527 disparos), foguete (518) e morteiro orbital (55). O energético, que dependia da pesquisa, foi de 1 para 4 vitórias em 12. Os duelos duram cerca de 21 rodadas, e as armas de tier 2 mais caras em cristal (laser, plasma) ainda aparecem pouco nesse tempo. Partidas maiores e o combate livre dão mais espaço para elas.
+
+![Anomalia, cometa, mina orbital e proposta de comércio](img/anomalia_cometa_troca.png)
+
+**Sistemas dos documentos adicionados nesta iteração:**
+
+| Documento | O que entrou |
+|---|---|
+| SISTEMA_DE_COMBATE P2 | **Plataforma de defesa orbital**: interceptor de 170 UW e 2 cargas; o antiaéreo de maior alcance é o que vale. **Satélite de reconhecimento**: +45 ticks de prévia e informação contínua do inimigo. Contramedidas: **blindagem reativa** (−20% cinético, explosivo e sísmico), **campo de dispersão** (−30% energia, térmico e eletromagnético; soma limitada a 50%), **lançador de iscas** (desvia 1 míssil ou foguete por rodada antes do impacto) e **reparador automático** (+8 de integridade por rodada à estrutura mais avariada) |
+| NAVES_FROTAS P1 | **Corveta**: ataque cinético de 22 ao chegar, com escudo primeiro e possibilidade de ser abatida pelo antiaéreo. **Cargueiro**: traz 3 rodadas de rendimento de um posto próprio. **Mina orbital**: fica num corpo menor e destrói a próxima nave inimiga que chegar. Tecnologias novas: Casco de corveta I e Minas orbitais I |
+| ECONOMIA P2 | **Pesquisa pausável** (ação livre): pausada não gasta Dados. Ao começar outra, o progresso fica guardado e volta sem novo custo de início |
+| EVENTOS P2 | **Anomalia gravitacional** (ponto de massa parado por 3 rodadas) e **cometa** (massa que cruza o sistema em 2 rodadas). Os dois entram no simulador único, então a prévia, a IA e a resolução veem o mesmo desvio. São anunciados com posição e reconstruídos ao carregar o save |
+| DIPLOMACIA P1 | **Comércio**: quatro ofertas prontas na aba Placar, como ação livre. O destinatário aceita ou recusa, e os dois lados precisam ter os recursos no momento da resposta. A IA aceita trocas que valem pelo menos 10% a mais pelo valor relativo (Cristal 3, Dados 2, Metal e Energia 1) e oferece Metal excedente por Cristal. Funciona também com vários participantes, e a oferta vai para o inimigo mais próximo |
+| CONDIÇÕES DE VITÓRIA P3/P4 | **Sobrevivência**: as IAs formam uma coalizão, não se atacam e só você é alvo; vence quem resistir 18 rodadas ou destruir a coalizão. **Domínio econômico**: vence quem chegar primeiro a 45 pontos de Economia; núcleo destruído ainda decide antes |
+| CAMPANHA P2 | **Ramificação com escolha e finais alternativos**: depois da Lua sentinela, a rota militar (O planetoide errante) ou a comercial (Rota do cristal, em domínio econômico). Vencer uma fecha a outra, e cada uma tem um epílogo próprio. O grafo é validado: pré-requisitos dentro da campanha, sem ciclos, toda missão alcançável e grupos de escolha com pelo menos duas opções |
+| Plataforma | **Multijogador local (hotseat)**: 2 jogadores humanos no mesmo aparelho, com tela de passagem entre os turnos |
+
+![Pesquisa pausada](img/pesquisa_pausada.png) ![Campanha com escolha](img/campanha_escolha.png)
+
+Os saves antigos continuam válidos, porque os campos novos (pausa, prateleira de pesquisa, iscas, mina, massa de evento, termos de comércio, coalizão) têm valor padrão ao carregar. Testes novos: `tests/unit/test_doc_systems.gd` (14), mais planejamento incremental, escada de armas e ramificação da campanha.
+
 ## 11. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).
 - Continuar o balanceamento (seção 9) com mais partidas e com pessoas: dano às estruturas, rendimento dos postos, ETA das naves, limites de rodadas dos modos e tetos da campanha.
 - Validar se o horizonte da prévia de 2,5 s, com a dispersão, deixa a mira legível e desafiadora.
-- Modo local de dois jogadores (a sessão já suporta; falta a interface).
 - Interpolação visual de trilhas de projétil após pular a animação (é cosmético).
 - Localização por arquivos de tradução (hoje há uma tabela pt-BR em `scripts/presentation/common/loc.gd`).
 
@@ -471,15 +510,15 @@ Testes novos (`tests/unit/test_new_arsenal.gd`, 9): catálogo e pesquisas, salva
 
 | Documento | Feito | Falta |
 |---|---|---|
-| SISTEMA_DE_COMBATE | P0, P1, dispersão e arsenal ampliado (§10.3: fragmentação, morteiro, perfurador, enxame, míssil perfurante, torpedo gravitacional, plasma, lança de partículas, EMP, carga sísmica) | P2: satélite de reconhecimento, interceptor, minas e plataformas orbitais. P3: frotas e escoltas. Raio contínuo, canhão ricochete, carga nuclear, bomba de proximidade autônoma, armas gravitacionais de controle (bomba, poço, repulsão, âncora, maré), escudo direcional, iscas e campo de dispersão |
-| NAVES_FROTAS_E_GUERRA_ORBITAL | P0 (sonda e extrator com rota e ETA) | P1: corveta, fragata, cargueiro e interceptor, com ordens. P2: combate de frota (detecção, salvas, relatório). P3: carga, rotas, manutenção e bloqueio |
+| SISTEMA_DE_COMBATE | P0, P1, dispersão, arsenal ampliado (§10.3) e P2 (§10.4: satélite de reconhecimento, plataforma de defesa orbital, minas, iscas, blindagem reativa, campo de dispersão e reparador automático) | P3: frotas e escoltas. Raio contínuo, canhão ricochete, carga nuclear, bomba de proximidade autônoma, armas gravitacionais de controle (bomba, poço, repulsão, âncora, maré) e escudo direcional |
+| NAVES_FROTAS_E_GUERRA_ORBITAL | P0 (sonda e extrator) e P1 parcial (corveta, cargueiro e mina orbital, §10.4) | Fragata e interceptor como naves, com ordens. P2: combate de frota (detecção, salvas, relatório). P3: rotas, manutenção e bloqueio |
 | FISICA_PLANETARIA | P0–P2; P3 parcial (slots e crateras) | Tipos de terreno por slot e compatibilidade de estruturas |
-| DINAMICA_ORBITAL_E_CORPOS_MENORES | P0, P1 e P2 parcial (extração e disputa) | Transporte de carga. P3: órbitas elípticas, inclinações, cometas, aproximações e perturbações |
-| ECONOMIA_E_PROGRESSAO | P0, P1 e parte de P2 (12 tecnologias de nível 1–2) | Pesquisa pausável, níveis mais altos e quatro ramos completos. P3: logística, manutenção e abastecimento. P4: economia de sistemas |
-| EVENTOS_DINAMICOS | P0, P1 e atividade estelar | P2: anomalia gravitacional, cometa, perturbação orbital e cadeias. P3: crise de fronteira, piratas, mobilização e conferência de paz |
-| DIPLOMACIA_ESPIONAGEM_E_POLITICA | P0 (trégua, guerra e histórico) | P1: comércio, contratos e passagem. P2: alianças (exige mais de 2 participantes). P3: espionagem (infiltração, sabotagem, contraespionagem) |
-| CONDICOES_DE_VITORIA_E_MODOS | P0, P1, P2 (controle) e todos contra todos com até 5 participantes | P3: guerra de sistemas (vários planetas por lado, domínio econômico). P4: diplomacia e sobrevivência |
-| CAMPANHA_MISSOES_E_NARRATIVA | P0 e P1 (5 missões lineares, bônus, histórico) | Território e frotas persistentes. P2: ramificações, escolhas e finais alternativos com validação do grafo. P3: facções persistentes |
+| DINAMICA_ORBITAL_E_CORPOS_MENORES | P0, P1, P2 parcial (extração e disputa), transporte de carga (cargueiro) e cometa como massa em trânsito | P3: órbitas elípticas, inclinações, aproximações e perturbações |
+| ECONOMIA_E_PROGRESSAO | P0, P1 e P2 (25 tecnologias de nível 1–4 nos quatro ramos, pesquisa pausável com progresso guardado) | P3: logística, manutenção e abastecimento. P4: economia de sistemas |
+| EVENTOS_DINAMICOS | P0, P1, atividade estelar e P2 parcial (anomalia gravitacional e cometa no simulador) | Perturbação orbital e cadeias de eventos. P3: crise de fronteira, piratas, mobilização e conferência de paz |
+| DIPLOMACIA_ESPIONAGEM_E_POLITICA | P0 (trégua, guerra e histórico) e P1 parcial (comércio de recursos, também com vários participantes) | Contratos e passagem. P2: alianças. P3: espionagem (infiltração, sabotagem, contraespionagem) |
+| CONDICOES_DE_VITORIA_E_MODOS | P0, P1, P2 (controle), todos contra todos com até 5 participantes, domínio econômico e sobrevivência contra coalizão | P3: guerra de sistemas (vários planetas por lado). P4: vitória diplomática |
+| CAMPANHA_MISSOES_E_NARRATIVA | P0, P1 e P2 (6 missões, escolha exclusiva entre duas rotas finais com epílogos próprios e validação do grafo) | Território e frotas persistentes. P3: facções persistentes |
 | GERACAO_PROCEDURAL_E_SIMULACAO | Arena de um sistema reproduzível | Mapa de vários sistemas com conectividade, distribuição territorial, simulação estratégica agregada, diretor de eventos e missões emergentes |
 | IA_E_FACOES | 3 dificuldades e 6 arquétipos | Personalidades e memória diplomática, IA de frota e planejamento de longo prazo |
-| Plataforma | Web provisória | APK Android testado, multijogador local com interface e online |
+| Plataforma | **Multijogador local (hotseat)**: 2 jogadores humanos no mesmo aparelho, com tela de passagem entre os turnos |

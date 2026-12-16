@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MatchModeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/match_mode_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"mode.economic_domination"
+name_key = &"content.mode.economic.name"
+description_key = &"content.mode.economic.desc"
+victory_kind = &"economy"
+economy_target = 45
+max_rounds = 40
+objective_ids = PackedStringArray("objective.claim_asteroid", "objective.research_tier2", "objective.hold_two_bodies")

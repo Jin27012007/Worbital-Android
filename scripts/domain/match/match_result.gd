@@ -11,6 +11,8 @@ const REASON_ROUND_LIMIT_DRAW: StringName = &"round_limit_draw"
 const REASON_SURRENDER: StringName = &"surrender"
 const REASON_CONTROL: StringName = &"control_held"
 const REASON_POINTS: StringName = &"points_at_limit"
+const REASON_SURVIVED: StringName = &"survived"
+const REASON_ECONOMY: StringName = &"economic_domination"
 
 var outcome: StringName
 var winner_participant_id: StringName = &""

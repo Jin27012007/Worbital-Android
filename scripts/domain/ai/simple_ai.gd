@@ -27,6 +27,12 @@ class Candidate:
 const MAX_WEAPONS_EVALUATED: int = 2
 ## Máximo de planetas inimigos avaliados por arma quando há vários adversários.
 const MAX_ENEMIES_EVALUATED: int = 2
+## Armas instaladas a partir das quais a IA só troca por uma melhor (slots são escassos).
+const MAX_WEAPON_STRUCTURES: int = 3
+const COUNTERMEASURES: Array[StringName] = [&"structure.reactive_armor", &"structure.dispersion_field", &"structure.decoy_launcher",
+	&"structure.auto_repairer", &"structure.orbital_defense_platform", &"structure.recon_satellite"]
+## Valor relativo dos recursos para o comércio (Cristal e Dados são mais escassos).
+const TRADE_VALUE: Dictionary = {&"resource.metal": 1.0, &"resource.energy": 1.0, &"resource.crystal": 3.0, &"resource.science_data": 2.0}
 
 
 ## Adversários ativos ordenados por prioridade: distância atual × integridade do núcleo
@@ -93,6 +99,11 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 		var db := catalog.weapon(b.definition_id).salvo_damage()
 		return da > db if da != db else String(a.entity_id) < String(b.entity_id))
 	var has_weapon := not state.weapons_of_planet(planet.entity_id).is_empty()
+	var best_owned_damage := 0
+	var owned_classes := {}
+	for w in state.weapons_of_planet(planet.entity_id):
+		best_owned_damage = maxi(best_owned_damage, catalog.weapon(w.definition_id).salvo_damage())
+		owned_classes[catalog.weapon(w.definition_id).weapon_class] = true
 	var truce := state.diplomacy.truce_active(state.round_number)
 	# Alvo secundário: posto inimigo no planetoide (controle) ou o mais valioso (pontos).
 	var outpost_target: MinorBodyState = null
@@ -179,6 +190,29 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 			candidates.append(Candidate.new(GameCommand.LAUNCH_SHIP, {"planet_id": String(planet.entity_id),
 				"ship_definition_id": "ship.extractor", "target_body_id": String(best_body.entity_id)},
 				profile.weight_build * w, "extrator para %s" % best_body.definition_id))
+		# Naves P1: cargueiro para o posto mais rendoso; corveta contra planeta sem defesa; mina no corpo
+		# para onde vai uma nave inimiga.
+		var best_post: MinorBodyState = null
+		for b in state.bodies_owned_by(participant_id):
+			if best_post == null or catalog.minor_body(b.definition_id).yield_per_round > catalog.minor_body(best_post.definition_id).yield_per_round:
+				best_post = b
+		if best_post != null:
+			candidates.append(Candidate.new(GameCommand.LAUNCH_SHIP, {"planet_id": String(planet.entity_id),
+				"ship_definition_id": "ship.cargo", "target_body_id": String(best_post.entity_id)},
+				profile.weight_build * (0.55 + 0.12 * float(catalog.minor_body(best_post.definition_id).yield_per_round)), "cargueiro para %s" % best_post.definition_id))
+		if not truce and EconomyRules.intercept_charges_for(catalog, enemy) == 0:
+			candidates.append(Candidate.new(GameCommand.LAUNCH_SHIP, {"planet_id": String(planet.entity_id),
+				"ship_definition_id": "ship.corvette", "target_body_id": String(enemy.entity_id)},
+				profile.weight_fire_hit * 0.55, "corveta contra planeta sem antiaéreo"))
+		for s in state.ships:
+			if s.owner_participant_id == participant_id or state.get_minor_body(s.target_body_id) == null:
+				continue
+			if not state.enemies_of(participant_id).has(state.get_participant(s.owner_participant_id)):
+				continue
+			candidates.append(Candidate.new(GameCommand.LAUNCH_SHIP, {"planet_id": String(planet.entity_id),
+				"ship_definition_id": "ship.orbital_mine", "target_body_id": String(s.target_body_id)},
+				profile.weight_build * 0.9, "mina no destino de uma nave inimiga"))
+			break
 		if me.intel_until_round < state.round_number and EconomyRules.intercept_charges_for(catalog, enemy) == 0:
 			candidates.append(Candidate.new(GameCommand.LAUNCH_SHIP, {"planet_id": String(planet.entity_id),
 				"ship_definition_id": "ship.probe", "target_body_id": String(enemy.entity_id)},
@@ -186,12 +220,29 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 
 	# --- Construção: viés do arquétipo + necessidades da situação.
 	var slot := planet.free_slot_index()
+	var pending_upgrade := false  # arma já liberada à espera de recursos: poupar cristal para ela
 	if slot >= 0:
 		var order: Array[StringName] = []
 		if archetype != null:
 			for sid in archetype.ai_build_bias:
 				order.append(StringName(sid))
 		for sid in [&"structure.weapon.kinetic_battery", &"structure.basic_mine", &"structure.basic_reactor", &"structure.basic_laboratory"]:
+			if not order.has(sid):
+				order.append(sid)
+		# Escada de armas: qualquer arma já liberada pela pesquisa entra na lista (as mais fortes primeiro).
+		var unlocked := []
+		for sid in catalog.ids_of(StructureDefinition):
+			var udef := catalog.structure(sid)
+			if not udef.is_weapon() or not String(udef.exclusive_archetype_id).is_empty() or order.has(sid):
+				continue
+			if not String(udef.required_technology_id).is_empty() and not planet.research.has_completed(udef.required_technology_id):
+				continue
+			unlocked.append([catalog.weapon(udef.grants_weapon_id).salvo_damage(), String(sid)])
+		unlocked.sort_custom(func(x, y): return x[0] > y[0] if x[0] != y[0] else x[1] < y[1])
+		for row in unlocked:
+			order.append(StringName(row[1]))
+		# Contramedidas e unidades orbitais (o validador descarta as ainda bloqueadas).
+		for sid in COUNTERMEASURES:
 			if not order.has(sid):
 				order.append(sid)
 		# Ameaça interceptável sem defesa: antiaéreo; corpos disputáveis: doca orbital.
@@ -211,10 +262,19 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 			var w := 1.0 - 0.07 * float(rank - 1)
 			var why := "construir %s" % sid
 			if sdef.is_weapon():
+				var owned := state.weapons_of_planet(planet.entity_id).size()
+				# Arma nova = mais dano, ou uma classe que ainda não tem (energia, míssil...): diversifica o arsenal.
+				var upgrade := planet.count_structure(sid) == 0 \
+					and (catalog.weapon(sdef.grants_weapon_id).salvo_damage() > best_owned_damage or not owned_classes.has(catalog.weapon(sdef.grants_weapon_id).weapon_class))
 				if not has_weapon:
 					w = 3.0
 					why = "sem arma instalada: construir %s" % sid
-				elif state.weapons_of_planet(planet.entity_id).size() >= 2:
+				elif upgrade and owned < MAX_WEAPON_STRUCTURES and state.round_number > OPENING_ROUNDS:
+					if not String(sdef.required_technology_id).is_empty() and planet.research.has_completed(sdef.required_technology_id):
+						pending_upgrade = true
+					w = 2.5 + 0.1 * float(owned == 1)
+					why = "nova arma liberada pela pesquisa: construir %s" % sid
+				elif owned >= 2:
 					w *= 0.3
 			elif planet.count_structure(sid) > 0:
 				w *= 0.35  # diversificar antes de repetir
@@ -230,6 +290,11 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 				w += 0.9
 			if sdef.category == StructureDefinition.CATEGORY_RESEARCH and state.round_number > 15:
 				w *= 0.3
+			# Progressão: sem laboratório não há Dados nem pesquisa; armado, o primeiro laboratório vem cedo.
+			if sid == &"structure.basic_laboratory" and has_weapon and planet.count_structure(sid) == 0 and state.round_number <= 15:
+				w += 0.9
+				why = "laboratório para pesquisar armas novas"
+
 			# Abertura: nas primeiras rodadas, sem pressão, investir rende mais que um disparo isolado.
 			if state.round_number <= OPENING_ROUNDS and not under_pressure:
 				w *= 3.0
@@ -254,6 +319,15 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 			var u := profile.weight_research * bonus
 			if under_pressure and tdef.branch == &"defense":
 				u += 6.0
+			# Sem projeto ativo, começar um rende por muitas rodadas (o progresso é automático).
+			# Em duelo há dano quase toda rodada, então o critério é a saúde do núcleo, não a pressão.
+			if state.round_number >= 3 and core_frac >= 0.45 and not pending_upgrade:
+				u = maxf(u, profile.weight_fire_hit * 1.05 * bonus)
+			# Progressão: depois da abertura, tecnologias que liberam uma arma nova valem mais.
+			if tdef.effect_kind == &"unlock.structure" and state.round_number > OPENING_ROUNDS:
+				var unlock := catalog.structure(tdef.effect_target_id)
+				if unlock != null and unlock.is_weapon():
+					u *= 1.3
 			candidates.append(Candidate.new(GameCommand.RESEARCH, {"planet_id": String(planet.entity_id),
 				"technology_id": String(tid)}, u, "pesquisar %s" % tid))
 			bonus *= 0.9
@@ -277,9 +351,28 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 ## Aceita trégua quando está em desvantagem clara ou desarmada; propõe quando perde muito.
 static func decide_free(session: MatchSession, participant_id: StringName) -> Dictionary:
 	var state := session.state
+	var d := state.diplomacy
+	# Comércio: responde à proposta dirigida a ela pelo valor relativo dos recursos.
+	if d.has_pending() and d.pending_kind == DiplomacyState.PROPOSAL_TRADE and d.pending_from != participant_id \
+			and (String(d.pending_to).is_empty() or d.pending_to == participant_id):
+		var t := d.pending_terms
+		var wallet := state.home_planet(participant_id).wallet
+		var receive := float(TRADE_VALUE.get(StringName(t["give_resource"]), 1.0)) * float(t["give_amount"])
+		var pay := float(TRADE_VALUE.get(StringName(t["get_resource"]), 1.0)) * float(t["get_amount"])
+		var keeps := wallet.get_balance(StringName(t["get_resource"])) - int(t["get_amount"]) >= 15
+		var ok := keeps and receive >= pay * 1.1
+		return {"command_type": GameCommand.DIPLO_RESPOND, "payload": {"accept": ok},
+			"reason": "aceitar troca vantajosa" if ok else "recusar troca"}
 	if state.is_multi():
 		return {}  # trégua bilateral só existe no duelo
-	var d := state.diplomacy
+	# Proposta de comércio quando sobra Metal e falta Cristal.
+	var mywallet := state.home_planet(participant_id).wallet
+	if not d.has_pending() and state.round_number >= d.next_trade_round and mywallet.get_balance(EconomyRules.METAL) > 160 \
+			and mywallet.get_balance(EconomyRules.CRYSTAL) < 6:
+		var trade := {"kind": "trade", "give_resource": String(EconomyRules.METAL), "give_amount": 40,
+			"get_resource": String(EconomyRules.CRYSTAL), "get_amount": 10}
+		if session.check_command(GameCommand.create(state, participant_id, GameCommand.DIPLO_PROPOSE, trade, &"ai_probe")) == &"":
+			return {"command_type": GameCommand.DIPLO_PROPOSE, "payload": trade, "reason": "trocar Metal excedente por Cristal"}
 	var me := state.get_participant(participant_id)
 	var mine := state.get_planet(me.home_planet_id).combat
 	var theirs := state.get_planet(state.opponent_of(participant_id).home_planet_id).combat
@@ -338,65 +431,134 @@ static func choose_ammo(session: MatchSession, weapon: WeaponState, enemy: Plane
 
 
 ## Busca limitada de ângulo/potência contra qualquer corpo. Retorna {} se não houver arma.
+## Com um cache ativo (planejamento incremental, ver AIPlanner), devolve o resultado já calculado
+## ou, em modo de pré-busca, registra o pedido e devolve {} sem simular.
 static func find_best_shot(session: MatchSession, planet_id: StringName, target_id: StringName, profile: AIProfileDefinition,
 		weapon_id: StringName = &"", ammo_id: StringName = &"") -> Dictionary:
 	if session.state.weapons_of_planet(planet_id).is_empty():
 		return {}
-	var state := session.state
-	var origin := state.planet_position(planet_id, state.simulation_tick)
-	var target := state.body_position(target_id, state.simulation_tick)
-	var base_angle := (target - origin).angle()
+	if _cache != null:
+		var key := ShotSearch.key_of(session, planet_id, target_id, profile, weapon_id, ammo_id)
+		if _cache.has(key):
+			return (_cache[key] as Dictionary).duplicate()
+		if _prefetch:
+			_pending.append([planet_id, target_id, profile, weapon_id, ammo_id])
+			return {}
+	var search := ShotSearch.new(session, planet_id, target_id, profile, weapon_id, ammo_id)
+	while not search.step(1 << 30):
+		pass
+	if _cache != null:
+		_cache[search.key] = search.best.duplicate()
+	return search.best
+
+
+## Cache de buscas de mira do planejamento incremental (null = desligado: chamadas síncronas).
+static var _cache = null
+static var _prefetch: bool = false
+static var _pending: Array = []
+
+
+## Busca de mira retomável: avalia candidatos aos poucos (step) e chega exatamente ao mesmo
+## resultado da busca síncrona, qualquer que seja o orçamento por quadro.
+class ShotSearch:
+	extends RefCounted
+	var session: MatchSession
+	var planet_id: StringName
+	var target_id: StringName
+	var profile: AIProfileDefinition
+	var weapon_id: StringName
+	var ammo_id: StringName
+	var key: String
 	var best := {}
 	var best_score := -INF
-	var a_n := profile.aim_angle_samples
-	var p_n := profile.aim_power_samples
-	var angle_step := TAU / float(a_n)
-	var power_step := 1.0 / float(p_n)
-	var center_angle := base_angle
+	var angle_step: float
+	var power_step: float
+	var center_angle: float
 	var center_power := 0.5
 	var candidates := []
-	for i in a_n:
-		for j in p_n:
-			candidates.append([base_angle + angle_step * float(i), power_step * (float(j) + 0.5)])
-	for pass_i in profile.aim_refine_passes + 1:
-		for cand in candidates:
-			var angle: float = wrapf(cand[0], -PI, PI)
-			var power: float = clampf(cand[1], 0.0, 1.0)
-			var traj := session.preview_fire(planet_id, angle, power, target_id, false, weapon_id, ammo_id)
-			var score := 0.0
-			var hit := traj.outcome == TrajectoryResult.Outcome.HIT and traj.hit_body_id == target_id
-			var miss := 0.0
-			var eta := traj.flight_ticks
-			if hit:
-				score = 10000.0 - float(traj.flight_ticks)
-			elif traj.outcome == TrajectoryResult.Outcome.HIT:
-				score = -100000.0 if traj.hit_body_id == planet_id else -50000.0
-				miss = INF
-			elif traj.outcome == TrajectoryResult.Outcome.HORIZON:
-				# Além do horizonte a IA só estima (linha reta + órbita pública do alvo), como o jogador.
-				var est := estimate_beyond_horizon(session, traj, target_id, profile.estimate_with_star_gravity)
-				miss = est[0]
-				eta = traj.flight_ticks + int(est[1])
-				score = (5000.0 - float(eta)) if miss <= 0.0 else -miss
-			else:
-				miss = traj.closest_target_distance_uw
-				score = -miss - 1000.0
-			if score > best_score:
-				best_score = score
-				best = {"angle": angle, "power": power, "hit": hit or (traj.outcome == TrajectoryResult.Outcome.HORIZON and miss <= 0.0),
-					"confirmed": hit, "flight_s": SimConstants.ticks_to_seconds(float(eta)), "miss_uw": maxf(miss, 0.0)}
-				center_angle = angle
-				center_power = power
+	var pass_i := 0
+	var cand_i := 0
+	var done := false
+
+	static func key_of(s: MatchSession, pid: StringName, tid: StringName, prof: AIProfileDefinition, wid: StringName, aid: StringName) -> String:
+		return "%d|%d|%d|%s|%s|%s|%s|%s" % [s.get_instance_id(), s.state.turn_number, s.state.simulation_tick, pid, tid,
+			prof.definition_id, wid, aid]
+
+	func _init(s: MatchSession, pid: StringName, tid: StringName, prof: AIProfileDefinition, wid: StringName, aid: StringName) -> void:
+		session = s
+		planet_id = pid
+		target_id = tid
+		profile = prof
+		weapon_id = wid
+		ammo_id = aid
+		key = key_of(s, pid, tid, prof, wid, aid)
+		var state := s.state
+		var origin := state.planet_position(pid, state.simulation_tick)
+		var target := state.body_position(tid, state.simulation_tick)
+		var base_angle := (target - origin).angle()
+		angle_step = TAU / float(prof.aim_angle_samples)
+		power_step = 1.0 / float(prof.aim_power_samples)
+		center_angle = base_angle
+		for i in prof.aim_angle_samples:
+			for j in prof.aim_power_samples:
+				candidates.append([base_angle + angle_step * float(i), power_step * (float(j) + 0.5)])
+
+	## Avalia até max_evals candidatos. Retorna true quando a busca terminou.
+	func step(max_evals: int) -> bool:
+		var evals := 0
+		while not done and evals < max_evals:
+			if cand_i >= candidates.size():
+				_next_pass()
+				continue
+			_evaluate(candidates[cand_i])
+			cand_i += 1
+			evals += 1
+		return done
+
+	func _next_pass() -> void:
+		pass_i += 1
+		if pass_i > profile.aim_refine_passes:
+			done = true
+			return
 		# Refinamento em grade 3x3 ao redor do melhor.
 		angle_step *= 0.4
 		power_step *= 0.4
 		candidates = []
+		cand_i = 0
 		for di in [-1, 0, 1]:
 			for dj in [-1, 0, 1]:
 				if di == 0 and dj == 0:
 					continue
 				candidates.append([center_angle + angle_step * di, center_power + power_step * dj])
-	return best
+
+	func _evaluate(cand: Array) -> void:
+		var angle: float = wrapf(cand[0], -PI, PI)
+		var power: float = clampf(cand[1], 0.0, 1.0)
+		var traj := session.preview_fire(planet_id, angle, power, target_id, false, weapon_id, ammo_id)
+		var score := 0.0
+		var hit := traj.outcome == TrajectoryResult.Outcome.HIT and traj.hit_body_id == target_id
+		var miss := 0.0
+		var eta := traj.flight_ticks
+		if hit:
+			score = 10000.0 - float(traj.flight_ticks)
+		elif traj.outcome == TrajectoryResult.Outcome.HIT:
+			score = -100000.0 if traj.hit_body_id == planet_id else -50000.0
+			miss = INF
+		elif traj.outcome == TrajectoryResult.Outcome.HORIZON:
+			# Além do horizonte a IA só estima (linha reta + órbita pública do alvo), como o jogador.
+			var est := SimpleAI.estimate_beyond_horizon(session, traj, target_id, profile.estimate_with_star_gravity)
+			miss = est[0]
+			eta = traj.flight_ticks + int(est[1])
+			score = (5000.0 - float(eta)) if miss <= 0.0 else -miss
+		else:
+			miss = traj.closest_target_distance_uw
+			score = -miss - 1000.0
+		if score > best_score:
+			best_score = score
+			best = {"angle": angle, "power": power, "hit": hit or (traj.outcome == TrajectoryResult.Outcome.HORIZON and miss <= 0.0),
+				"confirmed": hit, "flight_s": SimConstants.ticks_to_seconds(float(eta)), "miss_uw": maxf(miss, 0.0)}
+			center_angle = angle
+			center_power = power
 
 
 ## Estimativa após o horizonte, só com dados públicos: continua o voo sob a gravidade da estrela

@@ -28,7 +28,7 @@ func _ready() -> void:
 	title.add_theme_color_override("font_color", UiTheme.ACCENT)
 	root.add_child(title)
 	var intro := Label.new()
-	intro.text = Loc.t(cdef.epilogue_key) if cs.is_finished(catalog) else Loc.t(cdef.intro_key)
+	intro.text = Loc.t(cs.epilogue_key(catalog)) if cs.is_finished(catalog) else Loc.t(cdef.intro_key)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
 	intro.add_theme_font_size_override("font_size", 16)
 	intro.modulate = Color(1, 1, 1, 0.8)
@@ -48,10 +48,17 @@ func _ready() -> void:
 	for mid in cdef.mission_ids:
 		var m := catalog.mission(StringName(mid))
 		var done: Dictionary = cs.completed.get(String(mid), {})
-		var unlocked := cs.is_unlocked(m)
+		var unlocked := cs.is_unlocked(m, catalog) and (cs.ending_mission(catalog) == null or cs.is_completed(m.definition_id))
 		var status := ""
+		var other := cs.choice_taken_instead(m, catalog)
 		if cs.is_completed(m.definition_id):
 			status = "✔ concluída na rodada %d · %d secundário(s)" % [int(done["round"]), int(done["secondary"])]
+		elif other != null:
+			status = "caminho não escolhido (você seguiu %s)" % Loc.t(other.name_key)
+		elif cs.ending_mission(catalog) != null:
+			status = "campanha encerrada"
+		elif not String(m.branch_group).is_empty() and cs.is_unlocked(m, catalog):
+			status = "ESCOLHA · disponível — vencer esta fecha a outra rota"
 		elif not unlocked:
 			var reqs: PackedStringArray = []
 			for r in m.requires_mission_ids:
@@ -98,7 +105,8 @@ func _ready() -> void:
 			"vitória" if h["outcome"] == "victory" else "derrota", int(h["round"])])
 	if cs.is_finished(catalog):
 		l.append("")
-		l.append("[b][color=#9f9]Campanha concluída![/color][/b]")
+		var em := cs.ending_mission(catalog)
+		l.append("[b][color=#9f9]Campanha concluída![/color][/b]" + (" Final: %s" % Loc.t(em.name_key) if em != null else ""))
 	info.text = "\n".join(l)
 
 	var bottom := HBoxContainer.new()

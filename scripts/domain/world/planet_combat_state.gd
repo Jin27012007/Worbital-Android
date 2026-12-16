@@ -12,6 +12,8 @@ var repair_ready_round: int = 0
 var intercept_charges: int = 0
 ## Última rodada sob efeito de pulso eletromagnético (-1 = nunca).
 var emp_until_round: int = -1
+## Iscas restantes nesta rodada (desviam mísseis e foguetes antes do impacto).
+var decoy_charges: int = 0
 
 
 func to_dict() -> Dictionary:
@@ -19,6 +21,8 @@ func to_dict() -> Dictionary:
 		"last_damaged_round": last_damaged_round, "repair_ready_round": repair_ready_round, "intercept_charges": intercept_charges}
 	if emp_until_round >= 0:  # só quando houve EMP: saves/checksums antigos não mudam
 		d["emp_until_round"] = emp_until_round
+	if decoy_charges > 0:
+		d["decoy_charges"] = decoy_charges
 	return d
 
 
@@ -32,4 +36,5 @@ static func from_dict(d: Dictionary) -> PlanetCombatState:
 	c.repair_ready_round = int(d.get("repair_ready_round", 0))
 	c.intercept_charges = int(d.get("intercept_charges", 0))
 	c.emp_until_round = int(d.get("emp_until_round", -1))
+	c.decoy_charges = int(d.get("decoy_charges", 0))
 	return c

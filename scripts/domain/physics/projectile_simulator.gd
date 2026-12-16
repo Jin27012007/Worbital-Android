@@ -23,6 +23,16 @@ var _atm_height: PackedFloat64Array = PackedFloat64Array()
 var _has_atmosphere: bool = false
 var _is_planet: PackedByteArray = PackedByteArray()  # alvos válidos de espoleta de proximidade
 var region_radius_uw: float = 1400.0
+## Massas temporárias de eventos (anomalia gravitacional parada, cometa em linha reta):
+## só gravidade, sem colisão. Posição = p0 + v·(tick − t0) / 60. Definidas pela sessão a partir do estado.
+var _x_gm: PackedFloat64Array = PackedFloat64Array()
+var _x_soft: PackedFloat64Array = PackedFloat64Array()
+var _x_p0: PackedVector2Array = PackedVector2Array()
+var _x_v: PackedVector2Array = PackedVector2Array()
+var _x_t0: PackedInt32Array = PackedInt32Array()
+var _xpos0: PackedVector2Array = PackedVector2Array()
+var _xposh: PackedVector2Array = PackedVector2Array()
+var _xpos1: PackedVector2Array = PackedVector2Array()
 
 # Cache das posições dos corpos nos subinstantes RK4 de um tick (função pura do tick).
 var _cache_tick: int = -1
@@ -71,6 +81,39 @@ static func from_match(state: MatchState, catalog: ContentCatalog, g: float, reg
 	return sim
 
 
+## Substitui as massas temporárias. `masses`: [{gm, soft_r, p0, v, t0}] em ordem estável.
+func set_extra_masses(masses: Array) -> void:
+	_x_gm = PackedFloat64Array()
+	_x_soft = PackedFloat64Array()
+	_x_p0 = PackedVector2Array()
+	_x_v = PackedVector2Array()
+	_x_t0 = PackedInt32Array()
+	for m in masses:
+		_x_gm.append(float(m["gm"]))
+		_x_soft.append(float(m["soft_r"]))
+		_x_p0.append(m["p0"])
+		_x_v.append(m["v"])
+		_x_t0.append(int(m["t0"]))
+	_cache_tick = -1
+
+
+func extra_mass_count() -> int:
+	return _x_gm.size()
+
+
+func extra_position(i: int, tick: int, frac: float = 0.0) -> Vector2:
+	return _x_p0[i] + _x_v[i] * ((float(tick - _x_t0[i]) + frac) * SimConstants.DT)
+
+
+func _extra_accel(pos: Vector2, xframe: PackedVector2Array) -> Vector2:
+	var acc := Vector2.ZERO
+	for i in xframe.size():
+		var d := xframe[i] - pos
+		var r2 := maxf(d.length_squared(), _x_soft[i] * _x_soft[i])
+		acc += d * (_x_gm[i] / (r2 * sqrt(r2)))
+	return acc
+
+
 func body_index(id: StringName) -> int:
 	return body_ids.find(id)
 
@@ -103,6 +146,10 @@ func acceleration(pos: Vector2, tick: int, frac: float) -> Vector2:
 			continue
 		var r := sqrt(r2)
 		acc += d * (_gm[i] / (r2 * r))
+	for i in _x_gm.size():
+		var d := extra_position(i, tick, frac) - pos
+		var r2 := maxf(d.length_squared(), _x_soft[i] * _x_soft[i])
+		acc += d * (_x_gm[i] / (r2 * sqrt(r2)))
 	return acc
 
 
@@ -119,6 +166,14 @@ func _ensure_frame(tick: int) -> void:
 		_posh[i] = body_position(i, tick, 0.5)
 		_pos1[i] = body_position(i, tick, 1.0)
 		_vel[i] = (_pos1[i] - _pos0[i]) / SimConstants.DT
+	var xn := _x_gm.size()
+	_xpos0.resize(xn)
+	_xposh.resize(xn)
+	_xpos1.resize(xn)
+	for i in xn:
+		_xpos0[i] = extra_position(i, tick, 0.0)
+		_xposh[i] = extra_position(i, tick, 0.5)
+		_xpos1[i] = extra_position(i, tick, 1.0)
 	_cache_tick = tick
 
 
@@ -191,16 +246,16 @@ func step(p: ProjectileState, tick: int) -> Step:
 	_ensure_frame(tick)
 	var drag := p.drag_factor
 	var k1p := v0
-	var k1v := _accel(p0, _pos0) * g + _thrust(k1p, thrust) + _drag(p0, k1p, _pos0, drag)
+	var k1v := (_accel(p0, _pos0) + _extra_accel(p0, _xpos0)) * g + _thrust(k1p, thrust) + _drag(p0, k1p, _pos0, drag)
 	var k2p := v0 + k1v * (dt * 0.5)
 	var q2 := p0 + k1p * (dt * 0.5)
-	var k2v := _accel(q2, _posh) * g + _thrust(k2p, thrust) + _drag(q2, k2p, _posh, drag)
+	var k2v := (_accel(q2, _posh) + _extra_accel(q2, _xposh)) * g + _thrust(k2p, thrust) + _drag(q2, k2p, _posh, drag)
 	var k3p := v0 + k2v * (dt * 0.5)
 	var q3 := p0 + k2p * (dt * 0.5)
-	var k3v := _accel(q3, _posh) * g + _thrust(k3p, thrust) + _drag(q3, k3p, _posh, drag)
+	var k3v := (_accel(q3, _posh) + _extra_accel(q3, _xposh)) * g + _thrust(k3p, thrust) + _drag(q3, k3p, _posh, drag)
 	var k4p := v0 + k3v * dt
 	var q4 := p0 + k3p * dt
-	var k4v := _accel(q4, _pos1) * g + _thrust(k4p, thrust) + _drag(q4, k4p, _pos1, drag)
+	var k4v := (_accel(q4, _pos1) + _extra_accel(q4, _xpos1)) * g + _thrust(k4p, thrust) + _drag(q4, k4p, _pos1, drag)
 	var p1 := p0 + (k1p + k2p * 2.0 + k3p * 2.0 + k4p) * (dt / 6.0)
 	var v1 := v0 + (k1v + k2v * 2.0 + k3v * 2.0 + k4v) * (dt / 6.0)
 	if p.guidance_turn_rate_rad_s > 0.0 and not String(p.guidance_target_id).is_empty():

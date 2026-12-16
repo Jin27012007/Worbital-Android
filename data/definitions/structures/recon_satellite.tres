@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.recon_satellite"
+name_key = &"content.structure.recon_satellite.name"
+description_key = &"content.structure.recon_satellite.desc"
+category = &"support"
+metal_cost = 35
+crystal_cost = 4
+preview_horizon_bonus_ticks = 45
+ability_kind = &"ability.intel"
+ability_value = 1
+required_technology_id = &"technology.defense.tracking_1"
+max_per_planet = 1
+build_rounds = 1
+integrity = 30

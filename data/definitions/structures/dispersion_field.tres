@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.dispersion_field"
+name_key = &"content.structure.dispersion_field.name"
+description_key = &"content.structure.dispersion_field.desc"
+category = &"defense"
+metal_cost = 40
+energy_cost = 10
+crystal_cost = 6
+damage_reduction_types = PackedStringArray("energy", "thermal", "electromagnetic")
+damage_reduction_pct = 30
+required_technology_id = &"technology.defense.shield_harmonics_1"
+max_per_planet = 1
+build_rounds = 1
+integrity = 40

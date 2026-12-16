@@ -149,16 +149,13 @@ func _free(seed: int = 4, participants: int = 2, archetypes: Dictionary = BOTH_A
 	return new_session(seed, archetypes, &"scenario.duel.two_planets", opts)
 
 
-func test_free_combat_full_arsenal_and_all_ammo() -> void:
+func test_free_combat_starts_with_natural_progression() -> void:
 	var session := _free(4, 2, {0: &"faction.archetype.industrial", 1: &"faction.archetype.belligerent"})
 	var s := session.state
 	for part in s.participants:
-		var defs := {}
-		for w in s.weapons_of_planet(part.home_planet_id):
-			defs[w.definition_id] = true
-		check_eq(defs.size(), 15, "as quinze armas comuns instaladas (%s)" % part.entity_id)
-	var w := s.weapons_of_planet(s.participants[0].home_planet_id)[0]
-	check_eq(session.available_ammo(w.entity_id).size(), catalog.weapon(w.definition_id).ammo_ids.size(), "todas as munições")
+		check(s.weapons_of_planet(part.home_planet_id).size() <= 1, "no máximo a arma inicial do arquétipo (%s)" % part.entity_id)
+	var w := s.weapons_of_planet(s.participants[1].home_planet_id)[0]
+	check_eq(session.available_ammo(w.entity_id).size(), 1, "só a munição padrão sem pesquisa")
 	check_eq(session.max_rounds(), MatchModeDefinition.UNLIMITED_ROUNDS, "sem limite de rodadas")
 
 
@@ -168,6 +165,8 @@ func test_free_combat_fire_costs_nothing() -> void:
 	var planet := s.home_planet(s.active_participant().entity_id)
 	var before := planet.wallet.balances.duplicate()
 	var payload := fire_payload(session, 0.5, 0.7)
+	# Munição especial pesquisada: também sai sem custo.
+	planet.research.completed.append(&"technology.industry.precision_metallurgy_1")
 	payload["ammo_id"] = "ammo.kinetic.piercing"
 	var w := s.get_weapon(StringName(payload["weapon_instance_id"]))
 	if not catalog.weapon(w.definition_id).ammo_ids.has("ammo.kinetic.piercing"):

@@ -24,6 +24,21 @@ func _init(p_state: MatchState, p_catalog: ContentCatalog) -> void:
 		state.participants.size(), state.planets.size() - state.participants.size())
 	mode = catalog.mode(state.mode_id)
 	simulator = ProjectileSimulator.from_match(state, catalog, scenario.gravitational_constant, scenario.region_radius_uw)
+	sync_event_masses()
+
+
+## Massas temporárias ativas nesta rodada (anomalia, cometa) passam para o simulador único.
+func sync_event_masses() -> void:
+	var masses := []
+	for e in state.dynamic_events:
+		if e.mass_um > 0.0 and e.start_tick >= 0 and e.is_active(state.round_number):
+			masses.append({"gm": scenario.gravitational_constant * e.mass_um, "soft_r": EVENT_MASS_SOFTENING_UW,
+				"p0": e.position_uw, "v": e.velocity_uw_s, "t0": e.start_tick})
+	simulator.set_extra_masses(masses)
+
+
+## Raio de suavização das massas de evento (UW): perto do centro a aceleração satura.
+const EVENT_MASS_SOFTENING_UW: float = 28.0
 
 
 ## `archetypes`: índice de ordem do participante -> definition_id do arquétipo escolhido.
@@ -107,6 +122,8 @@ func launch_block_reason(planet_id: StringName, ship_id: StringName, target_id: 
 		return &"ERR_ENTITY_NOT_FOUND"
 	if not String(sdef.required_structure_id).is_empty() and not planet.has_structure(sdef.required_structure_id):
 		return &"ERR_REQUIREMENT_NOT_MET"
+	if not String(sdef.required_technology_id).is_empty() and not planet.research.has_completed(sdef.required_technology_id):
+		return &"ERR_REQUIREMENT_NOT_MET"
 	var owner := state.owner_participant_of_planet(planet_id)
 	var active := 0
 	for s in state.ships_of(owner.entity_id):
@@ -122,6 +139,25 @@ func launch_block_reason(planet_id: StringName, ship_id: StringName, target_id: 
 			return &"ERR_INVALID_TARGET"
 		var bdef := catalog.minor_body(body.definition_id)
 		if bdef.yield_per_round <= 0 and bdef.control_points_per_round <= 0:
+			return &"ERR_INVALID_TARGET"
+	elif sdef.role == ShipDefinition.ROLE_CORVETTE:
+		var enemy_planet := state.get_planet(target_id)
+		if enemy_planet == null or enemy_planet.is_neutral() or enemy_planet.entity_id == planet_id:
+			return &"ERR_INVALID_TARGET"
+		var enemy_owner := state.owner_participant_of_planet(target_id)
+		if enemy_owner == null or enemy_owner.is_eliminated or not state.enemies_of(owner.entity_id).has(enemy_owner):
+			return &"ERR_INVALID_TARGET"
+		if state.diplomacy.truce_active(state.round_number) and not state.is_multi():
+			return &"ERR_TREATY_ACTIVE"
+	elif sdef.role == ShipDefinition.ROLE_CARGO:
+		if body == null or body.owner_participant_id != owner.entity_id:
+			return &"ERR_INVALID_TARGET"
+		if catalog.minor_body(body.definition_id).yield_per_round <= 0:
+			return &"ERR_INVALID_TARGET"
+	elif sdef.role == ShipDefinition.ROLE_MINE:
+		if body == null or body.mine_owner_id == owner.entity_id:
+			return &"ERR_INVALID_TARGET"
+		if body.is_claimed() and body.owner_participant_id != owner.entity_id:
 			return &"ERR_INVALID_TARGET"
 	else:
 		var target_planet := state.get_planet(target_id)
@@ -238,11 +274,18 @@ func _validate_structural(cmd: GameCommand) -> StringName:
 			required = {"kind": TYPE_STRING}
 		GameCommand.DIPLO_RESPOND:
 			required = {"accept": TYPE_BOOL}
+		GameCommand.RESEARCH_PAUSE:
+			required = {"planet_id": TYPE_STRING}
+	if cmd.command_type == GameCommand.DIPLO_PROPOSE and String(cmd.payload.get("kind", "")) == String(DiplomacyState.PROPOSAL_TRADE):
+		required = {"kind": TYPE_STRING, "give_resource": TYPE_STRING, "give_amount": TYPE_INT,
+			"get_resource": TYPE_STRING, "get_amount": TYPE_INT}
 	var optional := {}
 	if cmd.command_type == GameCommand.FIRE:
 		optional = {"target_hint_id": true, "ammo_id": true}
 	elif cmd.command_type == GameCommand.REPAIR:
 		optional = {"structure_id": true}
+	elif cmd.command_type == GameCommand.DIPLO_PROPOSE:
+		optional = {"to_participant_id": true}
 	for key in cmd.payload:
 		if not required.has(key) and not optional.has(key):
 			return &"ERR_INVALID_PAYLOAD"
@@ -285,6 +328,17 @@ func _validate_domain(cmd: GameCommand) -> StringName:
 	match cmd.command_type:
 		GameCommand.PASS, GameCommand.SURRENDER:
 			return &""
+		GameCommand.RESEARCH_PAUSE:
+			var planet := state.get_planet(StringName(p["planet_id"]))
+			if planet == null:
+				return &"ERR_ENTITY_NOT_FOUND"
+			if planet.entity_id != actor.home_planet_id:
+				return &"ERR_NOT_OWNER"
+			if String(planet.research.active_technology_id).is_empty():
+				return &"ERR_REQUIREMENT_NOT_MET"
+			return &""
+		GameCommand.DIPLO_PROPOSE when StringName(p["kind"]) == DiplomacyState.PROPOSAL_TRADE:
+			return trade_block_reason(actor.entity_id, p)
 		GameCommand.DIPLO_PROPOSE:
 			var d := state.diplomacy
 			if state.is_multi():
@@ -300,6 +354,8 @@ func _validate_domain(cmd: GameCommand) -> StringName:
 			var d := state.diplomacy
 			if not d.has_pending() or d.pending_from == actor.entity_id:
 				return &"ERR_REQUIREMENT_NOT_MET"
+			if not String(d.pending_to).is_empty() and d.pending_to != actor.entity_id:
+				return &"ERR_NOT_ACTIVE_PARTICIPANT"
 			return &""
 		GameCommand.DIPLO_DECLARE_WAR:
 			if not state.diplomacy.truce_active(state.round_number) or state.diplomacy.truce_end_round <= state.round_number:
@@ -412,14 +468,16 @@ func _validate_domain(cmd: GameCommand) -> StringName:
 				return &"ERR_ENTITY_NOT_FOUND"
 			if planet.research.has_completed(tech.definition_id):
 				return &"ERR_REQUIREMENT_NOT_MET"
-			if not String(planet.research.active_technology_id).is_empty():
+			if not String(planet.research.active_technology_id).is_empty() and not planet.research.paused:
 				return &"ERR_LIMIT_REACHED"
+			if planet.research.active_technology_id == tech.definition_id:
+				return &"ERR_REQUIREMENT_NOT_MET"
 			if not String(tech.required_structure_id).is_empty() and not planet.has_structure(tech.required_structure_id):
 				return &"ERR_REQUIREMENT_NOT_MET"
 			for pre in tech.prerequisites:
 				if not planet.research.has_completed(StringName(pre)):
 					return &"ERR_REQUIREMENT_NOT_MET"
-			if not planet.wallet.can_afford(EconomyRules.research_start_costs(tech)):
+			if not planet.research.shelved.has(String(tech.definition_id)) and not planet.wallet.can_afford(EconomyRules.research_start_costs(tech)):
 				return &"ERR_INSUFFICIENT_RESOURCE"
 			return &""
 	return &"ERR_INVALID_PAYLOAD"
@@ -431,6 +489,24 @@ func _apply(cmd: GameCommand) -> void:
 	match cmd.command_type:
 		GameCommand.PASS:
 			_emit(&"turn.passed", actor.entity_id, &"", {})
+		GameCommand.RESEARCH_PAUSE:
+			var r := state.get_planet(StringName(p["planet_id"])).research
+			r.paused = not r.paused
+			_emit(&"research.paused" if r.paused else &"research.resumed", actor.home_planet_id, &"",
+				{"technology_id": String(r.active_technology_id), "progress": r.progress})
+		GameCommand.DIPLO_PROPOSE when StringName(p["kind"]) == DiplomacyState.PROPOSAL_TRADE:
+			var d := state.diplomacy
+			var to := _trade_partner(actor.entity_id, p)
+			d.pending_kind = DiplomacyState.PROPOSAL_TRADE
+			d.pending_from = actor.entity_id
+			d.pending_to = to
+			d.pending_round = state.round_number
+			d.pending_terms = {"give_resource": String(p["give_resource"]), "give_amount": int(p["give_amount"]),
+				"get_resource": String(p["get_resource"]), "get_amount": int(p["get_amount"])}
+			d.history.append({"round": state.round_number, "kind": "proposed_trade", "actor": String(actor.entity_id)})
+			_emit(&"diplomacy.proposed", actor.entity_id, to, {"kind": "trade", "terms": d.pending_terms.duplicate()})
+		GameCommand.DIPLO_RESPOND when state.diplomacy.pending_kind == DiplomacyState.PROPOSAL_TRADE:
+			_respond_trade(actor, bool(p["accept"]))
 		GameCommand.DIPLO_PROPOSE:
 			var d := state.diplomacy
 			d.pending_kind = StringName(p["kind"])
@@ -470,7 +546,9 @@ func _apply(cmd: GameCommand) -> void:
 			actor.is_eliminated = true
 			_emit(&"faction.surrendered", actor.entity_id, actor.faction_id, {})
 			var alive := state.enemies_of(actor.entity_id)
-			if alive.size() == 1:
+			if state.ai_coalition:
+				_check_coalition_end(MatchResult.REASON_SURRENDER)
+			elif alive.size() == 1:
 				_finish(MatchResult.OUTCOME_VICTORY, alive[0].entity_id, MatchResult.REASON_SURRENDER)
 		GameCommand.FIRE:
 			var weapon := state.get_weapon(StringName(p["weapon_instance_id"]))
@@ -545,10 +623,21 @@ func _apply(cmd: GameCommand) -> void:
 		GameCommand.RESEARCH:
 			var planet := state.get_planet(StringName(p["planet_id"]))
 			var tech := catalog.technology(StringName(p["technology_id"]))
-			planet.wallet.debit(EconomyRules.research_start_costs(tech))
-			planet.research.active_technology_id = tech.definition_id
-			planet.research.progress = 0
-			_emit(&"research.started", planet.entity_id, &"", {"technology_id": String(tech.definition_id)})
+			var r := planet.research
+			if not String(r.active_technology_id).is_empty():
+				# Projeto pausado vai para a prateleira com o progresso (retoma sem novo custo).
+				r.shelved[String(r.active_technology_id)] = r.progress
+			var key := String(tech.definition_id)
+			var resumed := r.shelved.has(key)
+			if resumed:
+				r.progress = int(r.shelved[key])
+				r.shelved.erase(key)
+			else:
+				planet.wallet.debit(EconomyRules.research_start_costs(tech))
+				r.progress = 0
+			r.active_technology_id = tech.definition_id
+			r.paused = false
+			_emit(&"research.started", planet.entity_id, &"", {"technology_id": key, "resumed": resumed, "progress": r.progress})
 
 
 ## Instala uma estrutura no slot (já validado e pago). Estruturas de arma criam a instância de arma.
@@ -771,11 +860,22 @@ func _resolve_interceptions(tick: int, hits: Array, removed: Array) -> void:
 
 
 func _interceptor_of(planet: PlanetState) -> StructureDefinition:
+	var best: StructureDefinition = null
 	for s in planet.operational_structures():
 		var d := catalog.structure(s.definition_id)
-		if d != null and d.is_interceptor():
-			return d
-	return null
+		if d != null and d.is_interceptor() and (best == null or d.intercept_range_uw > best.intercept_range_uw):
+			best = d
+	return best
+
+
+## Redução passiva de dano de impacto pelo tipo (blindagem reativa, campo de dispersão), até 50%.
+func damage_reduction_pct(planet: PlanetState, damage_type: StringName) -> int:
+	var pct := 0
+	for s in planet.operational_structures():
+		var d := catalog.structure(s.definition_id)
+		if d != null and d.damage_reduction_pct > 0 and d.damage_reduction_types.has(String(damage_type)):
+			pct += d.damage_reduction_pct
+	return mini(pct, 50)
 
 
 func _resolve_impact(hit: Dictionary, tick: int) -> void:
@@ -790,6 +890,17 @@ func _resolve_impact(hit: Dictionary, tick: int) -> void:
 		var ncenter := state.body_position(body_id, tick, hit["fraction"])
 		var nwhere := PlanetSurface.impact_slot(ncenter, hit["position"], planet.build_slots, npdef.rotation_period_ticks, tick, hit["fraction"])
 		_add_crater(planet, float(nwhere["local_angle"]), proj.damage)
+	elif planet != null and proj.interceptable and planet.combat.decoy_charges > 0 \
+			and state.owner_participant_of_planet(planet.entity_id) != null \
+			and state.owner_participant_of_planet(planet.entity_id).entity_id != proj.owner_participant_id:
+		# Isca: o míssil/foguete persegue o chamariz e detona fora do planeta.
+		planet.combat.decoy_charges -= 1
+		payload["decoyed"] = true
+		_emit(&"projectile.decoyed", planet.entity_id, proj.entity_id, {"charges_left": planet.combat.decoy_charges}, tick, hit["fraction"])
+		_emit(&"projectile.impact_resolved", proj.entity_id, body_id, payload, tick, hit["fraction"])
+		_playback.impacts.append({"tick": tick, "position": hit["position"], "body_id": body_id,
+			"projectile_id": proj.entity_id, "damage": 0, "kind": "intercept"})
+		return
 	elif planet != null:
 		var pdef := catalog.planet(planet.definition_id)
 		var center := state.body_position(body_id, tick, hit["fraction"])
@@ -803,6 +914,11 @@ func _resolve_impact(hit: Dictionary, tick: int) -> void:
 		if proj.proximity_fuse_uw > 0.0 and gap > 0.5:
 			dmg = maxi(1, int(round(float(dmg) * (1.0 - 0.4 * clampf(gap / proj.proximity_fuse_uw, 0.0, 1.0)))))
 			payload["proximity_gap_uw"] = snappedf(gap, 0.1)
+		var passive := damage_reduction_pct(planet, proj.damage_type)
+		if passive > 0:
+			var before := dmg
+			dmg = maxi(1, dmg * (100 - passive) / 100)
+			payload["countermeasure_reduced"] = before - dmg
 		var res := CombatRules.resolve_planet_impact(catalog, state, planet, dmg, proj.damage_type,
 			proj.shield_bypass_pct, int(where["slot"]), absorb, reduction,
 			{"structure_share_pct": proj.structure_share_pct, "splash_pct": proj.splash_pct, "splash_radius": proj.splash_radius_slots})
@@ -914,6 +1030,9 @@ func _check_core_termination() -> void:
 	for part in destroyed:
 		part.is_eliminated = true
 		_emit(&"faction.eliminated", part.entity_id, part.faction_id, {})
+	if state.ai_coalition:
+		_check_coalition_end(MatchResult.REASON_CORE_DESTROYED)
+		return
 	if alive.size() == 1:
 		_finish(MatchResult.OUTCOME_VICTORY, alive[0].entity_id, MatchResult.REASON_CORE_DESTROYED)
 	elif alive.is_empty():
@@ -923,6 +1042,11 @@ func _check_core_termination() -> void:
 func _check_round_limit() -> void:
 	if state.round_number < max_rounds():
 		return
+	if _victory_kind() == MatchModeDefinition.VICTORY_SURVIVAL:
+		for part in state.participants:
+			if not part.is_ai() and not part.is_eliminated:
+				_finish(MatchResult.OUTCOME_VICTORY, part.entity_id, MatchResult.REASON_SURVIVED)
+				return
 	# CONDICOES_DE_VITORIA §7: regra do modo primeiro; integridade só onde o modo define.
 	# Vários participantes: chaves comparadas em ordem; vence quem ficar sozinho no topo.
 	var contenders: Array = []
@@ -961,6 +1085,8 @@ func _limit_keys(part: ParticipantState) -> Array:
 			return [score, core_pm, shield_pm]
 		MatchModeDefinition.VICTORY_CONTROL:
 			return [_best_streak(part.entity_id), score, core_pm]
+		MatchModeDefinition.VICTORY_ECONOMY:
+			return [int(part.score.get(ScoreRules.ECONOMY, 0)), core_pm, score]
 	return [core_pm, shield_pm, score]
 
 
@@ -1000,12 +1126,17 @@ func _end_turn() -> void:
 	var ending := state.active_participant()
 	# Proposta diplomática não respondida expira ao fim do turno do destinatário.
 	var d := state.diplomacy
-	if d.has_pending() and d.pending_from != ending.entity_id:
-		d.history.append({"round": state.round_number, "kind": "expired_truce", "actor": String(ending.entity_id)})
+	if d.has_pending() and d.pending_from != ending.entity_id and (String(d.pending_to).is_empty() or d.pending_to == ending.entity_id):
+		d.history.append({"round": state.round_number, "kind": "expired_" + String(d.pending_kind), "actor": String(ending.entity_id)})
 		_emit(&"diplomacy.proposal_expired", ending.entity_id, d.pending_from, {})
+		if d.pending_kind == DiplomacyState.PROPOSAL_TRADE:
+			d.next_trade_round = state.round_number + DiplomacyState.TRADE_COOLDOWN_ROUNDS
+		else:
+			d.next_proposal_round = state.round_number + DiplomacyState.PROPOSAL_COOLDOWN_ROUNDS
 		d.pending_kind = &""
 		d.pending_from = &""
-		d.next_proposal_round = state.round_number + DiplomacyState.PROPOSAL_COOLDOWN_ROUNDS
+		d.pending_to = &""
+		d.pending_terms = {}
 	_emit(&"turn.ended", ending.entity_id, &"", {})
 	var next := state.active_participant_index + 1
 	if next >= state.participants.size():
@@ -1015,6 +1146,7 @@ func _end_turn() -> void:
 			return
 		state.round_number += 1
 		next = 0
+		sync_event_masses()
 	while state.participants[next].is_eliminated:
 		next = (next + 1) % state.participants.size()
 	state.active_participant_index = next
@@ -1081,10 +1213,27 @@ func _round_upkeep() -> void:
 				var amount := mini(EconomyRules.shield_recharge_for(catalog, planet, scenario), c.shield_max - c.shield)
 				c.shield += amount
 				_emit(&"planet.shield_recharged", planet.entity_id, planet.entity_id, {"amount": amount, "shield": c.shield})
+	# 4b. Reparador automático: integridade para a estrutura operacional mais avariada.
+	for planet: PlanetState in planets:
+		var amount := 0
+		for st in planet.operational_structures():
+			amount += catalog.structure(st.definition_id).auto_repair_per_round
+		if amount <= 0:
+			continue
+		var worst: StructureState = null
+		for st in planet.structures:
+			if st.is_destroyed() or not st.is_complete() or st.integrity >= st.integrity_max:
+				continue
+			if worst == null or st.integrity * worst.integrity_max < worst.integrity * st.integrity_max:
+				worst = st
+		if worst != null:
+			var healed := mini(amount, worst.integrity_max - worst.integrity)
+			worst.integrity += healed
+			_emit(&"structure.auto_repaired", planet.entity_id, worst.entity_id, {"amount": healed, "integrity": worst.integrity})
 	# 5. Pesquisa (efeito vale a partir da rodada seguinte).
 	for planet: PlanetState in planets:
 		var r := planet.research
-		if String(r.active_technology_id).is_empty():
+		if String(r.active_technology_id).is_empty() or r.paused:
 			continue
 		var tech := catalog.technology(r.active_technology_id)
 		var cost := EconomyRules.research_data_cost(catalog, state, planet, tech)
@@ -1106,6 +1255,7 @@ func _round_upkeep() -> void:
 	# 7. Recargas: defesas automáticas recuperam cargas.
 	for planet: PlanetState in planets:
 		planet.combat.intercept_charges = EconomyRules.intercept_charges_for(catalog, planet)
+		planet.combat.decoy_charges = EconomyRules.decoy_charges_for(catalog, planet)
 	# 8. Controle territorial (postos mantidos) e pontuação de território.
 	for body in state.minor_bodies:
 		if body.is_claimed():
@@ -1131,6 +1281,8 @@ func _round_upkeep() -> void:
 	if not state.is_finished():
 		_check_control_victory()
 	if not state.is_finished():
+		_check_economy_victory()
+	if not state.is_finished():
 		_check_round_limit()
 	_emit(&"round.closed", &"", &"", {"round": state.round_number})
 
@@ -1142,6 +1294,7 @@ func _activate_structure(planet: PlanetState, st: StructureState) -> void:
 		ScenarioBuilder.create_weapon(state, planet, st, sdef)
 	if sdef.is_interceptor():
 		planet.combat.intercept_charges += sdef.intercept_charges_per_round
+	planet.combat.decoy_charges += sdef.decoy_charges_per_round
 
 
 func _resolve_ship_arrivals() -> void:
@@ -1156,12 +1309,24 @@ func _resolve_ship_arrivals() -> void:
 		var owner := state.get_participant(ship.owner_participant_id)
 		var body := state.get_minor_body(ship.target_body_id)
 		var target_planet := state.get_planet(ship.target_body_id)
+		if owner == null or owner.is_eliminated:
+			continue
+		if body != null and not String(body.mine_owner_id).is_empty() and body.mine_owner_id != owner.entity_id:
+			# Mina orbital: destrói a nave inimiga que chega e se consome.
+			var mine_owner := body.mine_owner_id
+			body.mine_owner_id = &""
+			_emit(&"fleet.ship_destroyed", mine_owner, ship.entity_id, {"definition_id": String(ship.definition_id), "by": "orbital_mine",
+				"body_id": String(body.entity_id)})
+			continue
 		if target_planet != null:
-			# Sonda sobre planeta: defesas automáticas podem abatê-la (contrajogo).
+			# Nave sobre planeta: defesas automáticas podem abatê-la (contrajogo).
 			var defense := _interceptor_of(target_planet)
 			if defense != null and target_planet.combat.intercept_charges > 0:
 				target_planet.combat.intercept_charges -= 1
 				_emit(&"fleet.ship_destroyed", target_planet.entity_id, ship.entity_id, {"definition_id": String(ship.definition_id), "by": "point_defense"})
+				continue
+			if sdef.role == ShipDefinition.ROLE_CORVETTE:
+				_corvette_attack(ship, sdef, owner, target_planet)
 				continue
 			owner.intel_until_round = maxi(owner.intel_until_round, state.round_number + sdef.intel_rounds)
 			owner.add_score(ScoreRules.EXPLORATION, ScoreRules.PER_SURVEY)
@@ -1170,7 +1335,18 @@ func _resolve_ship_arrivals() -> void:
 		if body == null:
 			continue
 		var bdef := catalog.minor_body(body.definition_id)
-		if sdef.role == ShipDefinition.ROLE_PROBE:
+		if sdef.role == ShipDefinition.ROLE_MINE:
+			body.mine_owner_id = owner.entity_id
+			_emit(&"body.mine_laid", owner.entity_id, body.entity_id, {})
+		elif sdef.role == ShipDefinition.ROLE_CARGO:
+			if body.owner_participant_id != owner.entity_id:
+				_emit(&"fleet.ship_lost", owner.entity_id, ship.entity_id, {"reason": "contested"})
+				continue
+			var home := state.get_planet(owner.home_planet_id)
+			var amount := (bdef.yield_per_round + body.bonus_yield) * sdef.cargo_rounds
+			var got := home.wallet.credit(bdef.yield_resource_id, amount)
+			_emit(&"fleet.cargo_delivered", owner.entity_id, body.entity_id, {"resource_id": String(bdef.yield_resource_id), "amount": got})
+		elif sdef.role == ShipDefinition.ROLE_PROBE:
 			var home := state.get_planet(owner.home_planet_id)
 			var gained := home.wallet.credit(EconomyRules.SCIENCE, 5)
 			owner.add_score(ScoreRules.EXPLORATION, ScoreRules.PER_SURVEY)
@@ -1186,6 +1362,17 @@ func _resolve_ship_arrivals() -> void:
 			_emit(&"body.outpost_reinforced", owner.entity_id, body.entity_id, {"integrity": body.outpost_integrity})
 		else:
 			_emit(&"fleet.ship_lost", owner.entity_id, ship.entity_id, {"reason": "contested"})
+
+
+## Corveta: ataque cinético no slot sob a órbita de chegada (escudo primeiro, como um impacto).
+func _corvette_attack(ship: ShipState, sdef: ShipDefinition, owner: ParticipantState, planet: PlanetState) -> void:
+	var slot := (state.round_number * 7 + int(String(ship.entity_id).hash() & 0xff)) % maxi(planet.build_slots, 1)
+	var res := CombatRules.resolve_planet_impact(catalog, state, planet, sdef.attack_damage, &"kinetic", 0, slot,
+		EconomyRules.mod(catalog, state, planet, FactionArchetype.MOD_SHIELD_ABSORB), 0)
+	_add_crater(planet, TAU * float(slot) / float(maxi(planet.build_slots, 1)), sdef.attack_damage)
+	_after_planet_damage(planet, owner.entity_id, int(res["core"]), res["structures"])
+	_emit(&"fleet.corvette_attack", owner.entity_id, planet.entity_id, {"slot": slot, "shield_damage": res["shield"],
+		"core_damage": res["core"], "structures": res["structures"]})
 
 
 ## Objetivos públicos: o primeiro a cumprir recebe a recompensa (ordem de turno em empate).
@@ -1291,6 +1478,8 @@ func _update_dynamic_events(planets: Array) -> void:
 		elif chosen.effect_kind == DynamicEventDefinition.EFFECT_DEPOSIT_DISCOVERY:
 			var asteroids := _bodies_of_kind(MinorBodyDefinition.KIND_ASTEROID)
 			ev.target_id = asteroids[rng.randi_range(0, asteroids.size() - 1)].entity_id
+		elif chosen.is_mass_event():
+			_place_mass_event(ev, chosen, rng)
 	state.rng_states["events"] = rng.state
 	if ev == null:
 		return
@@ -1298,6 +1487,37 @@ func _update_dynamic_events(planets: Array) -> void:
 	state.next_event_round = ev.end_round + scenario.event_min_gap_rounds
 	_emit(&"dynamic_event.announced", &"", ev.entity_id, {"definition_id": String(chosen.definition_id),
 		"start_round": ev.start_round, "end_round": ev.end_round, "target_id": String(ev.target_id), "target_slot": ev.target_slot})
+
+
+## Anomalia: ponto entre as órbitas dos planetas (raio sorteado). Cometa: entra pela borda da
+## região e cruza o sistema perto da estrela durante a duração do evento. Anunciados com posição.
+func _place_mass_event(ev: DynamicEventState, ed: DynamicEventDefinition, rng: RandomNumberGenerator) -> void:
+	var r_min := INF
+	var r_max := 0.0
+	for p in state.planets:
+		var o := state.orbit_of_body(p.entity_id)
+		if o != null:
+			r_min = minf(r_min, o.semi_major_axis_uw)
+			r_max = maxf(r_max, o.semi_major_axis_uw)
+	if r_min == INF:
+		r_min = 400.0
+		r_max = 900.0
+	var ang := rng.randf_range(-PI, PI)
+	ev.mass_um = float(ed.effect_value) * 1000.0
+	if ed.effect_kind == DynamicEventDefinition.EFFECT_GRAVITY_ANOMALY:
+		var r := rng.randf_range(r_min * 0.75, r_max * 1.1)
+		ev.position_uw = state.star.position_uw + Vector2.from_angle(ang) * r
+		ev.velocity_uw_s = Vector2.ZERO
+	else:
+		var edge := scenario.region_radius_uw * 0.95
+		var start := state.star.position_uw + Vector2.from_angle(ang) * edge
+		# Passa ao lado da estrela (deslocamento lateral sorteado), atravessando em `duration_rounds`.
+		var miss := rng.randf_range(r_min * 0.35, r_min * 0.8) * (1.0 if rng.randi_range(0, 1) == 0 else -1.0)
+		var aim := state.star.position_uw + Vector2.from_angle(ang + PI / 2.0) * miss
+		var dir := (aim - start).normalized()
+		var seconds := SimConstants.ticks_to_seconds(float(ed.duration_rounds * state.participants.size() * state.turn_physics_ticks))
+		ev.position_uw = start
+		ev.velocity_uw_s = dir * (edge * 2.0 / maxf(seconds, 1.0))
 
 
 func _bodies_of_kind(kind: StringName) -> Array[MinorBodyState]:
@@ -1342,6 +1562,10 @@ func _start_event_effect(e: DynamicEventState, ed: DynamicEventDefinition, plane
 			var body := state.get_minor_body(e.target_id)
 			if body != null:
 				body.bonus_yield = ed.effect_value
+		DynamicEventDefinition.EFFECT_GRAVITY_ANOMALY, DynamicEventDefinition.EFFECT_COMET:
+			e.start_tick = state.simulation_tick
+			_emit(&"dynamic_event.mass_appeared", e.entity_id, &"", {"definition_id": String(e.definition_id),
+				"position_uw": CanonicalJson.vec_to_array(e.position_uw), "mass_um": e.mass_um})
 		DynamicEventDefinition.EFFECT_LOGISTICS_DELAY:
 			for ship in state.ships:
 				ship.arrival_round += ed.effect_value
@@ -1370,3 +1594,97 @@ func _emit(type: StringName, source: StringName, target: StringName, payload: Di
 	e.payload = JSON.parse_string(CanonicalJson.stringify(payload))
 	state.event_log.append(e)
 	_new_events.append(e)
+
+
+# ---------------------------------------------------------------- Comércio (DIPLOMACIA P1)
+
+## Destinatário da proposta: o indicado (vários participantes) ou o adversário do duelo.
+func _trade_partner(from: StringName, p: Dictionary) -> StringName:
+	var to := StringName(p.get("to_participant_id", ""))
+	if String(to).is_empty():
+		var opp := state.opponent_of(from)
+		to = opp.entity_id if opp != null else &""
+	return to
+
+
+## Motivo pelo qual a proposta de comércio não pode ser feita ("" = pode).
+func trade_block_reason(from: StringName, p: Dictionary) -> StringName:
+	var d := state.diplomacy
+	var to := _trade_partner(from, p)
+	var partner := state.get_participant(to)
+	if partner == null or partner.is_eliminated or to == from:
+		return &"ERR_INVALID_TARGET"
+	if d.has_pending():
+		return &"ERR_REQUIREMENT_NOT_MET"
+	if state.round_number < d.next_trade_round:
+		return &"ERR_COOLDOWN"
+	var give := StringName(p["give_resource"])
+	var get := StringName(p["get_resource"])
+	if not EconomyRules.SLICE_RESOURCES.has(give) or not EconomyRules.SLICE_RESOURCES.has(get) or give == get:
+		return &"ERR_INVALID_PAYLOAD"
+	for k in ["give_amount", "get_amount"]:
+		if int(p[k]) < DiplomacyState.TRADE_MIN or int(p[k]) > DiplomacyState.TRADE_MAX:
+			return &"ERR_OUT_OF_RANGE"
+	if state.home_planet(from).wallet.get_balance(give) < int(p["give_amount"]):
+		return &"ERR_INSUFFICIENT_RESOURCE"
+	return &""
+
+
+func _respond_trade(actor: ParticipantState, accept: bool) -> void:
+	var d := state.diplomacy
+	var from := d.pending_from
+	var t := d.pending_terms.duplicate()
+	d.pending_kind = &""
+	d.pending_from = &""
+	d.pending_to = &""
+	d.pending_terms = {}
+	d.next_trade_round = state.round_number + DiplomacyState.TRADE_COOLDOWN_ROUNDS
+	var a := state.home_planet(from).wallet
+	var b := state.home_planet(actor.entity_id).wallet
+	var give := StringName(t["give_resource"])
+	var get := StringName(t["get_resource"])
+	# Os dois lados precisam ter o que prometeram no momento da resposta.
+	var ok := accept and a.get_balance(give) >= int(t["give_amount"]) and b.get_balance(get) >= int(t["get_amount"])
+	if ok:
+		a.debit({give: int(t["give_amount"])})
+		b.debit({get: int(t["get_amount"])})
+		var got_b := b.credit(give, int(t["give_amount"]))
+		var got_a := a.credit(get, int(t["get_amount"]))
+		t["received_by_proposer"] = got_a
+		t["received_by_partner"] = got_b
+	d.history.append({"round": state.round_number, "kind": "accepted_trade" if ok else "rejected_trade", "actor": String(actor.entity_id)})
+	_emit(&"diplomacy.trade_completed" if ok else &"diplomacy.proposal_rejected", actor.entity_id, from, {"kind": "trade", "terms": t})
+
+
+# ---------------------------------------------------------------- Sobrevivência (coalizão das IAs)
+
+## Fim da partida com coalizão: humanos todos fora = vitória da coalizão; IAs todas fora = humanos vencem.
+func _check_coalition_end(reason: StringName) -> void:
+	var humans: Array[ParticipantState] = []
+	var ais: Array[ParticipantState] = []
+	for part in state.participants:
+		if part.is_eliminated:
+			continue
+		if part.is_ai():
+			ais.append(part)
+		else:
+			humans.append(part)
+	if humans.is_empty() and ais.is_empty():
+		_finish(MatchResult.OUTCOME_DRAW, &"", MatchResult.REASON_SIMULTANEOUS)
+	elif humans.is_empty():
+		_finish(MatchResult.OUTCOME_VICTORY, ais[0].entity_id, reason)
+	elif ais.is_empty():
+		_finish(MatchResult.OUTCOME_VICTORY, humans[0].entity_id, reason)
+
+
+func _check_economy_victory() -> void:
+	if _victory_kind() != MatchModeDefinition.VICTORY_ECONOMY:
+		return
+	var best: ParticipantState = null
+	for part in state.participants:
+		if part.is_eliminated or int(part.score.get(ScoreRules.ECONOMY, 0)) < mode.economy_target:
+			continue
+		if best == null or int(part.score[ScoreRules.ECONOMY]) > int(best.score[ScoreRules.ECONOMY]):
+			best = part
+	if best != null:
+		_finish(MatchResult.OUTCOME_VICTORY, best.entity_id, MatchResult.REASON_ECONOMY)

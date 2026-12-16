@@ -11,8 +11,16 @@ const EFFECT_METEOROID_STRIKE: StringName = &"event.meteoroid_strike"     # dano
 const EFFECT_DEPOSIT_DISCOVERY: StringName = &"event.deposit_discovery"   # rendimento extra de asteroides
 const EFFECT_LOGISTICS_DELAY: StringName = &"event.logistics_delay"       # naves em trânsito atrasam
 const EFFECT_VOLCANIC_ACTIVITY: StringName = &"event.volcanic_activity"   # planetas vulcânicos: +Metal, sem recarga de escudo
+## P2 — massas temporárias que entram no simulador (prévia, IA e resolução).
+const EFFECT_GRAVITY_ANOMALY: StringName = &"event.gravity_anomaly"     # ponto de massa parado entre as órbitas
+const EFFECT_COMET: StringName = &"event.comet"                         # massa que atravessa o sistema em linha reta
 const EFFECTS: Array[StringName] = [EFFECT_SHIELD_DRAIN, EFFECT_PREVIEW_PENALTY, EFFECT_RESOURCE_RAIN,
-	EFFECT_METEOROID_STRIKE, EFFECT_DEPOSIT_DISCOVERY, EFFECT_LOGISTICS_DELAY, EFFECT_VOLCANIC_ACTIVITY]
+	EFFECT_METEOROID_STRIKE, EFFECT_DEPOSIT_DISCOVERY, EFFECT_LOGISTICS_DELAY, EFFECT_VOLCANIC_ACTIVITY,
+	EFFECT_GRAVITY_ANOMALY, EFFECT_COMET]
+
+
+func is_mass_event() -> bool:
+	return effect_kind == EFFECT_GRAVITY_ANOMALY or effect_kind == EFFECT_COMET
 const CATEGORIES: Array[StringName] = [&"stellar", &"planetary", &"orbital", &"economic"]
 
 @export var category: StringName = &"stellar"

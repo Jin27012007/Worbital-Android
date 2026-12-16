@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MissionDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/mission_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"mission.m06_crystal_route"
+context_key = &"content.mission.m06.context"
+briefing_key = &"content.mission.m06.briefing"
+restrictions_key = &"content.mission.m06.restrictions"
+name_key = &"content.mission.m06.name"
+description_key = &"content.mission.m06.desc"
+scenario_id = &"scenario.duel.belt"
+mode_id = &"mode.economic_domination"
+ai_archetype_id = &"faction.archetype.industrial"
+ai_profile_id = &"ai.profile.standard"
+match_seed = 606
+requires_mission_ids = PackedStringArray("mission.m03_sentinel_moon")
+branch_group = &"finale"
+ending_key = &"content.mission.m06.ending"

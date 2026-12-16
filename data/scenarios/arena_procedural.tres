@@ -43,4 +43,4 @@ shield_recharge_per_round = 15
 event_first_round = 3
 event_min_gap_rounds = 4
 event_chance_pct = 45
-event_definition_ids = PackedStringArray("event.orbital.ion_storm", "event.orbital.metal_meteors", "event.star.solar_flare", "event.planetary.meteoroid_strike", "event.economic.deposit_discovery", "event.orbital.logistics_disruption", "event.planetary.volcanic_activity")
+event_definition_ids = PackedStringArray("event.orbital.gravity_anomaly", "event.orbital.comet", "event.orbital.ion_storm", "event.orbital.metal_meteors", "event.star.solar_flare", "event.planetary.meteoroid_strike", "event.economic.deposit_discovery", "event.orbital.logistics_disruption", "event.planetary.volcanic_activity")

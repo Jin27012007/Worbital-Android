@@ -29,12 +29,39 @@ func is_completed(mission_id: StringName) -> bool:
 	return completed.has(String(mission_id)) and completed[String(mission_id)]["outcome"] == "victory"
 
 
-## Liberada quando todos os pré-requisitos foram vencidos.
-func is_unlocked(mission: MissionDefinition) -> bool:
+## Liberada quando todos os pré-requisitos foram vencidos e nenhuma outra escolha do mesmo
+## grupo foi vencida (ramificação exclusiva).
+func is_unlocked(mission: MissionDefinition, catalog: ContentCatalog = null) -> bool:
 	for req in mission.requires_mission_ids:
 		if not is_completed(StringName(req)):
 			return false
-	return true
+	return catalog == null or choice_taken_instead(mission, catalog) == null
+
+
+## Outra missão do mesmo grupo de escolha já vencida (null = escolha em aberto).
+func choice_taken_instead(mission: MissionDefinition, catalog: ContentCatalog) -> MissionDefinition:
+	if String(mission.branch_group).is_empty():
+		return null
+	for mid in catalog.campaign(campaign_id).mission_ids:
+		var other := catalog.mission(StringName(mid))
+		if other.definition_id != mission.definition_id and other.branch_group == mission.branch_group and is_completed(other.definition_id):
+			return other
+	return null
+
+
+## Final alcançado: a missão de final vencida (null = ainda sem final).
+func ending_mission(catalog: ContentCatalog) -> MissionDefinition:
+	for mid in catalog.campaign(campaign_id).mission_ids:
+		var m := catalog.mission(StringName(mid))
+		if not String(m.ending_key).is_empty() and is_completed(m.definition_id):
+			return m
+	return null
+
+
+## Epílogo do final alcançado (ou o epílogo geral da campanha).
+func epilogue_key(catalog: ContentCatalog) -> StringName:
+	var m := ending_mission(catalog)
+	return m.ending_key if m != null else catalog.campaign(campaign_id).epilogue_key
 
 
 func available_missions(catalog: ContentCatalog) -> Array[MissionDefinition]:
@@ -42,16 +69,23 @@ func available_missions(catalog: ContentCatalog) -> Array[MissionDefinition]:
 	var c := catalog.campaign(campaign_id)
 	for mid in c.mission_ids:
 		var m := catalog.mission(StringName(mid))
-		if is_unlocked(m) and not is_completed(m.definition_id):
+		if is_unlocked(m, catalog) and not is_completed(m.definition_id) and ending_mission(catalog) == null:
 			out.append(m)
 	return out
 
 
 ## Campanha concluída: todas as missões obrigatórias vencidas.
 func is_finished(catalog: ContentCatalog) -> bool:
+	if ending_mission(catalog) != null:
+		return true
 	var c := catalog.campaign(campaign_id)
 	for mid in c.mission_ids:
+		if not String(catalog.mission(StringName(mid)).ending_key).is_empty():
+			return false  # campanha com finais alternativos: termina ao vencer um deles
+	for mid in c.mission_ids:
 		var m := catalog.mission(StringName(mid))
+		if not String(m.ending_key).is_empty() or not String(m.branch_group).is_empty():
+			continue  # finais e escolhas: basta um
 		if not m.optional and not is_completed(m.definition_id):
 			return false
 	return true

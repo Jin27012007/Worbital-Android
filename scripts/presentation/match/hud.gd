@@ -19,6 +19,8 @@ signal launch_requested(ship_definition_id: StringName, target_body_id: StringNa
 signal structure_repair_requested(structure_id: StringName)
 signal diplomacy_requested(command_type: StringName, payload: Dictionary)
 signal campaign_requested
+signal speed_toggle_requested
+signal research_pause_requested
 
 var top_label: Label
 var res_label: RichTextLabel
@@ -33,9 +35,27 @@ var fire_btn: Button
 var repair_btn: Button
 var pass_btn: Button
 var skip_btn: Button
+var speed_btn: Button
+var thinking_label: Label
+var research_pause_btn: Button
+var research_status_label: RichTextLabel
+var trade_buttons: Array[Button] = []
+var proposal_accept_btn: Button
 var surrender_btn: Button
 var build_buttons: Dictionary = {}  # StringName -> Button
 var research_buttons: Dictionary = {}
+## Hotseat: cria as exclusivas de todos os arquétipos (o controlador mostra só as do jogador da vez).
+const ALL_ARCHETYPES: StringName = &"*"
+var handoff_panel: PanelContainer
+var handoff_label: Label
+signal handoff_confirmed
+## Ofertas prontas de comércio (DIPLOMACIA P1): o destinatário aceita ou recusa.
+const TRADE_PRESETS: Array[Dictionary] = [
+	{"kind": "trade", "give_resource": "resource.metal", "give_amount": 40, "get_resource": "resource.crystal", "get_amount": 10},
+	{"kind": "trade", "give_resource": "resource.energy", "give_amount": 30, "get_resource": "resource.metal", "get_amount": 30},
+	{"kind": "trade", "give_resource": "resource.crystal", "give_amount": 8, "get_resource": "resource.metal", "get_amount": 30},
+	{"kind": "trade", "give_resource": "resource.metal", "give_amount": 30, "get_resource": "resource.science_data", "get_amount": 12},
+]
 var weapons_box: VBoxContainer
 var structures_box: VBoxContainer
 var events_label: RichTextLabel
@@ -212,7 +232,8 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 			var sdef := catalog.structure(sid)
 			if sdef.category != cat_id:
 				continue
-			if not String(sdef.exclusive_archetype_id).is_empty() and sdef.exclusive_archetype_id != player_archetype_id:
+			if not String(sdef.exclusive_archetype_id).is_empty() and sdef.exclusive_archetype_id != player_archetype_id \
+					and player_archetype_id != ALL_ARCHETYPES:
 				continue
 			ids.append(sid)
 		if ids.is_empty():
@@ -227,7 +248,13 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 			build_buttons[sid] = b
 			pages[1].add_child(b)
 
-	# Pesquisa: por ramo e nível
+	# Pesquisa: projeto atual (pausável), depois por ramo e nível
+	research_status_label = _rich(14)
+	pages[2].add_child(research_status_label)
+	research_pause_btn = UiTheme.big_button("Pausar pesquisa", 54)
+	research_pause_btn.add_theme_font_size_override("font_size", 16)
+	research_pause_btn.pressed.connect(func(): research_pause_requested.emit())
+	pages[2].add_child(research_pause_btn)
 	for branch in TechnologyDefinition.BRANCHES:
 		var ids: Array[StringName] = []
 		for tid in catalog.ids_of(TechnologyDefinition):
@@ -309,6 +336,15 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	war_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	war_btn.pressed.connect(func(): diplomacy_requested.emit(GameCommand.DIPLO_DECLARE_WAR, {}))
 	pages[5].add_child(war_btn)
+	pages[5].add_child(_section("Comércio (não gasta o turno)"))
+	for preset in TRADE_PRESETS:
+		var tb := UiTheme.big_button("", 54)
+		tb.add_theme_font_size_override("font_size", 15)
+		tb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var payload: Dictionary = preset.duplicate()
+		tb.pressed.connect(func(): diplomacy_requested.emit(GameCommand.DIPLO_PROPOSE, payload.duplicate()))
+		trade_buttons.append(tb)
+		pages[5].add_child(tb)
 	show_tab(0)
 
 	# Rodapé: mira + log
@@ -374,6 +410,34 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	skip_btn.pressed.connect(func(): skip_requested.emit())
 	skip_btn.visible = false
 	add_child(skip_btn)
+	# Velocidade do turno de ataque: câmera lenta por padrão (projéteis em câmera lenta também).
+	speed_btn = UiTheme.big_button("Câmera lenta", 56)
+	speed_btn.anchor_left = 0.5
+	speed_btn.anchor_right = 0.5
+	speed_btn.anchor_top = 1.0
+	speed_btn.anchor_bottom = 1.0
+	speed_btn.offset_left = -50
+	speed_btn.offset_right = 200
+	speed_btn.offset_top = -214
+	speed_btn.offset_bottom = -156
+	speed_btn.pressed.connect(func(): speed_toggle_requested.emit())
+	speed_btn.visible = false
+	add_child(speed_btn)
+	thinking_label = Label.new()
+	thinking_label.anchor_left = 0.5
+	thinking_label.anchor_right = 0.5
+	thinking_label.offset_left = -330
+	thinking_label.offset_right = 200
+	thinking_label.offset_top = 64
+	thinking_label.offset_bottom = 96
+	thinking_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	thinking_label.add_theme_font_size_override("font_size", 20)
+	thinking_label.add_theme_color_override("font_color", Color(1.0, 0.75, 0.55))
+	thinking_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	thinking_label.add_theme_constant_override("outline_size", 6)
+	thinking_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	thinking_label.visible = false
+	add_child(thinking_label)
 
 	toast_label = Label.new()
 	toast_label.anchor_left = 0.0
@@ -405,6 +469,7 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	var prow := HBoxContainer.new()
 	pb.add_child(prow)
 	var acc := UiTheme.big_button("Aceitar trégua", 50)
+	proposal_accept_btn = acc
 	acc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	acc.pressed.connect(func(): diplomacy_requested.emit(GameCommand.DIPLO_RESPOND, {"accept": true}))
 	prow.add_child(acc)
@@ -412,6 +477,28 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	rej.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rej.pressed.connect(func(): diplomacy_requested.emit(GameCommand.DIPLO_RESPOND, {"accept": false}))
 	prow.add_child(rej)
+
+	# Hotseat: tela de troca de jogador (esconde a mesa até a próxima pessoa confirmar).
+	handoff_panel = PanelContainer.new()
+	handoff_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var hs := StyleBoxFlat.new()
+	hs.bg_color = Color(0.03, 0.04, 0.08, 0.97)
+	handoff_panel.add_theme_stylebox_override("panel", hs)
+	handoff_panel.visible = false
+	add_child(handoff_panel)
+	var hc := CenterContainer.new()
+	handoff_panel.add_child(hc)
+	var hb := VBoxContainer.new()
+	hb.add_theme_constant_override("separation", 24)
+	hc.add_child(hb)
+	handoff_label = Label.new()
+	handoff_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	handoff_label.add_theme_font_size_override("font_size", 32)
+	hb.add_child(handoff_label)
+	var hgo := UiTheme.big_button("Estou pronto »", 80)
+	hgo.add_theme_font_size_override("font_size", 26)
+	hgo.pressed.connect(func(): handoff_panel.visible = false; handoff_confirmed.emit())
+	hb.add_child(hgo)
 
 	# Resultado
 	result_panel = PanelContainer.new()
@@ -562,7 +649,9 @@ func set_aim(angle_rad: float, power: float) -> void:
 
 
 func blocks_point(p: Vector2) -> bool:
-	for c in [top_panel, right_panel, bottom_panel, result_panel, skip_btn, proposal_panel]:
+	if handoff_panel.visible:
+		return true
+	for c in [top_panel, right_panel, bottom_panel, result_panel, skip_btn, speed_btn, proposal_panel]:
 		if (c as Control).visible and (c as Control).get_global_rect().has_point(p):
 			return true
 	return false

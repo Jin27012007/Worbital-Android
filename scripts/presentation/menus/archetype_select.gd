@@ -19,7 +19,9 @@ var _seed: SpinBox
 var _map_hint: Label
 var _enemies: SpinBox
 var _planets: SpinBox
-const MODES: Array[StringName] = [&"mode.duel.classic", &"mode.duel.points", &"mode.duel.control", &"mode.free_combat"]
+var _humans: OptionButton
+const MODES: Array[StringName] = [&"mode.duel.classic", &"mode.duel.points", &"mode.duel.control", &"mode.free_combat",
+	&"mode.survival", &"mode.economic_domination"]
 const DIFFICULTIES: Array[StringName] = [&"ai.profile.trainee", &"ai.profile.standard", &"ai.profile.veteran"]
 
 
@@ -153,6 +155,11 @@ func _ready() -> void:
 		custom.add_child(_lbl("  Planetas no sistema:"))
 		_planets = _spin(2, ScenarioDefinition.MAX_PLANETS, 2)
 		custom.add_child(_planets)
+		custom.add_child(_lbl("  Jogadores:"))
+		_humans = _option(250)
+		_humans.add_item("1 (contra IA)")
+		_humans.add_item("2 no mesmo aparelho")
+		custom.add_child(_humans)
 		var custom_hint := Label.new()
 		custom_hint.text = "  Mais de um inimigo: todos contra todos. Planetas além dos participantes ficam neutros (obstáculos e gravidade)."
 		custom_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -297,6 +304,8 @@ func _on_start() -> void:
 		sid = AppState.PROCEDURAL_SCENARIO
 		options["participants"] = int(_enemies.value) + 1
 		options["neutral_planets"] = int(_planets.value) - int(_enemies.value) - 1
+	if _humans.selected == 1:
+		options["humans"] = 2  # o segundo participante passa a ser uma pessoa (hotseat)
 	if sid == AppState.PROCEDURAL_SCENARIO:
 		root_seed = int(_seed.value)
 		options["arena_seed"] = root_seed

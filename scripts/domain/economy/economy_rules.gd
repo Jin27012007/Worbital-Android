@@ -260,6 +260,15 @@ static func intercept_charges_for(catalog: ContentCatalog, planet: PlanetState) 
 	return v
 
 
+static func decoy_charges_for(catalog: ContentCatalog, planet: PlanetState) -> int:
+	var v := 0
+	for s in planet.operational_structures():
+		var def := catalog.structure(s.definition_id)
+		if def != null:
+			v += def.decoy_charges_per_round
+	return v
+
+
 ## Horizonte da prévia de mira do dono do planeta. A IA usa exatamente a mesma regra.
 static func preview_horizon_for(catalog: ContentCatalog, state: MatchState, planet: PlanetState, scenario: ScenarioDefinition) -> int:
 	if scenario.preview_horizon_ticks <= 0:

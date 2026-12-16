@@ -7,6 +7,11 @@ extends RefCounted
 const RELATION_WAR: StringName = &"war"
 const RELATION_TRUCE: StringName = &"truce"
 const PROPOSAL_TRUCE: StringName = &"truce"
+## Comércio (DIPLOMACIA P1): troca única de recursos, aceita ou recusada pelo destinatário.
+const PROPOSAL_TRADE: StringName = &"trade"
+const TRADE_MIN: int = 5
+const TRADE_MAX: int = 120
+const TRADE_COOLDOWN_ROUNDS: int = 2
 const TRUCE_ROUNDS: int = 3
 const PROPOSAL_COOLDOWN_ROUNDS: int = 4
 
@@ -17,6 +22,10 @@ var pending_kind: StringName = &""
 var pending_from: StringName = &""
 var pending_round: int = 0
 var next_proposal_round: int = 1
+## Proposta de comércio: destinatário e termos {give_resource, give_amount, get_resource, get_amount}.
+var pending_to: StringName = &""
+var pending_terms: Dictionary = {}
+var next_trade_round: int = 1
 ## Entradas {round, kind, actor} (somente primitivos).
 var history: Array = []
 
@@ -32,7 +41,8 @@ func truce_active(round_number: int) -> bool:
 func to_dict() -> Dictionary:
 	return {"relation": String(relation), "truce_end_round": truce_end_round, "pending_kind": String(pending_kind),
 		"pending_from": String(pending_from), "pending_round": pending_round,
-		"next_proposal_round": next_proposal_round, "history": history.duplicate(true)}
+		"next_proposal_round": next_proposal_round, "history": history.duplicate(true),
+		"pending_to": String(pending_to), "pending_terms": pending_terms.duplicate(), "next_trade_round": next_trade_round}
 
 
 static func from_dict(d: Dictionary) -> DiplomacyState:
@@ -43,6 +53,11 @@ static func from_dict(d: Dictionary) -> DiplomacyState:
 	s.pending_from = StringName(d.get("pending_from", ""))
 	s.pending_round = int(d.get("pending_round", 0))
 	s.next_proposal_round = int(d.get("next_proposal_round", 1))
+	s.pending_to = StringName(d.get("pending_to", ""))
+	var t: Dictionary = d.get("pending_terms", {})
+	for k in t:
+		s.pending_terms[String(k)] = String(t[k]) if String(k).ends_with("resource") else int(t[k])
+	s.next_trade_round = int(d.get("next_trade_round", 1))
 	s.history = []
 	for h in d.get("history", []) as Array:
 		var e: Dictionary = (h as Dictionary).duplicate(true)

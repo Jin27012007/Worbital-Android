@@ -6,7 +6,14 @@ enum Mode { INPUT, PLAYBACK, AI_THINKING, FINISHED }
 
 const SystemView := preload("res://scripts/presentation/match/system_view_3d.gd")
 const Hud := preload("res://scripts/presentation/match/hud.gd")
-const PLAYBACK_SPEED: float = 1.0
+## Velocidades do turno de ataque: câmera lenta (padrão) e normal. A decisão da IA é calculada
+## aos poucos, por quadro, então a animação nunca congela.
+const PLAYBACK_SPEEDS: Array[float] = [0.35, 1.0]
+const SPEED_NAMES: Array[String] = ["Velocidade: lenta", "Velocidade: normal"]
+## Orçamento de CPU por quadro para a IA (µs): ~8 ms deixa a animação fluida a 60 fps.
+const AI_BUDGET_PLAYBACK_USEC: int = 6000
+const AI_BUDGET_THINKING_USEC: int = 12000
+static var speed_index: int = 0
 
 var session: MatchSession
 var view: SystemView
@@ -23,6 +30,11 @@ var _ammo_id: StringName = &""
 var _result_shown: bool = false
 var _surrender_armed_until: float = -1.0
 var _clock: float = 0.0
+var _planner: AIPlanner = null
+## Multijogador local: o "humano" da interface troca a cada turno de pessoa.
+var _hotseat: bool = false
+var _planner_free_done: bool = false
+var _think_time: float = 0.0
 
 
 func _ready() -> void:
@@ -30,9 +42,13 @@ func _ready() -> void:
 	if session == null:
 		session = MatchSession.new_match(AppState.catalog, AppState.DEFAULT_SCENARIO, 1)
 		AppState.session = session
+	var humans := 0
 	for p in session.state.participants:
 		if not p.is_ai():
-			_human_id = p.entity_id
+			humans += 1
+			if String(_human_id).is_empty():
+				_human_id = p.entity_id
+	_hotseat = humans > 1
 	view = SystemView.new()
 	add_child(view)
 	var layer := CanvasLayer.new()
@@ -41,7 +57,8 @@ func _ready() -> void:
 	hud = Hud.new()
 	layer.add_child(hud)
 	var my_planet := session.state.home_planet(_human_id)
-	hud.build(session.catalog, session.state.archetype_id_of_planet(my_planet.entity_id))
+	hud.build(session.catalog, Hud.ALL_ARCHETYPES if _hotseat else session.state.archetype_id_of_planet(my_planet.entity_id))
+	hud.handoff_confirmed.connect(func(): _refresh_hud(); _refresh_preview())
 	view.hud_blocker = hud.blocks_point
 	view.aim_planet_id = my_planet.entity_id
 	view.set_session(session)
@@ -66,6 +83,9 @@ func _ready() -> void:
 	hud.diplomacy_requested.connect(_on_diplomacy)
 	hud.fleet_target_changed_signal.connect(_refresh_hud)
 	hud.camera_reset_requested.connect(func(): view.reset_camera())
+	hud.speed_toggle_requested.connect(_toggle_speed)
+	hud.research_pause_requested.connect(func(): _submit(GameCommand.RESEARCH_PAUSE, {"planet_id": String(view.aim_planet_id)}))
+	hud.speed_btn.text = SPEED_NAMES[speed_index]
 
 	# Mira inicial apontando para o adversário.
 	var enemy := session.state.get_planet(session.nearest_enemy_planet(_human_id))
@@ -108,9 +128,12 @@ func _enter_next_mode() -> void:
 		_show_result()
 	elif session.state.active_participant().is_ai():
 		mode = Mode.AI_THINKING
-		_ai_delay = 0.35
+		_ai_delay = 0.2
+		_think_time = 0.0
 	else:
 		mode = Mode.INPUT
+		if _hotseat and session.state.active_participant().entity_id != _human_id:
+			_switch_human(session.state.active_participant())
 		view.aim_enabled = not _weapon_id.is_empty()
 		_autosave()
 		_refresh_preview()
@@ -125,35 +148,97 @@ func _process(delta: float) -> void:
 	match mode:
 		Mode.PLAYBACK:
 			_advance_playback(delta)
+			# A próxima jogada da IA já é calculada durante a animação (mesmo estado final do turno).
+			if mode == Mode.PLAYBACK:
+				_prefetch_ai(AI_BUDGET_PLAYBACK_USEC)
 		Mode.AI_THINKING:
 			_ai_delay -= delta
+			_think_time += delta
+			hud.thinking_label.visible = _think_time > 0.4
+			hud.thinking_label.text = "IA planejando o disparo" + ".".repeat(1 + int(_clock * 3.0) % 3)
 			if _ai_delay <= 0.0:
 				_run_ai()
 
 
+func _ensure_planner() -> bool:
+	var s := session.state
+	if s.is_finished() or not s.active_participant().is_ai():
+		return false
+	var pid := s.active_participant().entity_id
+	if _planner == null or _planner.participant_id != pid or _planner.session != session:
+		_planner = AIPlanner.new(session, pid)
+		_planner_free_done = false
+	return true
+
+
+func _prefetch_ai(budget_usec: int) -> void:
+	if _ensure_planner() and not _planner.done:
+		_planner.step(budget_usec)
+
+
+## Turno da IA sem congelar: a ação livre (diplomacia) é imediata; a busca de mira avança por
+## fatias de tempo a cada quadro até a decisão ficar pronta.
 func _run_ai() -> void:
+	if not _ensure_planner():
+		_enter_next_mode()
+		return
 	var actor := session.state.active_participant()
-	var t0 := Time.get_ticks_msec()
-	var f := SimpleAI.decide_free(session, actor.entity_id)
-	if not f.is_empty():
-		var fres := session.submit(GameCommand.create(session.state, actor.entity_id, f["command_type"], f["payload"],
-			StringName("ai_free_t%d" % session.state.turn_number)))
-		if fres.accepted:
-			_append_log("[color=#f98]IA:[/color] " + _command_label(f["command_type"], f["payload"]))
-			for e in fres.events:
-				_log_event(e)
-		if session.state.is_finished():
-			_enter_next_mode()
-			return
-	var d := SimpleAI.decide(session, actor.entity_id)
+	if not _planner_free_done:
+		_planner_free_done = true
+		var f := SimpleAI.decide_free(session, actor.entity_id)
+		if not f.is_empty():
+			var fres := session.submit(GameCommand.create(session.state, actor.entity_id, f["command_type"], f["payload"],
+				StringName("ai_free_t%d" % session.state.turn_number)))
+			if fres.accepted:
+				_append_log("[color=#f98]IA:[/color] " + _command_label(f["command_type"], f["payload"]))
+				for e in fres.events:
+					_log_event(e)
+				_planner.done = false  # o estado mudou: revalida a decisão (as buscas em cache continuam valendo)
+			if session.state.is_finished():
+				_planner = null
+				_enter_next_mode()
+				return
+	if not _planner.done and not _planner.step(AI_BUDGET_THINKING_USEC):
+		return
+	var d := _planner.result
+	_planner = null
+	hud.thinking_label.visible = false
 	var cmd := GameCommand.create(session.state, actor.entity_id, d["command_type"], d["payload"],
 		StringName("ai_t%d" % session.state.turn_number))
 	actor.ai_state = {"last_reason": d["reason"]}
 	var label := _command_label(d["command_type"], d["payload"])
 	var res := session.submit(cmd)
-	print("[IA] %s (%s) em %d ms -> %s" % [d["command_type"], d["reason"], Time.get_ticks_msec() - t0, "ok" if res.accepted else res.error_code])
+	print("[IA] %s (%s) em %.1f s -> %s" % [d["command_type"], d["reason"], _think_time, "ok" if res.accepted else res.error_code])
 	_append_log("[color=#f98]IA:[/color] %s — %s" % [label, _readable(String(d["reason"]))])
 	_after_result(res)
+
+
+## Hotseat: a interface passa a mostrar o planeta e as opções da pessoa da vez.
+func _switch_human(part: ParticipantState) -> void:
+	_human_id = part.entity_id
+	var planet := session.state.home_planet(_human_id)
+	view.aim_planet_id = planet.entity_id
+	var s := session.state
+	_weapon_id = &""
+	_ammo_id = &""
+	_ensure_weapon_selection()
+	var enemy := s.get_planet(session.nearest_enemy_planet(_human_id))
+	if enemy != null:
+		view.aim_angle = (s.planet_position(enemy.entity_id, s.simulation_tick) - s.planet_position(planet.entity_id, s.simulation_tick)).angle()
+		hud.set_aim(view.aim_angle, view.aim_power)
+	hud.handoff_label.text = "Vez de %s\n%s\n\nPasse o aparelho e toque quando estiver pronto." % [_player_name(part),
+		Loc.def_name(session.catalog, planet.definition_id)]
+	hud.handoff_panel.visible = true
+	_append_log("[color=#9cf]— Vez de %s —[/color]" % _player_name(part))
+
+
+func _player_name(part: ParticipantState) -> String:
+	return "Jogador %d" % (part.turn_order_index + 1)
+
+
+func _toggle_speed() -> void:
+	speed_index = (speed_index + 1) % PLAYBACK_SPEEDS.size()
+	hud.speed_btn.text = SPEED_NAMES[speed_index]
 
 
 func _submit(type: StringName, payload: Dictionary) -> void:
@@ -193,11 +278,13 @@ func _after_result(res: CommandResult) -> void:
 	mode = Mode.PLAYBACK
 	view.aim_enabled = false
 	hud.skip_btn.visible = true
+	hud.speed_btn.visible = true
+	hud.thinking_label.visible = false
 	_refresh_hud()
 
 
 func _advance_playback(delta: float) -> void:
-	_pb_time += delta * PLAYBACK_SPEED
+	_pb_time += delta * PLAYBACK_SPEEDS[speed_index]
 	var frames := _playback.frames
 	var tick_f := float(_playback.start_tick) + _pb_time * SimConstants.TICKS_PER_SECOND
 	var idx := 0
@@ -226,6 +313,7 @@ func _finish_playback() -> void:
 		_pb_impacts_shown += 1
 	_playback = null
 	hud.skip_btn.visible = false
+	hud.speed_btn.visible = false
 	_enter_next_mode()
 
 
@@ -378,7 +466,22 @@ func _on_launch(shid: StringName, target: StringName) -> void:
 
 
 func _on_diplomacy(type: StringName, payload: Dictionary) -> void:
-	_submit(type, payload)
+	_submit(type, _with_trade_partner(type, payload))
+
+
+## Com vários adversários, a oferta de comércio vai para o mais próximo.
+func _with_trade_partner(type: StringName, payload: Dictionary) -> Dictionary:
+	var p := payload.duplicate()
+	if type == GameCommand.DIPLO_PROPOSE and String(p.get("kind", "")) == "trade" and session.state.is_multi():
+		var enemy := session.state.owner_participant_of_planet(session.nearest_enemy_planet(_human_id))
+		if enemy != null:
+			p["to_participant_id"] = String(enemy.entity_id)
+	return p
+
+
+func _trade_text(t: Dictionary) -> String:
+	return "%d %s por %d %s" % [int(t["give_amount"]), Loc.def_name(session.catalog, StringName(t["give_resource"])),
+		int(t["get_amount"]), Loc.def_name(session.catalog, StringName(t["get_resource"]))]
 
 
 func _on_surrender() -> void:
@@ -551,8 +654,11 @@ func _refresh_actions(me: PlanetState) -> void:
 func _refresh_build(me: PlanetState) -> void:
 	var cat := session.catalog
 	var slot := me.free_slot_index()
+	var arch := session.state.archetype_id_of_planet(me.entity_id)
 	for sid in hud.build_buttons:
 		var sdef := cat.structure(sid)
+		if _hotseat:
+			hud.build_buttons[sid].visible = String(sdef.exclusive_archetype_id).is_empty() or sdef.exclusive_archetype_id == arch
 		var code := &"ERR_LIMIT_REACHED" if slot < 0 else _probe(GameCommand.BUILD, {"planet_id": String(me.entity_id), "structure_definition_id": String(sid), "slot_id": slot})
 		var built := 0
 		for st in me.structures:
@@ -584,6 +690,18 @@ func _requirement_text(sdef: StructureDefinition) -> String:
 func _refresh_research(me: PlanetState) -> void:
 	var cat := session.catalog
 	var s := session.state
+	var r := me.research
+	if String(r.active_technology_id).is_empty():
+		hud.research_status_label.text = "[color=#889]Nenhuma pesquisa ativa.[/color]"
+		hud.research_pause_btn.visible = false
+	else:
+		var tech := cat.technology(r.active_technology_id)
+		hud.research_status_label.text = "%s: [b]%s[/b] %d/%d Dados%s" % ["Pausada" if r.paused else "Pesquisando",
+			Loc.def_name(cat, r.active_technology_id), r.progress, EconomyRules.research_data_cost(cat, s, me, tech),
+			"\n[color=#889]Pausada não gasta Dados; você pode começar outra e retomar esta depois sem novo custo.[/color]" if r.paused else ""]
+		hud.research_pause_btn.visible = true
+		_set_btn(hud.research_pause_btn, "Retomar pesquisa" if r.paused else "Pausar pesquisa", "ação livre",
+			_probe(GameCommand.RESEARCH_PAUSE, {"planet_id": String(me.entity_id)}))
 	for tid in hud.research_buttons:
 		var tech := cat.technology(tid)
 		var btn: Button = hud.research_buttons[tid]
@@ -595,8 +713,10 @@ func _refresh_research(me: PlanetState) -> void:
 			continue
 		if me.research.active_technology_id == tid:
 			btn.disabled = true
-			btn.text = "%s\nem andamento %d/%d Dados" % [title, me.research.progress, cost]
+			btn.text = "%s\n%s %d/%d Dados" % [title, "pausada" if me.research.paused else "em andamento", me.research.progress, cost]
 			continue
+		if me.research.shelved.has(String(tid)):
+			title += " · guardada %d/%d" % [int(me.research.shelved[String(tid)]), cost]
 		var code := _probe(GameCommand.RESEARCH, {"planet_id": String(me.entity_id), "technology_id": String(tid)})
 		var detail := "%s · %d Dados · início %s" % [Loc.t(tech.description_key), cost, _cost_text(EconomyRules.research_start_costs(tech))]
 		if code == &"ERR_REQUIREMENT_NOT_MET":
@@ -769,7 +889,8 @@ func _refresh_fleet(me: PlanetState) -> void:
 		var detail := "%s · ETA %d rodada(s) · %s" % [_cost_text(EconomyRules.ship_costs(sdef)), session.ship_eta(me.entity_id, shid, target), Loc.t(sdef.description_key)]
 		if code == &"ERR_REQUIREMENT_NOT_MET":
 			btn.disabled = true
-			btn.text = "%s\nexige %s" % [title, Loc.def_name(cat, sdef.required_structure_id)]
+			var need := sdef.required_structure_id if not me.has_structure(sdef.required_structure_id) else sdef.required_technology_id
+			btn.text = "%s\nexige %s" % [title, Loc.def_name(cat, need)]
 		else:
 			_set_btn(btn, title, detail, code)
 	var tl: PackedStringArray = []
@@ -848,10 +969,24 @@ func _refresh_score(me: PlanetState) -> void:
 	_set_btn(hud.truce_btn, "Propor trégua", "%d rodadas sem disparos" % DiplomacyState.TRUCE_ROUNDS, _probe(GameCommand.DIPLO_PROPOSE, {"kind": "truce"}))
 	hud.war_btn.visible = d.truce_active(s.round_number)
 	_set_btn(hud.war_btn, "Romper trégua", "a guerra volta na próxima rodada", _probe(GameCommand.DIPLO_DECLARE_WAR, {}))
-	var incoming := d.has_pending() and d.pending_from != _human_id and mode == Mode.INPUT
+	for i in hud.trade_buttons.size():
+		var preset: Dictionary = _with_trade_partner(GameCommand.DIPLO_PROPOSE, Hud.TRADE_PRESETS[i])
+		_set_btn(hud.trade_buttons[i], "Oferecer " + _trade_text(preset), "a IA aceita se valer a pena", _probe(GameCommand.DIPLO_PROPOSE, preset))
+	if s.is_multi():
+		hud.diplomacy_label.text += "\n[color=#889]Comércio: a oferta vai para o inimigo mais próximo.[/color]"
+	var incoming := d.has_pending() and d.pending_from != _human_id and mode == Mode.INPUT \
+		and (String(d.pending_to).is_empty() or d.pending_to == _human_id)
 	hud.proposal_panel.visible = incoming
 	if incoming:
-		hud.proposal_label.text = "A IA propõe uma trégua de %d rodadas (sem disparos de nenhum lado). Responder não gasta seu turno." % DiplomacyState.TRUCE_ROUNDS
+		if d.pending_kind == DiplomacyState.PROPOSAL_TRADE:
+			var t := d.pending_terms
+			hud.proposal_label.text = "%s oferece %d %s em troca de %d %s seus. Responder não gasta seu turno." % [_who(d.pending_from),
+				int(t["give_amount"]), Loc.def_name(session.catalog, StringName(t["give_resource"])),
+				int(t["get_amount"]), Loc.def_name(session.catalog, StringName(t["get_resource"]))]
+			hud.proposal_accept_btn.text = "Aceitar troca"
+		else:
+			hud.proposal_label.text = "A IA propõe uma trégua de %d rodadas (sem disparos de nenhum lado). Responder não gasta seu turno." % DiplomacyState.TRUCE_ROUNDS
+			hud.proposal_accept_btn.text = "Aceitar trégua"
 
 
 ## Tabela de pontuação com uma coluna por participante (você primeiro) e estatísticas opcionais.
@@ -983,7 +1118,8 @@ func _log_event(e: DomainEvent) -> void:
 		&"construction.completed":
 			_append_log("Obra concluída: " + Loc.def_name(cat, StringName(e.payload.get("definition_id", ""))))
 		&"fleet.ship_destroyed":
-			_append_log("[color=#6ff]%s abatida pela defesa de ponto[/color]" % Loc.def_name(cat, StringName(e.payload["definition_id"])))
+			var by := "por uma mina orbital" if String(e.payload.get("by", "")) == "orbital_mine" else "pela defesa de ponto"
+			_append_log("[color=#6ff]%s abatida %s[/color]" % [Loc.def_name(cat, StringName(e.payload["definition_id"])), by])
 		&"fleet.intel_gathered":
 			_append_log("Sonda: informações do adversário até a rodada %d" % int(e.payload["until_round"]))
 		&"fleet.body_surveyed":
@@ -1005,12 +1141,35 @@ func _log_event(e: DomainEvent) -> void:
 			_append_log("[color=%s]Objetivo: %s — %s[/color]" % ["#9f9" if mine else "#f98", Loc.t(od.name_key), "você" if mine else "IA"])
 			hud.toast("Objetivo cumprido: %s (%s)" % [Loc.t(od.name_key), "você" if mine else "IA"])
 		&"diplomacy.proposed":
-			if e.source_entity_id != _human_id:
+			if String(e.payload.get("kind", "")) == "trade":
+				_append_log("Proposta de comércio: " + _trade_text(e.payload["terms"]))
+				if e.source_entity_id != _human_id:
+					hud.toast("A IA propõe uma troca")
+			elif e.source_entity_id != _human_id:
 				hud.toast("A IA propõe uma trégua")
+		&"diplomacy.trade_completed":
+			_append_log("[color=#6ff]Troca concluída: %s[/color]" % _trade_text(e.payload["terms"]))
+		&"research.paused":
+			_append_log("Pesquisa pausada: " + Loc.def_name(cat, StringName(e.payload["technology_id"])))
+		&"research.resumed":
+			_append_log("Pesquisa retomada: " + Loc.def_name(cat, StringName(e.payload["technology_id"])))
+		&"projectile.decoyed":
+			_append_log("[color=#6ff]Isca desviou um míssil[/color]")
+		&"structure.auto_repaired":
+			_append_log("Reparador automático: +%d de integridade" % int(e.payload["amount"]))
+		&"fleet.corvette_attack":
+			_append_log("[color=#fc6]Corveta atacou %s: escudo -%d, núcleo -%d[/color]" % [_body_name(e.target_entity_id),
+				int(e.payload["shield_damage"]), int(e.payload["core_damage"])])
+		&"fleet.cargo_delivered":
+			_append_log("Cargueiro entregou %d %s" % [int(e.payload["amount"]), Loc.def_name(cat, StringName(e.payload["resource_id"]))])
+		&"body.mine_laid":
+			_append_log("Mina orbital instalada em " + _body_name(e.target_entity_id))
+		&"dynamic_event.mass_appeared":
+			hud.toast(Loc.def_name(cat, StringName(e.payload["definition_id"])) + ": a prévia de trajetória já mostra o desvio")
 		&"diplomacy.truce_accepted":
 			_append_log("[color=#6ff]Trégua até a rodada %d[/color]" % int(e.payload["truce_end_round"]))
 		&"diplomacy.proposal_rejected":
-			_append_log("Proposta de trégua recusada")
+			_append_log("Proposta de %s recusada" % ("comércio" if String(e.payload.get("kind", "")) == "trade" else "trégua"))
 		&"diplomacy.proposal_expired":
 			_append_log("Proposta de trégua expirou")
 		&"diplomacy.war_declared":
@@ -1043,6 +1202,9 @@ func _show_result() -> void:
 	var text := ""
 	if r.outcome == MatchResult.OUTCOME_DRAW:
 		text = "EMPATE"
+	elif _hotseat:
+		var w := session.state.get_participant(r.winner_participant_id)
+		text = "VITÓRIA — %s" % (_player_name(w) if w != null and not w.is_ai() else "IA")
 	elif r.winner_participant_id == _human_id:
 		text = "VITÓRIA"
 	else:
@@ -1055,6 +1217,8 @@ func _show_result() -> void:
 		MatchResult.REASON_SURRENDER: "Rendição",
 		MatchResult.REASON_CONTROL: "Controle do planetoide",
 		MatchResult.REASON_POINTS: "Maior pontuação no limite de rodadas",
+		MatchResult.REASON_SURVIVED: "Resistiu à coalizão até o fim",
+		MatchResult.REASON_ECONOMY: "Domínio econômico",
 	}.get(r.reason, String(r.reason))
 	hud.result_label.text = "%s\n%s · rodada %d" % [text, reason, r.finished_round]
 	var s := session.state

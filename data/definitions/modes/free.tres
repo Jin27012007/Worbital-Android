@@ -10,4 +10,3 @@ description_key = &"content.mode.free.desc"
 victory_kind = &"core"
 max_rounds = 999
 free_fire = true
-full_arsenal = true

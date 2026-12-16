@@ -49,6 +49,14 @@ const ABILITIES: Array[StringName] = [ABILITY_BUILD_DISCOUNT, ABILITY_ENERGY_REL
 @export var intercept_range_uw: float = 0.0
 @export var intercept_charges_per_round: int = 0
 @export var intercept_energy_cost: int = 0
+@export_group("Contramedidas")
+## Blindagem reativa / campo de dispersão: reduz o dano de impacto dos tipos listados (soma limitada a 50%).
+@export var damage_reduction_types: PackedStringArray = PackedStringArray()
+@export var damage_reduction_pct: int = 0
+## Reparador automático: integridade devolvida por rodada à estrutura mais avariada.
+@export var auto_repair_per_round: int = 0
+## Lançador de iscas: mísseis e foguetes desviados por rodada antes do impacto.
+@export var decoy_charges_per_round: int = 0
 @export_group("Habilidade")
 @export var ability_kind: StringName
 @export var ability_value: int = 0
@@ -75,7 +83,8 @@ func _validate_specific(r: ValidationResult, c: ContentCatalog, p: String) -> vo
 	if metal_cost < 0 or energy_cost < 0 or crystal_cost < 0 or max_per_planet < 0:
 		r.add_error(&"ERR_OUT_OF_RANGE", p + ".cost")
 	for v in [production_per_round, storage_bonus, shield_max_bonus, shield_recharge_bonus, repair_bonus,
-			preview_horizon_bonus_ticks, intercept_charges_per_round, intercept_energy_cost, ability_value, ability_cooldown_rounds]:
+			preview_horizon_bonus_ticks, intercept_charges_per_round, intercept_energy_cost, ability_value, ability_cooldown_rounds,
+			damage_reduction_pct, auto_repair_per_round, decoy_charges_per_round]:
 		if int(v) < 0:
 			r.add_error(&"ERR_OUT_OF_RANGE", p + ".effects", str(v))
 	if not String(produces_resource_id).is_empty() and not c.has_definition_of(produces_resource_id, ResourceDefinition):
@@ -95,5 +104,10 @@ func _validate_specific(r: ValidationResult, c: ContentCatalog, p: String) -> vo
 		r.add_error(&"ERR_BROKEN_REFERENCE", p + ".grants_weapon_id", grants_weapon_id)
 	if is_interceptor():
 		r.check_positive(intercept_range_uw, p + ".intercept_range_uw")
+	if damage_reduction_pct > 50 or (damage_reduction_pct > 0) != (not damage_reduction_types.is_empty()):
+		r.add_error(&"ERR_OUT_OF_RANGE", p + ".damage_reduction")
+	for t in damage_reduction_types:
+		if not WeaponDefinition.DAMAGE_TYPES.has(StringName(t)):
+			r.add_error(&"ERR_UNKNOWN_ENUM", p + ".damage_reduction_types", t)
 	if not String(ability_kind).is_empty() and not ABILITIES.has(ability_kind):
 		r.add_error(&"ERR_UNKNOWN_ENUM", p + ".ability_kind", ability_kind)

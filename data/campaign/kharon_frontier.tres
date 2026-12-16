@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_script")
 definition_id = &"campaign.kharon_frontier"
-mission_ids = PackedStringArray("mission.m01_first_contact", "mission.m02_iron_belt", "mission.m03_sentinel_moon", "mission.m04_storm_season", "mission.m05_wandering_planetoid")
+mission_ids = PackedStringArray("mission.m01_first_contact", "mission.m02_iron_belt", "mission.m03_sentinel_moon", "mission.m04_storm_season", "mission.m05_wandering_planetoid", "mission.m06_crystal_route")
 intro_key = &"content.campaign.kharon_frontier.intro"
 epilogue_key = &"content.campaign.kharon_frontier.epilogue"
 name_key = &"content.campaign.kharon_frontier.name"

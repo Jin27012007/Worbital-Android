@@ -7,20 +7,23 @@ Jogo original de estratégia espacial e artilharia orbital, planejado para Andro
 ## Estado atual
 
 - **Implementado (protótipo):**
-  - Projeto Godot executável (renderer Mobile, paisagem) com conteúdo em Resources validados (98 definições).
+  - Projeto Godot executável (renderer Mobile, paisagem) com conteúdo em Resources validados (151 definições).
   - RK4 de passo fixo com gravidade, arrasto atmosférico e colisão contínua; órbitas hierárquicas (luas orbitam planetas).
   - Vista 3D ¾ com câmera fixa que enquadra o sistema inteiro (arraste para mover, pinça para zoom).
   - 6 arquétipos planetários e 6 planetas com ficha física (composição, atmosfera, gravidade, campo magnético, rotação).
   - Armas instaladas por estruturas (15 armas, 11 munições e ogivas, 6 tipos de dano, salvas, espoleta de proximidade e EMP; dispersão conhecida e reproduzível por seed); dano localizado por slot com estados de estrutura, crateras, obras com tempo e reparo de estruturas.
   - Luas, asteroides e planetoide com postos de extração; sondas e extratores com rota e ETA.
-  - Duelo clássico, por pontos, de controle e combate livre (arsenal completo, disparos sem custo, sem limite de rodadas), com pontuação pública e objetivos secundários.
-  - 7 eventos dinâmicos e trégua diplomática.
+  - Duelo clássico, por pontos, de controle, domínio econômico, sobrevivência contra coalizão de IAs e combate livre (disparos sem custo, sem limite de rodadas, progressão natural), com pontuação pública e objetivos secundários.
+  - Turno de ataque em câmera lenta (0,35×, alternável); a IA decide aos poucos, sem congelar a tela.
+  - Contramedidas (iscas, blindagem reativa, campo de dispersão, reparador automático), plataforma de defesa orbital, satélite de reconhecimento, corveta, cargueiro e mina orbital.
+  - Multijogador local no mesmo aparelho (2 jogadores).
+  - 9 eventos dinâmicos (incluindo anomalia gravitacional e cometa que curvam os disparos), trégua e comércio, pesquisa pausável.
   - Escaramuça customizável: 1 a 4 inimigos (todos contra todos) e até 7 planetas, com planetas neutros.
-  - Arena procedural determinística por seed e campanha de 5 missões com consequências limitadas.
+  - Arena procedural determinística por seed e campanha de 6 missões com escolha de rota e finais alternativos.
   - IA por utilidade com percepção de ameaças e 3 dificuldades.
-  - Save versionado (v3) com SHA-256 e backup; 110 testes automatizados headless.
+  - Save versionado (v3) com SHA-256 e backup; 126 testes automatizados headless.
   - Simulador de balanceamento IA × IA em lote (`tests/tools/balance.gd`).
-  - Detalhes e decisões em [Implementação da Fatia Vertical](docs/IMPLEMENTACAO_FATIA_VERTICAL.md) (§9: balanceamento desta iteração; §10: partida customizada; §11.1: o que falta do planejamento).
+  - Detalhes e decisões em [Implementação da Fatia Vertical](docs/IMPLEMENTACAO_FATIA_VERTICAL.md) (§9: balanceamento desta iteração; §10: partida customizada; §10.4: progressão, câmera lenta e sistemas novos; §11.1: o que falta do planejamento).
 - **Ainda não validado:** execução em aparelho Android real (a exportação exige SDK e templates instalados localmente) e balanceamento com pessoas (as simulações IA × IA estão em §9).
 - Visão do jogo e escopo conceitual documentados.
 - Sistemas de física planetária, dinâmica orbital, combate, economia, frotas, IA, diplomacia, eventos, campanha e geração procedural especificados.
@@ -36,7 +39,7 @@ Jogo original de estratégia espacial e artilharia orbital, planejado para Andro
 4. Web (versão provisória): com os export templates do Godot 4.5.1 instalados, rode `GODOT=/caminho/godot tools/build_web.sh`. A saída fica em `export/web/` e pode ser servida por qualquer servidor estático. O build usa o preset **Web** (sem threads, renderer Compatibility), divide o `.wasm` em partes de até 20 MB e grava o `.pck` como JSON, para caber em hosts com limite de tamanho e de tipos de arquivo.
 5. Android: instale os export templates e o Android SDK no editor e use o preset **Android** em `export_presets.cfg`.
 
-**Controles:** em *Escaramuça*, escolha o arquétipo do seu planeta, o das IAs, o mapa (inclusive a arena procedural com seed), o modo, a dificuldade, a quantidade de inimigos e de planetas. Em *Campanha*, escolha uma missão liberada, leia o briefing e escolha entre as doutrinas permitidas. Se começar sem arma, construa uma na aba **Construir**. Na aba **Frota**, com uma Doca orbital, lance sondas e extratores. Na aba **Placar**, acompanhe pontos e objetivos e proponha trégua (não gasta o turno). Com uma arma selecionada na aba **Ações**, arraste a partir do seu planeta (o marcado com triângulo) para definir direção e potência, ou use os controles deslizantes. A linha tracejada mostra a prévia nominal até o horizonte do cenário, e o cone mostra a dispersão da arma; confirme com **DISPARAR**. Os botões **−**/**+** ao lado dos sliders ajustam a mira em passos finos (segure para repetir). Câmera fixa em ¾: arraste com um dedo em área vazia para mover a vista pelo sistema; use a pinça ou a roda do mouse para aproximar. **Ver sistema**, na barra superior, volta ao enquadramento completo. O seu planeta tem anel grosso e um triângulo; cada anel usa a cor do participante mostrada no painel (você em verde).
+**Controles:** em *Escaramuça*, escolha o arquétipo do seu planeta, o das IAs, o mapa (inclusive a arena procedural com seed), o modo, a dificuldade, a quantidade de inimigos e de planetas. Em *Campanha*, escolha uma missão liberada, leia o briefing e escolha entre as doutrinas permitidas. Se começar sem arma, construa uma na aba **Construir**. Na aba **Frota**, com uma Doca orbital, lance sondas e extratores. Na aba **Placar**, acompanhe pontos e objetivos e proponha trégua (não gasta o turno). Com uma arma selecionada na aba **Ações**, arraste a partir do seu planeta (o marcado com triângulo) para definir direção e potência, ou use os controles deslizantes. A linha tracejada mostra a prévia nominal até o horizonte do cenário, e o cone mostra a dispersão da arma; confirme com **DISPARAR**. Os botões **−**/**+** ao lado dos sliders ajustam a mira em passos finos (segure para repetir). Câmera fixa em ¾: arraste com um dedo em área vazia para mover a vista pelo sistema; use a pinça ou a roda do mouse para aproximar. **Ver sistema**, na barra superior, volta ao enquadramento completo. O seu planeta tem anel grosso e um triângulo; cada anel usa a cor do participante mostrada no painel (você em verde). Durante o turno de ataque, **Velocidade** alterna câmera lenta e normal, e **Pular animação** encerra a animação. Na aba **Pesquisa**, **Pausar/Retomar** não gasta o turno; na aba **Placar**, as ofertas de comércio também não. Para jogar a dois no mesmo aparelho, escolha **Jogadores: 2** no setup da escaramuça.
 
 ## Por onde começar
 
@@ -74,7 +77,7 @@ Jogo original de estratégia espacial e artilharia orbital, planejado para Andro
 
 1. Exportar e testar em aparelho Android de referência (desempenho, toque, gravação de save com rename).
 2. Partidas de teste para calibrar os parâmetros provisórios: dano, núcleo, horizonte da prévia, rendimento dos postos, ETA das naves, limites dos modos e tetos da campanha.
-3. Validar o equilíbrio das 6 especializações, 15 armas e 11 munições; depois, frotas com combate entre naves e o modo local de dois jogadores.
+3. Validar o equilíbrio das 6 especializações, 15 armas, 11 munições e das contramedidas; depois, combate entre frotas, alianças e espionagem.
 
 ## Princípio de escopo
 

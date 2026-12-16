@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.auto_repairer"
+name_key = &"content.structure.auto_repairer.name"
+description_key = &"content.structure.auto_repairer.desc"
+category = &"support"
+metal_cost = 45
+energy_cost = 5
+auto_repair_per_round = 8
+required_structure_id = &"structure.workshop"
+max_per_planet = 1
+build_rounds = 1
+integrity = 45

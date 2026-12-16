@@ -19,6 +19,11 @@ extends ContentDefinition
 ## Missões que precisam estar concluídas para liberar esta.
 @export var requires_mission_ids: PackedStringArray = PackedStringArray()
 @export var optional: bool = false
+@export_group("Ramificação")
+## Missões do mesmo grupo são escolhas exclusivas: vencer uma fecha as outras (CAMPANHA P2).
+@export var branch_group: StringName
+## Final alternativo: vencer esta missão encerra a campanha com este epílogo.
+@export var ending_key: StringName
 @export_group("Consequências")
 ## Bônus permanentes da campanha ao vencer (aplicados nas missões seguintes).
 @export var reward_starting_metal: int = 0

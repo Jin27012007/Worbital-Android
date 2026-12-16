@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MatchModeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/match_mode_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"mode.survival"
+name_key = &"content.mode.survival.name"
+description_key = &"content.mode.survival.desc"
+victory_kind = &"survival"
+max_rounds = 18
+ai_coalition = true
+objective_ids = PackedStringArray("objective.first_core_hit", "objective.destroy_weapon")

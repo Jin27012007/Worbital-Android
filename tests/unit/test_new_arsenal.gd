@@ -168,17 +168,26 @@ func test_core_piercer_bypasses_shield_and_ammo_changes_speed_and_dispersion() -
 	check(is_equal_approx(cal, session.dispersion_rad(me, cannon) * 0.4), "calibrada: −60% de dispersão")
 
 
-func test_free_mode_installs_whole_arsenal_without_taking_free_slots() -> void:
-	var session := new_session(21, BOTH_ARMED, &"scenario.duel.two_planets", {"mode_id": "mode.free_combat"})
-	var me := session.state.planets[0]
-	var weapons := session.state.weapons_of_planet(me.entity_id).size()
-	check(weapons >= 15, "todas as armas comuns (%d)" % weapons)
-	check(me.free_slot_index() >= 0, "ainda sobram slots livres")
+func test_ai_planner_matches_synchronous_decision() -> void:
+	for seed in [21, 22]:
+		var a := new_session(seed, BOTH_ARMED)
+		var b := new_session(seed, BOTH_ARMED)
+		run_ai_turns(a, 6)
+		run_ai_turns(b, 6)
+		var pid := a.state.active_participant().entity_id
+		var sync := SimpleAI.decide(a, pid)
+		var planner := AIPlanner.new(b, pid)
+		var steps := 0
+		while not planner.step(1500):
+			steps += 1
+		check_eq(planner.result["command_type"], sync["command_type"], "mesmo tipo de comando (seed %d)" % seed)
+		check_eq(var_to_str(planner.result["payload"]), var_to_str(sync["payload"]), "mesmo payload (seed %d, %d fatias)" % [seed, steps])
+		check(SimpleAI._cache == null and not SimpleAI._prefetch, "cache desligado depois do planejamento")
 
 
-func test_ai_match_with_new_weapons_runs_without_rejections() -> void:
+func test_ai_climbs_weapon_ladder_in_free_combat() -> void:
 	var session := new_session(23, BOTH_ARMED, &"scenario.duel.two_planets", {"mode_id": "mode.free_combat"})
-	run_ai_turns(session, 24)
+	run_ai_turns(session, 60)
 	var used := {}
 	for e in session.state.event_log:
 		if e.event_type == &"projectile.spawned":

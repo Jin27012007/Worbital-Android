@@ -764,6 +764,32 @@ func _rebuild_dynamic() -> void:
 func _draw_overlay() -> void:
 	if session == null:
 		return
+	# Massas temporárias (anomalia gravitacional, cometa) e minas orbitais: só símbolos, sem texto.
+	var sim := session.simulator
+	for i in sim.extra_mass_count():
+		var mp := sim.extra_position(i, int(_view_tick))
+		var mc3 := w3(mp)
+		if camera.is_position_behind(mc3):
+			continue
+		var msp := camera.unproject_position(mc3)
+		var moving := sim.extra_position(i, int(_view_tick) + 60).distance_to(mp) > 1.0
+		if moving:
+			var back := camera.unproject_position(w3(sim.extra_position(i, int(_view_tick) - 240)))
+			_overlay.draw_line(msp, back, Color(0.75, 0.9, 1.0, 0.35), 6.0, true)
+			_overlay.draw_circle(msp, 7.0, Color(0.9, 0.97, 1.0, 0.95))
+		else:
+			for k in 3:
+				var rr := 10.0 + 9.0 * float(k) + 4.0 * sin(_time * 2.0 + float(k))
+				_overlay.draw_arc(msp, rr, _time * (1.5 + k), _time * (1.5 + k) + PI * 1.4, 24, Color(0.75, 0.45, 1.0, 0.75 - 0.2 * k), 2.5, true)
+			_overlay.draw_circle(msp, 5.0, Color(0.85, 0.6, 1.0, 0.95))
+	for body in session.state.minor_bodies:
+		if String(body.mine_owner_id).is_empty() or not _body_pos.has(body.entity_id):
+			continue
+		var bsp := camera.unproject_position(w3(_body_pos[body.entity_id]))
+		var mcol := _owner_color(body.mine_owner_id)
+		for k in 4:
+			var ang := _time * 0.8 + float(k) * PI / 2.0
+			_overlay.draw_circle(bsp + Vector2.from_angle(ang) * 16.0, 3.0, mcol)
 	# Sem textos sobre o sistema: cada planeta ganha um anel na cor do participante (a do painel)
 	# e duas barras finas (núcleo e escudo). Nomes, ETAs e detalhes ficam nas abas da HUD.
 	for p in session.state.planets:

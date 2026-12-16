@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DynamicEventDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/dynamic_event_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"event.orbital.gravity_anomaly"
+name_key = &"content.event.gravity_anomaly.name"
+description_key = &"content.event.gravity_anomaly.desc"
+category = &"orbital"
+warning_rounds = 1
+duration_rounds = 3
+effect_kind = &"event.gravity_anomaly"
+effect_value = 70
+weight = 2
+min_round = 5

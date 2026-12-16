@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ShipDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/ship_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"ship.cargo"
+name_key = &"content.ship.cargo.name"
+description_key = &"content.ship.cargo.desc"
+role = &"cargo"
+metal_cost = 25
+energy_cost = 5
+speed_uw_per_round = 360.0
+required_structure_id = &"structure.orbital_dock"
+required_technology_id = &"technology.industry.orbital_logistics_1"
+cargo_rounds = 3
+max_active_per_owner = 1

@@ -210,6 +210,13 @@ structure("particle_lance_array", "structure.weapon.particle_lance_array", "part
 structure("emp_projector", "structure.weapon.emp_projector", "emp_projector", category="weapon", metal_cost=45, energy_cost=15, crystal_cost=8, grants_weapon_id="weapon.emp_pulse", required_technology_id="technology.energy.emp_1", tags=["weapon.advanced"], build_rounds=1, max_per_planet=1, integrity=40)
 structure("seismic_launcher", "structure.weapon.seismic_launcher", "seismic_launcher", category="weapon", metal_cost=55, energy_cost=10, crystal_cost=5, grants_weapon_id="weapon.seismic_charge", required_technology_id="technology.industry.seismic_1", required_structure_id="structure.workshop", tags=["weapon.advanced"], build_rounds=1, integrity=50)
 structure("pulse_laser_array", "structure.weapon.pulse_laser_array", "pulse_laser_array", category="weapon", metal_cost=45, energy_cost=15, crystal_cost=8, grants_weapon_id="weapon.pulse_laser", required_technology_id="technology.energy.pulse_laser_1", tags=["weapon.advanced"], build_rounds=2, integrity=45)
+# Contramedidas e unidades orbitais (SISTEMA_DE_COMBATE P2, CONCEITO_BASE §8.4): estruturas com efeito automático.
+structure("orbital_defense_platform", "structure.orbital_defense_platform", "orbital_defense_platform", category="defense", metal_cost=60, energy_cost=10, crystal_cost=6, intercept_range_uw=170.0, intercept_charges_per_round=2, intercept_energy_cost=5, required_technology_id="technology.defense.interception_1", max_per_planet=1, build_rounds=2, integrity=55)
+structure("recon_satellite", "structure.recon_satellite", "recon_satellite", category="support", metal_cost=35, crystal_cost=4, preview_horizon_bonus_ticks=45, ability_kind="ability.intel", ability_value=1, required_technology_id="technology.defense.tracking_1", max_per_planet=1, build_rounds=1, integrity=30)
+structure("reactive_armor", "structure.reactive_armor", "reactive_armor", category="defense", metal_cost=45, energy_cost=5, damage_reduction_types=psa("kinetic", "explosive", "seismic"), damage_reduction_pct=20, required_technology_id="technology.defense.structural_armor_1", max_per_planet=1, build_rounds=1, integrity=60)
+structure("dispersion_field", "structure.dispersion_field", "dispersion_field", category="defense", metal_cost=40, energy_cost=10, crystal_cost=6, damage_reduction_types=psa("energy", "thermal", "electromagnetic"), damage_reduction_pct=30, required_technology_id="technology.defense.shield_harmonics_1", max_per_planet=1, build_rounds=1, integrity=40)
+structure("auto_repairer", "structure.auto_repairer", "auto_repairer", category="support", metal_cost=45, energy_cost=5, auto_repair_per_round=8, required_structure_id="structure.workshop", max_per_planet=1, build_rounds=1, integrity=45)
+structure("decoy_launcher", "structure.decoy_launcher", "decoy_launcher", category="defense", metal_cost=30, energy_cost=5, decoy_charges_per_round=1, required_technology_id="technology.defense.tracking_1", max_per_planet=2, integrity=30)
 structure("exclusive_manufacturing_complex", "structure.exclusive.manufacturing_complex", "manufacturing_complex", category="support", metal_cost=50, max_per_planet=1, exclusive_archetype_id="faction.archetype.industrial", ability_kind="ability.build_discount_pct", ability_value=20, ability_cooldown_rounds=3, build_rounds=1, integrity=60)
 structure("exclusive_capacitor_bank", "structure.exclusive.capacitor_bank", "capacitor_bank", category="support", metal_cost=45, crystal_cost=5, max_per_planet=1, exclusive_archetype_id="faction.archetype.energetic", ability_kind="ability.energy_release", ability_value=25, ability_cooldown_rounds=3, build_rounds=1, integrity=60)
 structure("exclusive_campaign_arsenal", "structure.exclusive.campaign_arsenal", "campaign_arsenal", category="support", metal_cost=45, crystal_cost=5, max_per_planet=1, exclusive_archetype_id="faction.archetype.belligerent", ability_kind="ability.free_shot_metal", ability_value=1, ability_cooldown_rounds=2, build_rounds=1, integrity=60)
@@ -281,6 +288,13 @@ ship("probe", "ship.probe", "probe", role="probe", metal_cost=10, energy_cost=10
      required_structure_id="structure.orbital_dock", intel_rounds=4, max_active_per_owner=1)
 ship("extractor", "ship.extractor", "extractor", role="extractor", metal_cost=30, energy_cost=10, speed_uw_per_round=380.0,
      required_structure_id="structure.orbital_dock", max_active_per_owner=2)
+# P1 (NAVES_FROTAS_E_GUERRA_ORBITAL §5): corveta de ataque, cargueiro e mina orbital.
+ship("corvette", "ship.corvette", "corvette", role="corvette", metal_cost=45, energy_cost=15, crystal_cost=3, speed_uw_per_round=420.0,
+     required_structure_id="structure.orbital_dock", required_technology_id="technology.industry.corvette_hull_1", attack_damage=22, max_active_per_owner=2)
+ship("cargo", "ship.cargo", "cargo", role="cargo", metal_cost=25, energy_cost=5, speed_uw_per_round=360.0,
+     required_structure_id="structure.orbital_dock", required_technology_id="technology.industry.orbital_logistics_1", cargo_rounds=3, max_active_per_owner=1)
+ship("orbital_mine", "ship.orbital_mine", "orbital_mine", role="mine", metal_cost=20, energy_cost=5, speed_uw_per_round=400.0,
+     required_structure_id="structure.orbital_dock", required_technology_id="technology.defense.orbital_mines_1", max_active_per_owner=2)
 
 # ============================================================ Tecnologias
 def tech(file, did, key, **kw):
@@ -307,6 +321,8 @@ tech("plasma_containment_1", "technology.energy.plasma_containment_1", "plasma_c
 tech("particle_lance_1", "technology.energy.particle_lance_1", "particle_lance_1", branch="energy", tier=3, data_cost=36, energy_start_cost=10, crystal_start_cost=5, prerequisites=["technology.energy.pulse_laser_1"], effect_kind="unlock.structure", effect_target_id="structure.weapon.particle_lance_array")
 tech("gravitic_1", "technology.energy.gravitic_1", "gravitic_1", branch="energy", tier=4, data_cost=46, energy_start_cost=12, crystal_start_cost=8, prerequisites=["technology.energy.plasma_containment_1", "technology.defense.structural_armor_1"], effect_kind="unlock.structure", effect_target_id="structure.weapon.torpedo_bay")
 tech("seismic_1", "technology.industry.seismic_1", "seismic_1", branch="industry", tier=3, data_cost=32, energy_start_cost=10, crystal_start_cost=3, prerequisites=["technology.industry.orbital_logistics_1"], effect_kind="unlock.structure", effect_target_id="structure.weapon.seismic_launcher")
+tech("corvette_hull_1", "technology.industry.corvette_hull_1", "corvette_hull_1", branch="industry", tier=3, data_cost=32, energy_start_cost=10, crystal_start_cost=2, prerequisites=["technology.industry.orbital_logistics_1"], effect_kind="unlock.ship", effect_target_id="ship.corvette")
+tech("orbital_mines_1", "technology.defense.orbital_mines_1", "orbital_mines_1", branch="defense", tier=3, data_cost=30, energy_start_cost=8, prerequisites=["technology.defense.interception_1"], effect_kind="unlock.ship", effect_target_id="ship.orbital_mine")
 tech("advanced_ordnance_1", "technology.artillery.advanced_ordnance_1", "advanced_ordnance_1", branch="artillery", tier=3, data_cost=36, energy_start_cost=10, crystal_start_cost=4, prerequisites=["technology.artillery.guidance_1"], effect_kind="combat.explosive_damage_bonus", effect_value=8)
 
 # ============================================================ Arquétipos
@@ -364,7 +380,10 @@ event("meteoroid_strike", "event.planetary.meteoroid_strike", "meteoroid_strike"
 event("deposit_discovery", "event.economic.deposit_discovery", "deposit_discovery", category=sn("economic"), warning_rounds=1, duration_rounds=3, effect_kind="event.deposit_discovery", effect_value=3, weight=2, min_round=3)
 event("logistics_disruption", "event.orbital.logistics_disruption", "logistics_disruption", category=sn("orbital"), warning_rounds=1, duration_rounds=1, effect_kind="event.logistics_delay", effect_value=1, weight=1, min_round=4)
 event("volcanic_activity", "event.planetary.volcanic_activity", "volcanic_activity", category=sn("planetary"), warning_rounds=1, duration_rounds=2, effect_kind="event.volcanic_activity", effect_value=6, weight=2, min_round=3)
-ALL_EVENTS = ["event.orbital.ion_storm", "event.orbital.metal_meteors", "event.star.solar_flare", "event.planetary.meteoroid_strike",
+# P2: massas temporárias no simulador (anunciadas com posição; mudam a prévia de todos igualmente).
+event("gravity_anomaly", "event.orbital.gravity_anomaly", "gravity_anomaly", category=sn("orbital"), warning_rounds=1, duration_rounds=3, effect_kind="event.gravity_anomaly", effect_value=70, weight=2, min_round=5)
+event("comet", "event.orbital.comet", "comet", category=sn("orbital"), warning_rounds=1, duration_rounds=2, effect_kind="event.comet", effect_value=25, weight=1, min_round=6)
+ALL_EVENTS = ["event.orbital.gravity_anomaly", "event.orbital.comet", "event.orbital.ion_storm", "event.orbital.metal_meteors", "event.star.solar_flare", "event.planetary.meteoroid_strike",
               "event.economic.deposit_discovery", "event.orbital.logistics_disruption", "event.planetary.volcanic_activity"]
 
 # ============================================================ Objetivos e modos
@@ -390,7 +409,12 @@ mode("points", "mode.duel.points", "points", victory_kind="points", max_rounds=2
      objective_ids=["objective.first_core_hit", "objective.claim_asteroid", "objective.claim_planetoid", "objective.research_tier2", "objective.destroy_weapon", "objective.hold_two_bodies"])
 mode("control", "mode.duel.control", "control", victory_kind="control", control_rounds_to_win=6,
      objective_ids=["objective.claim_planetoid", "objective.first_core_hit", "objective.hold_two_bodies"])
-mode("free", "mode.free_combat", "free", victory_kind="core", max_rounds=999, free_fire=True, full_arsenal=True)
+# Combate livre: disparos sem custo e sem limite de rodadas, mas com progressão natural (as armas vêm da pesquisa e da construção).
+mode("survival", "mode.survival", "survival", victory_kind="survival", max_rounds=18, ai_coalition=True,
+     objective_ids=["objective.first_core_hit", "objective.destroy_weapon"])
+mode("economic", "mode.economic_domination", "economic", victory_kind="economy", economy_target=45, max_rounds=40,
+     objective_ids=["objective.claim_asteroid", "objective.research_tier2", "objective.hold_two_bodies"])
+mode("free", "mode.free_combat", "free", victory_kind="core", max_rounds=999, free_fire=True)
 
 # ============================================================ IA
 def ai(file, did, key, **kw):
@@ -488,9 +512,13 @@ mission("m04_storm_season", "mission.m04_storm_season", "m04", scenario_id="scen
         optional=True, reward_starting_metal=10)
 mission("m05_wandering_planetoid", "mission.m05_wandering_planetoid", "m05", scenario_id="scenario.duel.belt", mode_id="mode.duel.control",
         ai_archetype_id="faction.archetype.belligerent", ai_profile_id="ai.profile.veteran", match_seed=505,
-        requires_mission_ids=["mission.m03_sentinel_moon"])
+        requires_mission_ids=["mission.m03_sentinel_moon"], branch_group=sn("finale"), ending_key=sn("content.mission.m05.ending"))
+# Ramificação (CAMPANHA P2): depois da Lua sentinela, escolher a rota militar (m05) ou a comercial (m06).
+mission("m06_crystal_route", "mission.m06_crystal_route", "m06", scenario_id="scenario.duel.belt", mode_id="mode.economic_domination",
+        ai_archetype_id="faction.archetype.industrial", ai_profile_id="ai.profile.standard", match_seed=606,
+        requires_mission_ids=["mission.m03_sentinel_moon"], branch_group=sn("finale"), ending_key=sn("content.mission.m06.ending"))
 props = {"definition_id": sn("campaign.kharon_frontier"),
-         "mission_ids": psa("mission.m01_first_contact", "mission.m02_iron_belt", "mission.m03_sentinel_moon", "mission.m04_storm_season", "mission.m05_wandering_planetoid"),
+         "mission_ids": psa("mission.m01_first_contact", "mission.m02_iron_belt", "mission.m03_sentinel_moon", "mission.m04_storm_season", "mission.m05_wandering_planetoid", "mission.m06_crystal_route"),
          "intro_key": sn("content.campaign.kharon_frontier.intro"), "epilogue_key": sn("content.campaign.kharon_frontier.epilogue")}
 props.update(keys("campaign", "kharon_frontier"))
 write("campaign/kharon_frontier.tres", "CampaignDefinition", "campaign_definition.gd", props)

@@ -15,10 +15,11 @@ const EFFECT_EXPLOSIVE_DAMAGE_BONUS: StringName = &"combat.explosive_damage_bonu
 const EFFECT_STRUCTURE_ARMOR: StringName = &"defense.structure_armor_pct"
 const EFFECT_SHIP_SPEED: StringName = &"logistics.ship_speed_pct"
 const EFFECT_EXTRACTION_BONUS: StringName = &"logistics.extraction_bonus"
+const EFFECT_UNLOCK_SHIP: StringName = &"unlock.ship"
 const KNOWN_EFFECTS: Array[StringName] = [EFFECT_KINETIC_DAMAGE_BONUS, EFFECT_ENERGY_DAMAGE_BONUS,
 	EFFECT_SHIELD_MAX_BONUS, EFFECT_METAL_PER_MINE, EFFECT_ENERGY_PER_REACTOR, EFFECT_PREVIEW_HORIZON,
 	EFFECT_INTERCEPT_CHARGES, EFFECT_UNLOCK_STRUCTURE, EFFECT_EXPLOSIVE_DAMAGE_BONUS, EFFECT_STRUCTURE_ARMOR,
-	EFFECT_SHIP_SPEED, EFFECT_EXTRACTION_BONUS]
+	EFFECT_SHIP_SPEED, EFFECT_EXTRACTION_BONUS, EFFECT_UNLOCK_SHIP]
 const BRANCHES: Array[StringName] = [&"industry", &"energy", &"artillery", &"defense"]
 
 @export var branch: StringName = &"artillery"
@@ -51,6 +52,10 @@ func _validate_specific(r: ValidationResult, c: ContentCatalog, p: String) -> vo
 	if effect_kind == EFFECT_UNLOCK_STRUCTURE:
 		var s := c.structure(effect_target_id)
 		if s == null or s.required_technology_id != definition_id:
+			r.add_error(&"ERR_BROKEN_REFERENCE", p + ".effect_target_id", effect_target_id)
+	if effect_kind == EFFECT_UNLOCK_SHIP:
+		var sh := c.ship(effect_target_id)
+		if sh == null or sh.required_technology_id != definition_id:
 			r.add_error(&"ERR_BROKEN_REFERENCE", p + ".effect_target_id", effect_target_id)
 	if not String(required_structure_id).is_empty() and not c.has_definition_of(required_structure_id, StructureDefinition):
 		r.add_error(&"ERR_BROKEN_REFERENCE", p + ".required_structure_id", required_structure_id)

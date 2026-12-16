@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.orbital_defense_platform"
+name_key = &"content.structure.orbital_defense_platform.name"
+description_key = &"content.structure.orbital_defense_platform.desc"
+category = &"defense"
+metal_cost = 60
+energy_cost = 10
+crystal_cost = 6
+intercept_range_uw = 170.0
+intercept_charges_per_round = 2
+intercept_energy_cost = 5
+required_technology_id = &"technology.defense.interception_1"
+max_per_planet = 1
+build_rounds = 2
+integrity = 55

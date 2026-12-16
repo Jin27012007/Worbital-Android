@@ -8,6 +8,7 @@ extends RefCounted
 ## `archetypes`: índice de ordem do participante (int) -> definition_id de FactionArchetype.
 ## `options`: mode_id, arena_seed, ai_profile_id, bonus_metal, bonus_crystal, bonus_techs (aplicados ao humano),
 ## participants (2–5, humano incluso) e neutral_planets: partida customizada, sempre em arena gerada.
+## humans (1–2): multijogador local no mesmo aparelho (hotseat).
 static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: int, archetypes: Dictionary = {},
 		options: Dictionary = {}) -> MatchState:
 	var arena_seed := int(options.get("arena_seed", -1))
@@ -23,6 +24,7 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 	s.arena_seed = arena_seed
 	s.mode_id = StringName(options.get("mode_id", "mode.duel.classic"))
 	assert(catalog.mode(s.mode_id) != null, "modo inexistente")
+	s.ai_coalition = catalog.mode(s.mode_id).ai_coalition
 	s.root_seed = root_seed
 	s.turn_physics_ticks = scenario.turn_physics_ticks
 
@@ -103,6 +105,9 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 		var part := ParticipantState.new()
 		part.entity_id = s.allocate_entity_id()
 		part.participant_kind = setup.participant_kind
+		# Multijogador local (hotseat): os primeiros `humans` participantes são pessoas no mesmo aparelho.
+		if order > 0 and order < int(options.get("humans", 1)):
+			part.participant_kind = ParticipantState.KIND_HUMAN
 		part.faction_id = faction.entity_id
 		part.home_planet_id = planet.entity_id
 		part.turn_order_index = order
@@ -148,6 +153,7 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 		EconomyRules.recompute_derived(catalog, s, planet, scenario)
 		planet.combat.shield = planet.combat.shield_max
 		planet.combat.intercept_charges = EconomyRules.intercept_charges_for(catalog, planet)
+		planet.combat.decoy_charges = EconomyRules.decoy_charges_for(catalog, planet)
 		order += 1
 	# Corpos menores: luas orbitam planetas; asteroides e planetoides orbitam a estrela.
 	for bs in scenario.body_setups():

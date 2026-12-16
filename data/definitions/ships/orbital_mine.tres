@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ShipDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/ship_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"ship.orbital_mine"
+name_key = &"content.ship.orbital_mine.name"
+description_key = &"content.ship.orbital_mine.desc"
+role = &"mine"
+metal_cost = 20
+energy_cost = 5
+speed_uw_per_round = 400.0
+required_structure_id = &"structure.orbital_dock"
+required_technology_id = &"technology.defense.orbital_mines_1"
+max_active_per_owner = 2

@@ -13,10 +13,11 @@ const LAUNCH_SHIP: StringName = &"fleet.launch"
 const DIPLO_PROPOSE: StringName = &"diplomacy.propose"
 const DIPLO_RESPOND: StringName = &"diplomacy.respond"
 const DIPLO_DECLARE_WAR: StringName = &"diplomacy.declare_war"
+const RESEARCH_PAUSE: StringName = &"research.toggle_pause"
 const KNOWN_TYPES: Array[StringName] = [FIRE, REPAIR, BUILD, RESEARCH, PASS, RECYCLE, SURRENDER, LAUNCH_SHIP,
-	DIPLO_PROPOSE, DIPLO_RESPOND, DIPLO_DECLARE_WAR]
+	DIPLO_PROPOSE, DIPLO_RESPOND, DIPLO_DECLARE_WAR, RESEARCH_PAUSE]
 ## Ações livres (SISTEMA_DE_COMBATE §3.3 / DIPLOMACIA P0): não consomem a ação principal nem avançam o tempo.
-const FREE_TYPES: Array[StringName] = [DIPLO_PROPOSE, DIPLO_RESPOND, DIPLO_DECLARE_WAR]
+const FREE_TYPES: Array[StringName] = [DIPLO_PROPOSE, DIPLO_RESPOND, DIPLO_DECLARE_WAR, RESEARCH_PAUSE]
 
 
 func is_free_action() -> bool:

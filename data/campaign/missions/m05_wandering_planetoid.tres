@@ -16,3 +16,5 @@ ai_archetype_id = &"faction.archetype.belligerent"
 ai_profile_id = &"ai.profile.veteran"
 match_seed = 505
 requires_mission_ids = PackedStringArray("mission.m03_sentinel_moon")
+branch_group = &"finale"
+ending_key = &"content.mission.m05.ending"

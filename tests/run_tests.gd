@@ -13,6 +13,7 @@ const SUITES: Array[String] = [
 	"res://tests/unit/test_campaign.gd",
 	"res://tests/unit/test_multi_arena.gd",
 	"res://tests/unit/test_new_arsenal.gd",
+	"res://tests/unit/test_doc_systems.gd",
 ]
 
 
@@ -25,7 +26,13 @@ func _init() -> void:
 		print("CATÁLOGO INVÁLIDO:\n" + cres.describe())
 		quit(2)
 		return
+	# Filtro opcional: -- <trecho do nome da suíte>
+	var only := ""
+	if not OS.get_cmdline_user_args().is_empty():
+		only = OS.get_cmdline_user_args()[0]
 	for path in SUITES:
+		if not only.is_empty() and not path.contains(only):
+			continue
 		var suite: TestCase = load(path).new()
 		suite.catalog = catalog
 		var methods := []
