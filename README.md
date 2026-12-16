@@ -21,7 +21,7 @@ Jogo original de estratégia espacial e artilharia orbital, planejado para Andro
   - Escaramuça customizável: 1 a 4 inimigos (todos contra todos) e até 7 planetas, com planetas neutros.
   - Arena procedural determinística por seed e campanha de 6 missões com escolha de rota e finais alternativos.
   - IA por utilidade com percepção de ameaças e 3 dificuldades.
-  - Save versionado (v3) com SHA-256 e backup; 135 testes automatizados headless.
+  - Save versionado (v3) com SHA-256 e backup; 139 testes automatizados headless.
   - Simulador de balanceamento IA × IA em lote (`tests/tools/balance.gd`).
   - Detalhes e decisões em [Implementação da Fatia Vertical](docs/IMPLEMENTACAO_FATIA_VERTICAL.md) (§9: balanceamento desta iteração; §10: partida customizada; §10.4: progressão, câmera lenta e sistemas novos; §10.5: fragatas, interceptadores, alianças e armas gravitacionais; §11.1: o que falta do planejamento).
 - **Ainda não validado:** execução em aparelho Android real (a exportação exige SDK e templates instalados localmente) e balanceamento com pessoas (as simulações IA × IA estão em §9).

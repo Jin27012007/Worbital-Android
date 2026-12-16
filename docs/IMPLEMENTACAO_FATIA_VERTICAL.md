@@ -530,6 +530,56 @@ Os saves antigos continuam válidos, porque os campos novos (pausa, prateleira d
 
 As massas novas (poços e lentes) passam pelo mesmo simulador das anomalias, então prévia, IA e resolução enxergam o mesmo desvio, e um save carregado reconstrói tudo. Testes novos: `tests/unit/test_fleet_alliance_gravity.gd` (9).
 
+## 10.6 Balanceamento por simulação (IA × IA, 2 a 4 participantes)
+
+Duas ferramentas headless, ambas com resultado determinístico por semente:
+
+- `tests/tools/balance.gd`: duelos clássicos arquétipo × arquétipo (matriz 6×6, 36 partidas).
+- `tests/tools/balance_multi.gd`: FFA de 3 e 4 participantes (arena procedural, 40 rodadas), sobrevivência (3, 18 rodadas) e combate livre (duelo, limite técnico de 60 rodadas). Grava por participante disparos, acertos, dano, armas, naves, estruturas, tecnologias e eliminação, e por partida alianças, rupturas e motivo do fim. O resumo sai com `python3 tools/analyze_balance_multi.py saida*.jsonl`.
+
+Uso: `godot --headless --path . -s res://tests/tools/balance_multi.gd -- saida.jsonl <shard> <shards> <sementes> [ffa|survival|free|all]`. Com 4 processos em paralelo, 24 partidas levam cerca de 25 min.
+
+**O que as simulações mostraram e o que foi corrigido**
+
+| Problema encontrado | Causa | Correção |
+|---|---|---|
+| Rodadas congeladas no FFA de 4 (161 turnos em 16 rodadas) | Eliminado o último da ordem de turno, a vez voltava ao primeiro sem fechar a rodada | `_end_turn` pula os eliminados e fecha a rodada ao passar do fim (teste de regressão) |
+| Pesquisa parada: 1 a 2 tecnologias por partida | Com uma arma pronta, "disparar" sempre valia mais que "iniciar pesquisa"; os Dados batiam no teto de 200 sem uso | Laboratório parado com 16+ Dados acumulados passa a valer mais que um disparo comum; segundo laboratório entre as rodadas 8 e 22 se o núcleo estiver saudável |
+| Pesquisa sem fim por falta de Cristal (laser e plasma travados) | A IA não tinha renda de Cristal | Mina e depois refinaria ganham prioridade sem renda de Cristal; troca de Energia excedente por Cristal; pesquisa sem custo de Cristal não espera a arma pendente |
+| Pesquisa que não vira poder | Os 6 slots enchiam (laboratório ×2, mina, refinaria e duas armas básicas) | **Renovação**: com slots cheios, a IA recicla a arma mais fraca, o laboratório extra (depois da rodada 20) ou um reator sobrando, mas só se a substituta passar no validador e estiver paga. Sem essa checagem havia um laço de reciclar e reconstruir (teste de regressão) |
+| 0 fragatas, corvetas e interceptadores | Cascos fora da ordem de pesquisa dos arquétipos; sem doca; lançamento valia menos que um disparo | Industrial e logístico pesquisam corveta e fragata, o energético segue para Gravítica e Singularidades, o fortificado para os interceptadores; a doca é priorizada com o casco pesquisado; fragata, corveta e interceptador competem com o disparo |
+| Arma nova pior que a velha | A comparação usava o dano bruto: o morteiro (34 de dano, 3° de dispersão) substituía o canhão (25, 1°) | Comparação por **dano esperado** = salva ÷ (0,75 + 0,25 × dispersão) |
+| Fortificado com 92% de vitórias no duelo | O antiaéreo inicial derrubava quase todo foguete; a IA seguia disparando foguetes | Contra alvo com antiaéreo ou patrulha, foguetes e mísseis valem 60%: a IA prefere balístico ou laser |
+| Energético com 8% de vitórias | Sem Metal para disparar e sem Cristal para o laser (8; sobravam 6 depois da pesquisa) | **Conjunto de laser pulsado: 8 → 5 de Cristal**. O laser não gasta Metal por disparo, que é a identidade do arquétipo |
+| Vitória por aliança em 8 de 8 FFAs de 3 | Toda proposta era aceita, e ninguém rompia | A IA só propõe aliança se o líder tiver 20% + 15 pontos de vantagem, e rompe quando o aliado passa a liderar por 35% + 30 |
+| Árvore funda demais para ~30 rodadas | — | Teto de Dados por rodada por tier: 6, 8, 10 e 12 |
+| Sobrevivência fácil demais depois das mudanças (humano sobreviveu 6 de 6) | A coalizão também passou a investir em pesquisa e renovação | Na sobrevivência, a coalizão não renova slots, não faz o segundo laboratório e não prioriza pesquisa sobre o disparo |
+
+**Antes e depois** (mesmas sementes):
+
+| Métrica | Antes | Depois |
+|---|---|---|
+| FFA 3p: fim por aliança | 8/8 | 4/6 a 6/6 conforme o lote (com 3 participantes, dois contra um é o desfecho natural; o terceiro só escapa quando a aliança se rompe) |
+| Tecnologias por participante e partida (FFA) | 1,6–2,2 | 4–7 |
+| Fragatas lançadas (FFA 3p, 6 partidas) | 0 | 14, com 34 ataques de cerco |
+| Armas além de canhão e foguete | quase nenhuma | morteiro, enxame, plasma, PEM e torpedo gravitacional |
+| FFA 4p sem fim | 2/8 | 0 |
+| Duelo clássico: faixa de vitórias por arquétipo | 33–75% | 33–67% (fortificado e beligerante a 50%, energético a 33%, industrial a 67%) |
+| Duelo clássico: interceptações | 82 | 14 |
+| Duelo clássico: duração média | 21 rodadas | 33 (a progressão traz escudo, reparo e armas melhores; 13 de 36 vão ao desempate no limite de 40) |
+| Sobrevivência: humano sobrevive | 3/8 | 3/6 |
+
+Testes novos: `tests/unit/test_ai_balance.gd` (renovação válida, sem laço, laboratório ocioso) e o fechamento de rodada em `test_fleet_alliance_gravity.gd`.
+
+**O que continua desequilibrado ou sem uso** (próximas rodadas de ajuste):
+
+- Interceptadores quase não aparecem: a IA só os lança contra naves hostis e o caminho Rastreamento → Interceptação → Ala é longo.
+- Poço de singularidade, canhão repulsor e lente gravitacional raramente chegam a ser construídos em partidas de 30 a 40 rodadas (são o topo da árvore). Torpedo gravitacional aparece.
+- No combate livre, sem limite de rodadas, 2 a 3 de 6 duelos passam de 60 rodadas com os dois núcleos de pé. O enxame de micromísseis (muitos projéteis, interceptável) é escolhido como "melhor" arma e rende pouco contra antiaéreo.
+- FFA: a vitória por aliança ainda domina. Uma regra de jogo, como um limite de rodadas de aliança ou vitória conjunta só com pontuação próxima, resolveria melhor que mais ajuste na IA.
+- Duelo clássico: o segundo a jogar venceu 23 de 36 neste lote (no anterior, 16 de 36). Pode ser ruído de amostra; vale repetir com mais sementes.
+- As simulações medem IA contra IA. Os números de dificuldade para pessoas ainda precisam de testes com jogadores.
+
 ## 11. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).
