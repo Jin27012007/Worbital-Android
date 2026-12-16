@@ -75,6 +75,8 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 		enemy_planets.append(enemy.entity_id)
 	var energy := planet.wallet.get_balance(EconomyRules.ENERGY)
 	var metal := planet.wallet.get_balance(EconomyRules.METAL)
+	var crystal := planet.wallet.get_balance(EconomyRules.CRYSTAL)
+	var crystal_income := int(EconomyRules.production_for(catalog, state, planet, session.scenario).get(EconomyRules.CRYSTAL, 0))
 	var under_pressure := planet.combat.last_damaged_round >= state.round_number - 2
 	var candidates: Array[Candidate] = []
 	var mode := session.mode
@@ -169,6 +171,15 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 				candidates.append(Candidate.new(GameCommand.RECYCLE, {"planet_id": String(planet.entity_id), "structure_id": String(st.entity_id)},
 					profile.weight_build * 0.9, "limpar destroços no slot %d" % st.slot_index))
 				break
+	# --- Renovação: com os slots cheios, a pesquisa só vira poder trocando a arma mais fraca (ou o laboratório
+	# extra, já no fim da partida) pela arma nova ou pela doca de um casco já pesquisado.
+	# (Em duelo há dano quase toda rodada: o critério é a saúde do núcleo, não a pressão.)
+	if planet.free_slot_index() < 0 and state.round_number > OPENING_ROUNDS + 4 \
+			and float(planet.combat.core) >= 0.5 * float(planet.combat.core_max):
+		var renew := _renovation(session, planet, best_owned_damage, owned_classes)
+		if not renew.is_empty():
+			candidates.append(Candidate.new(GameCommand.RECYCLE, {"planet_id": String(planet.entity_id), "structure_id": String(renew[0])},
+				profile.weight_fire_hit * 1.35, "reciclar %s para abrir espaço a %s" % [renew[1], renew[2]]))
 	# --- Naves: extrator para o melhor corpo livre; sonda sobre o adversário sem defesa.
 	if planet.has_structure(&"structure.orbital_dock"):
 		var best_body: MinorBodyState = null
@@ -203,7 +214,7 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 		if not truce and EconomyRules.intercept_charges_for(catalog, enemy) == 0:
 			candidates.append(Candidate.new(GameCommand.LAUNCH_SHIP, {"planet_id": String(planet.entity_id),
 				"ship_definition_id": "ship.corvette", "target_body_id": String(enemy.entity_id)},
-				profile.weight_fire_hit * 0.55, "corveta contra planeta sem antiaéreo"))
+				profile.weight_fire_hit * 1.0, "corveta contra planeta sem antiaéreo"))
 		for s in state.ships:
 			if s.owner_participant_id == participant_id or state.get_minor_body(s.target_body_id) == null:
 				continue
@@ -218,7 +229,7 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 			var charges := EconomyRules.intercept_charges_for(catalog, enemy) + session.patrol_count(enemy)
 			candidates.append(Candidate.new(GameCommand.LAUNCH_SHIP, {"planet_id": String(planet.entity_id),
 				"ship_definition_id": "ship.frigate", "target_body_id": String(enemy.entity_id)},
-				profile.weight_fire_hit * (0.85 if charges <= 1 else 0.5), "fragata em cerco"))
+				profile.weight_fire_hit * (1.3 if charges <= 1 else 0.8), "fragata em cerco"))
 		var hostile_ships := 0
 		for s in state.ships:
 			if s.target_body_id == planet.entity_id and s.owner_participant_id != participant_id \
@@ -227,7 +238,7 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 		if hostile_ships > 0 or interceptable_threats > 0:
 			candidates.append(Candidate.new(GameCommand.LAUNCH_SHIP, {"planet_id": String(planet.entity_id),
 				"ship_definition_id": "ship.interceptor", "target_body_id": String(planet.entity_id)},
-				profile.weight_fire_hit * (0.95 if hostile_ships > 0 else 0.5), "interceptador em patrulha"))
+				profile.weight_fire_hit * (1.3 if hostile_ships > 0 else 0.6), "interceptador em patrulha"))
 		if me.intel_until_round < state.round_number and EconomyRules.intercept_charges_for(catalog, enemy) == 0:
 			candidates.append(Candidate.new(GameCommand.LAUNCH_SHIP, {"planet_id": String(planet.entity_id),
 				"ship_definition_id": "ship.probe", "target_body_id": String(enemy.entity_id)},
@@ -241,7 +252,7 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 		if archetype != null:
 			for sid in archetype.ai_build_bias:
 				order.append(StringName(sid))
-		for sid in [&"structure.weapon.kinetic_battery", &"structure.basic_mine", &"structure.basic_reactor", &"structure.basic_laboratory"]:
+		for sid in [&"structure.weapon.kinetic_battery", &"structure.basic_mine", &"structure.basic_reactor", &"structure.basic_laboratory", &"structure.refinery"]:
 			if not order.has(sid):
 				order.append(sid)
 		# Escada de armas: qualquer arma já liberada pela pesquisa entra na lista (as mais fortes primeiro).
@@ -265,6 +276,10 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 			order.push_front(&"structure.point_defense")
 		if not state.minor_bodies.is_empty() and not order.has(&"structure.orbital_dock"):
 			order.insert(mini(2, order.size()), &"structure.orbital_dock")
+		# Casco de combate já pesquisado e sem doca: a doca vira prioridade (senão a pesquisa é desperdiçada).
+		if not planet.has_structure(&"structure.orbital_dock") and _has_combat_hull(planet):
+			order.erase(&"structure.orbital_dock")
+			order.insert(mini(1, order.size()), &"structure.orbital_dock")
 		var rank := 0
 		for sid in order:
 			var sdef := catalog.structure(sid)
@@ -276,6 +291,7 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 				continue
 			var w := 1.0 - 0.07 * float(rank - 1)
 			var why := "construir %s" % sid
+			var priority := false  # pesquisa convertida em poder: precisa vencer um disparo comum
 			if sdef.is_weapon():
 				var owned := state.weapons_of_planet(planet.entity_id).size()
 				# Arma nova = mais dano, ou uma classe que ainda não tem (energia, míssil...): diversifica o arsenal.
@@ -287,14 +303,24 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 				elif upgrade and owned < MAX_WEAPON_STRUCTURES and state.round_number > OPENING_ROUNDS:
 					if not String(sdef.required_technology_id).is_empty() and planet.research.has_completed(sdef.required_technology_id):
 						pending_upgrade = true
-					w = 2.5 + 0.1 * float(owned == 1)
+					# Entre duas novas, a de salva maior (senão a recém-reciclada voltaria por ser "classe nova").
+					w = 2.5 + 0.1 * float(owned == 1) + 0.006 * float(catalog.weapon(sdef.grants_weapon_id).salvo_damage())
 					why = "nova arma liberada pela pesquisa: construir %s" % sid
+					priority = true
 				elif owned >= 2:
 					w *= 0.3
 			elif planet.count_structure(sid) > 0:
 				w *= 0.35  # diversificar antes de repetir
 			if sid == &"structure.basic_reactor" and energy < 25:
 				w += 0.3
+			# Cristal: sem renda, pesquisa e armas avançadas travam; a refinaria (exige mina) destrava.
+			if crystal_income <= 0 and crystal < 20 and state.round_number > OPENING_ROUNDS:
+				if sid == &"structure.refinery":
+					w += 2.2
+					why = "refinaria: sem renda de Cristal"
+				elif sid == &"structure.basic_mine" and not planet.has_structure(&"structure.basic_mine"):
+					w += 1.9
+					why = "mina para liberar a refinaria"
 			if sid == &"structure.basic_mine" and metal < 40:
 				w += 0.3
 			if sdef.category == StructureDefinition.CATEGORY_DEFENSE and under_pressure:
@@ -303,19 +329,29 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 				w += 0.8
 			if sid == &"structure.orbital_dock" and (control_mode or points_mode):
 				w += 0.9
+			if sid == &"structure.orbital_dock" and _has_combat_hull(planet) and state.round_number > OPENING_ROUNDS:
+				w += 1.6
+				why = "doca para o casco pesquisado"
+				priority = true
 			if sdef.category == StructureDefinition.CATEGORY_RESEARCH and state.round_number > 15:
 				w *= 0.3
 			# Progressão: sem laboratório não há Dados nem pesquisa; armado, o primeiro laboratório vem cedo.
 			if sid == &"structure.basic_laboratory" and has_weapon and planet.count_structure(sid) == 0 and state.round_number <= 15:
 				w += 0.9
 				why = "laboratório para pesquisar armas novas"
+			# Meio de partida estável: um segundo laboratório dobra os Dados (as árvores tier 3–4 ficam alcançáveis).
+			elif sid == &"structure.basic_laboratory" and planet.count_structure(sid) == 1 and state.round_number >= 8 \
+					and state.round_number <= 22 and core_frac >= 0.55 and not under_pressure:
+				w = maxf(w, profile.weight_build * 1.15)
+				why = "segundo laboratório"
 
 			# Abertura: nas primeiras rodadas, sem pressão, investir rende mais que um disparo isolado.
 			if state.round_number <= OPENING_ROUNDS and not under_pressure:
 				w *= 3.0
 				why += " (abertura)"
 			candidates.append(Candidate.new(GameCommand.BUILD, {"planet_id": String(planet.entity_id),
-				"structure_definition_id": String(sid), "slot_id": slot}, profile.weight_build * w, why))
+				"structure_definition_id": String(sid), "slot_id": slot},
+				maxf(profile.weight_build * w, profile.weight_fire_hit * 1.15 + profile.weight_build * w * 0.25) if priority else profile.weight_build * w, why))
 
 	# --- Pesquisa: ordem do arquétipo; sob pressão, defesa primeiro.
 	if String(planet.research.active_technology_id).is_empty():
@@ -336,13 +372,21 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 				u += 6.0
 			# Sem projeto ativo, começar um rende por muitas rodadas (o progresso é automático).
 			# Em duelo há dano quase toda rodada, então o critério é a saúde do núcleo, não a pressão.
-			if state.round_number >= 3 and core_frac >= 0.45 and not pending_upgrade:
+			if state.round_number >= 3 and core_frac >= 0.45 and (not pending_upgrade or tdef.crystal_start_cost == 0):
 				u = maxf(u, profile.weight_fire_hit * 1.05 * bonus)
+				# Laboratório ocioso acumulando Dados (teto de armazenagem): cada rodada parada é pesquisa perdida,
+				# então iniciar o projeto passa a valer mais que um disparo comum.
+				var banked := planet.wallet.get_balance(EconomyRules.SCIENCE)
+				if banked >= 16:
+					u = maxf(u, profile.weight_fire_hit * (1.05 + minf(float(banked) / 80.0, 0.6)) * bonus)
 			# Progressão: depois da abertura, tecnologias que liberam uma arma nova valem mais.
 			if tdef.effect_kind == &"unlock.structure" and state.round_number > OPENING_ROUNDS:
 				var unlock := catalog.structure(tdef.effect_target_id)
 				if unlock != null and unlock.is_weapon():
 					u *= 1.3
+			# Frota: a partir do meio da partida, cascos novos também abrem opções de ataque/defesa.
+			if tdef.effect_kind == &"unlock.ship" and state.round_number > OPENING_ROUNDS + 4:
+				u *= 1.2
 			candidates.append(Candidate.new(GameCommand.RESEARCH, {"planet_id": String(planet.entity_id),
 				"technology_id": String(tid)}, u, "pesquisar %s" % tid))
 			bonus *= 0.9
@@ -385,9 +429,19 @@ static func decide_free(session: MatchSession, participant_id: StringName) -> Di
 		var accept_ally := proposer != null and leader != null and (leader.entity_id != proposer.entity_id or leader.entity_id == participant_id)
 		return {"command_type": GameCommand.DIPLO_RESPOND, "payload": {"accept": accept_ally},
 			"reason": "aceitar aliança contra o líder" if accept_ally else "recusar aliança com o líder do placar"}
+	# Aliado disparou no placar e ainda há outro inimigo: rompe antes que ele vença sozinho.
+	for ally_id in d.allies_of(participant_id):
+		var ally := state.get_participant(ally_id)
+		var me_part := state.get_participant(participant_id)
+		if ally != null and not ally.is_eliminated and state.enemies_of(participant_id).size() >= 1 \
+				and ally.score_total() > int(me_part.score_total() * 1.35) + 30:
+			var brk := {"to_participant_id": String(ally_id)}
+			if session.check_command(GameCommand.create(state, participant_id, GameCommand.DIPLO_DECLARE_WAR, brk, &"ai_probe")) == &"":
+				return {"command_type": GameCommand.DIPLO_DECLARE_WAR, "payload": brk, "reason": "romper aliança: o aliado virou o líder"}
 	if state.is_multi() and not state.ai_coalition and state.round_number >= 4 and d.allies_of(participant_id).is_empty():
 		var leader := _score_leader(state, &"")
-		if leader != null and leader.entity_id != participant_id:
+		var me_score := state.get_participant(participant_id).score_total()
+		if leader != null and leader.entity_id != participant_id and leader.score_total() > int(me_score * 1.2) + 15:
 			var partner: ParticipantState = null
 			for other in state.others_alive(participant_id):
 				if other.entity_id == leader.entity_id:
@@ -409,6 +463,12 @@ static func decide_free(session: MatchSession, participant_id: StringName) -> Di
 			"get_resource": String(EconomyRules.CRYSTAL), "get_amount": 10}
 		if session.check_command(GameCommand.create(state, participant_id, GameCommand.DIPLO_PROPOSE, trade, &"ai_probe")) == &"":
 			return {"command_type": GameCommand.DIPLO_PROPOSE, "payload": trade, "reason": "trocar Metal excedente por Cristal"}
+	if not d.has_pending() and state.round_number >= d.next_trade_round and mywallet.get_balance(EconomyRules.ENERGY) > 150 \
+			and mywallet.get_balance(EconomyRules.CRYSTAL) < 8:
+		var etrade := {"kind": "trade", "give_resource": String(EconomyRules.ENERGY), "give_amount": 40,
+			"get_resource": String(EconomyRules.CRYSTAL), "get_amount": 10}
+		if session.check_command(GameCommand.create(state, participant_id, GameCommand.DIPLO_PROPOSE, etrade, &"ai_probe")) == &"":
+			return {"command_type": GameCommand.DIPLO_PROPOSE, "payload": etrade, "reason": "trocar Energia excedente por Cristal"}
 	var me := state.get_participant(participant_id)
 	var mine := state.get_planet(me.home_planet_id).combat
 	var theirs := state.get_planet(state.opponent_of(participant_id).home_planet_id).combat
@@ -642,3 +702,76 @@ static func estimate_beyond_horizon(session: MatchSession, traj: TrajectoryResul
 		p += v * dt
 		k += STEP
 	return [best, best_k]
+
+
+## Já tem pesquisado um casco que precisa de doca orbital (corveta, fragata, interceptador).
+static func _has_combat_hull(planet: PlanetState) -> bool:
+	for tid in [&"technology.industry.corvette_hull_1", &"technology.industry.frigate_hull_1", &"technology.defense.interceptor_wing_1"]:
+		if planet.research.has_completed(tid):
+			return true
+	return false
+
+
+## Troca que vale a pena com os slots cheios: [id da estrutura a reciclar, o que ela é, o que entra no lugar],
+## ou vazio. Só propõe quando a substituta já está liberada e paga, para não abrir um buraco à toa.
+static func _renovation(session: MatchSession, planet: PlanetState, best_owned_damage: int, owned_classes: Dictionary) -> Array:
+	var catalog := session.catalog
+	var state := session.state
+	var want: StringName = &""
+	var want_damage := 0
+	for sid in catalog.ids_of(StructureDefinition):
+		var udef := catalog.structure(sid)
+		if not udef.is_weapon() or planet.count_structure(sid) > 0:
+			continue
+		if not String(udef.exclusive_archetype_id).is_empty() or String(udef.required_technology_id).is_empty() \
+				or not planet.research.has_completed(udef.required_technology_id):
+			continue
+		var wdef := catalog.weapon(udef.grants_weapon_id)
+		if wdef.salvo_damage() <= best_owned_damage and owned_classes.has(wdef.weapon_class):
+			continue
+		if not planet.wallet.can_afford(EconomyRules.structure_costs(catalog, state, planet, udef)):
+			continue
+		if wdef.salvo_damage() > want_damage:
+			want = sid
+			want_damage = wdef.salvo_damage()
+	if want == &"" and not planet.has_structure(&"structure.orbital_dock") and _has_combat_hull(planet):
+		var dock := catalog.structure(&"structure.orbital_dock")
+		if dock != null and planet.wallet.can_afford(EconomyRules.structure_costs(catalog, state, planet, dock)):
+			want = &"structure.orbital_dock"
+	# Sem renda de Cristal e com mina: a refinaria destrava pesquisa e armas avançadas.
+	var crystal_starved := want == &"" and not planet.has_structure(&"structure.refinery") and planet.has_structure(&"structure.basic_mine") \
+			and int(EconomyRules.production_for(catalog, state, planet, session.scenario).get(EconomyRules.CRYSTAL, 0)) <= 0 \
+			and planet.wallet.get_balance(EconomyRules.CRYSTAL) < 10
+	if crystal_starved:
+		var refinery := catalog.structure(&"structure.refinery")
+		if refinery != null and planet.wallet.can_afford(EconomyRules.structure_costs(catalog, state, planet, refinery)):
+			want = &"structure.refinery"
+	if want == &"":
+		return []
+	# Vítima: laboratório extra depois da rodada 20 (ou para a refinaria); um reator sobrando, se a Energia
+	# está no teto; senão a arma de menor salva (com ao menos 2 armas).
+	var victim: StructureState = null
+	if want == &"structure.refinery" and planet.wallet.get_balance(EconomyRules.ENERGY) >= 150:
+		for st in planet.structures:
+			if st.definition_id == &"structure.basic_reactor" and st.is_complete() and not st.is_destroyed():
+				victim = st
+	if victim == null and (state.round_number > 20 or want == &"structure.refinery") \
+			and planet.count_structure(&"structure.basic_laboratory") > 1:
+		for st in planet.structures:
+			if st.definition_id == &"structure.basic_laboratory" and st.is_complete() and not st.is_destroyed():
+				victim = st
+	if victim == null and state.weapons_of_planet(planet.entity_id).size() >= 2:
+		var worst := 1 << 30
+		for w in state.weapons_of_planet(planet.entity_id):
+			var st := planet.get_structure(w.structure_id)
+			if st == null or not st.is_complete() or not catalog.structure(st.definition_id).recyclable:
+				continue
+			var dmg := catalog.weapon(w.definition_id).salvo_damage()
+			if want.begins_with("structure.weapon.") and dmg * 5 > want_damage * 4:
+				continue  # a nova precisa ser ao menos 25% mais forte que a substituída
+			if dmg < worst:
+				worst = dmg
+				victim = st
+	if victim == null or not catalog.structure(victim.definition_id).recyclable:
+		return []
+	return [victim.entity_id, String(victim.definition_id), String(want)]

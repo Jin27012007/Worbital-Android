@@ -14,4 +14,4 @@ energy_start_cost = 8
 prerequisites = PackedStringArray("technology.defense.tracking_1")
 effect_kind = &"defense.intercept_charges_bonus"
 effect_value = 1
-max_data_per_round = 6
+max_data_per_round = 8

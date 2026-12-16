@@ -14,4 +14,4 @@ energy_start_cost = 8
 prerequisites = PackedStringArray("technology.ballistics.kinetic_artillery_1")
 effect_kind = &"unlock.structure"
 effect_target_id = &"structure.weapon.fragmentation_battery"
-max_data_per_round = 6
+max_data_per_round = 8

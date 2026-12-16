@@ -21,6 +21,6 @@ limitation_key = &"content.archetype.industrial.limitation"
 playstyle_key = &"content.archetype.industrial.style"
 counterplay_key = &"content.archetype.industrial.counter"
 ai_build_bias = PackedStringArray("structure.weapon.kinetic_battery", "structure.basic_mine", "structure.exclusive.manufacturing_complex", "structure.orbital_dock", "structure.workshop", "structure.weapon.heavy_cannon_battery", "structure.weapon.mortar_emplacement")
-ai_research_bias = PackedStringArray("technology.industry.precision_metallurgy_1", "technology.ballistics.kinetic_artillery_1", "technology.industry.orbital_logistics_1")
+ai_research_bias = PackedStringArray("technology.industry.precision_metallurgy_1", "technology.ballistics.kinetic_artillery_1", "technology.industry.orbital_logistics_1", "technology.industry.corvette_hull_1", "technology.industry.frigate_hull_1")
 name_key = &"content.archetype.industrial.name"
 description_key = &"content.archetype.industrial.desc"

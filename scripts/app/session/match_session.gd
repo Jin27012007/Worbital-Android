@@ -1236,7 +1236,11 @@ func _end_turn() -> void:
 		d.pending_to = &""
 		d.pending_terms = {}
 	_emit(&"turn.ended", ending.entity_id, &"", {})
+	# Pula eliminados antes de decidir se a rodada fecha: se o último da ordem saiu, a rodada
+	# precisa fechar ao passar por ele (senão a vez volta ao primeiro e a rodada nunca termina).
 	var next := state.active_participant_index + 1
+	while next < state.participants.size() and state.participants[next].is_eliminated:
+		next += 1
 	if next >= state.participants.size():
 		_round_upkeep()
 		state.state_revision += 1

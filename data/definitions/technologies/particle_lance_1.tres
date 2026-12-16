@@ -15,4 +15,4 @@ crystal_start_cost = 5
 prerequisites = PackedStringArray("technology.energy.pulse_laser_1")
 effect_kind = &"unlock.structure"
 effect_target_id = &"structure.weapon.particle_lance_array"
-max_data_per_round = 6
+max_data_per_round = 10

@@ -310,7 +310,8 @@ ship("interceptor", "ship.interceptor", "interceptor", role="interceptor", metal
 
 # ============================================================ Tecnologias
 def tech(file, did, key, **kw):
-    kw.setdefault("max_data_per_round", 6)
+    # Teto de gasto de Dados por rodada cresce com o nível: a árvore inteira cabe numa partida longa.
+    kw.setdefault("max_data_per_round", {1: 6, 2: 8, 3: 10, 4: 12}[kw.get("tier", 1)])
     definition("definitions/technologies/%s.tres" % file, "TechnologyDefinition", "technology_definition.gd", did, "technology", key, **kw)
 
 
@@ -358,12 +359,12 @@ arch("industrial", "faction.archetype.industrial", "industrial", (1.0, 0.68, 0.3
      {"production.metal_pct": 20, "recycle.refund_pct": 10, "cost.advanced_weapon_metal_pct": 10},
      "structure.exclusive.manufacturing_complex", ["technology.industry.precision_metallurgy_1"], ["structure.basic_mine"],
      ["structure.weapon.kinetic_battery", "structure.basic_mine", "structure.exclusive.manufacturing_complex", "structure.orbital_dock", "structure.workshop", "structure.weapon.heavy_cannon_battery", "structure.weapon.mortar_emplacement"],
-     ["technology.industry.precision_metallurgy_1", "technology.ballistics.kinetic_artillery_1", "technology.industry.orbital_logistics_1"])
+     ["technology.industry.precision_metallurgy_1", "technology.ballistics.kinetic_artillery_1", "technology.industry.orbital_logistics_1", "technology.industry.corvette_hull_1", "technology.industry.frigate_hull_1"])
 arch("energetic", "faction.archetype.energetic", "energetic", (1.0, 0.9, 0.35, 1), False,
      {"production.energy_pct": 15, "cost.active_energy_pct": -5, "defense.reactor_damage_pct": 25},
      "structure.exclusive.capacitor_bank", ["technology.energy.high_density_reactors_1", "technology.energy.pulse_laser_1"], ["structure.basic_reactor"],
      ["structure.weapon.kinetic_battery", "structure.basic_laboratory", "structure.basic_mine", "structure.refinery", "structure.weapon.pulse_laser_array", "structure.exclusive.capacitor_bank", "structure.weapon.plasma_projector"],
-     ["technology.energy.high_density_reactors_1", "technology.energy.pulse_laser_1", "technology.defense.shield_harmonics_1", "technology.energy.plasma_containment_1"])
+     ["technology.energy.high_density_reactors_1", "technology.energy.pulse_laser_1", "technology.defense.shield_harmonics_1", "technology.energy.plasma_containment_1", "technology.defense.structural_armor_1", "technology.energy.gravitic_1", "technology.energy.singularity_1"])
 arch("belligerent", "faction.archetype.belligerent", "belligerent", (1.0, 0.45, 0.35, 1), True,
      {"cost.fire_metal_pct": -15, "combat.dispersion_pct": -20, "production.metal_pct": -10, "cost.economic_metal_pct": 5},
      "structure.exclusive.campaign_arsenal", ["technology.ballistics.kinetic_artillery_1", "technology.artillery.guidance_1"], ["structure.weapon.kinetic_battery"],
@@ -373,7 +374,7 @@ arch("fortified", "faction.archetype.fortified", "fortified", (0.45, 0.85, 1.0, 
      {"defense.shield_absorb_pct": 5, "defense.repair_pct": 5, "cost.weapon_metal_pct": 10},
      "structure.exclusive.defense_bastion", ["technology.defense.shield_harmonics_1", "technology.defense.interception_1"], ["structure.point_defense"],
      ["structure.weapon.kinetic_battery", "structure.basic_mine", "structure.workshop", "structure.refinery", "structure.shield_generator", "structure.exclusive.defense_bastion", "structure.weapon.fragmentation_battery"],
-     ["technology.defense.shield_harmonics_1", "technology.defense.structural_armor_1", "technology.ballistics.kinetic_artillery_1", "technology.artillery.fragmentation_1"])
+     ["technology.defense.shield_harmonics_1", "technology.defense.structural_armor_1", "technology.ballistics.kinetic_artillery_1", "technology.artillery.fragmentation_1", "technology.defense.interceptor_wing_1"])
 arch("scientific", "faction.archetype.scientific", "scientific", (0.65, 0.55, 1.0, 1), False,
      {"production.science_pct": 20, "research.tier1_data_cost_pct": -10, "cost.research_metal_pct": 10, "cost.defense_metal_pct": 5},
      "structure.exclusive.tactical_observatory", ["technology.defense.tracking_1"], ["structure.basic_laboratory"],
@@ -383,7 +384,7 @@ arch("logistics", "faction.archetype.logistics", "logistics", (0.5, 1.0, 0.6, 1)
      {"storage.capacity_pct": 20, "recycle.refund_pct": 5, "logistics.ship_speed_pct": 20},
      "structure.exclusive.logistics_center", ["technology.industry.orbital_logistics_1"], ["structure.weapon.kinetic_battery"],
      ["structure.basic_mine", "structure.orbital_dock", "structure.depot", "structure.basic_reactor", "structure.exclusive.logistics_center", "structure.weapon.rocket_launcher", "structure.weapon.mortar_emplacement"],
-     ["technology.industry.precision_metallurgy_1", "technology.industry.orbital_logistics_1", "technology.ballistics.kinetic_artillery_1"])
+     ["technology.industry.precision_metallurgy_1", "technology.industry.orbital_logistics_1", "technology.ballistics.kinetic_artillery_1", "technology.industry.corvette_hull_1", "technology.industry.frigate_hull_1"])
 
 # ============================================================ Eventos dinâmicos
 def event(file, did, key, **kw):

@@ -15,4 +15,4 @@ crystal_start_cost = 2
 prerequisites = PackedStringArray("technology.industry.orbital_logistics_1")
 effect_kind = &"unlock.ship"
 effect_target_id = &"ship.corvette"
-max_data_per_round = 6
+max_data_per_round = 10

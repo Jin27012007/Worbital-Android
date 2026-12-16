@@ -15,4 +15,4 @@ crystal_start_cost = 10
 prerequisites = PackedStringArray("technology.energy.gravitic_1")
 effect_kind = &"unlock.structure"
 effect_target_id = &"structure.weapon.singularity_projector"
-max_data_per_round = 6
+max_data_per_round = 12

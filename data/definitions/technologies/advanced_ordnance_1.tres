@@ -15,4 +15,4 @@ crystal_start_cost = 4
 prerequisites = PackedStringArray("technology.artillery.guidance_1")
 effect_kind = &"combat.explosive_damage_bonus"
 effect_value = 8
-max_data_per_round = 6
+max_data_per_round = 10

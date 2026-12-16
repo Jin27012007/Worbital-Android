@@ -21,6 +21,6 @@ limitation_key = &"content.archetype.fortified.limitation"
 playstyle_key = &"content.archetype.fortified.style"
 counterplay_key = &"content.archetype.fortified.counter"
 ai_build_bias = PackedStringArray("structure.weapon.kinetic_battery", "structure.basic_mine", "structure.workshop", "structure.refinery", "structure.shield_generator", "structure.exclusive.defense_bastion", "structure.weapon.fragmentation_battery")
-ai_research_bias = PackedStringArray("technology.defense.shield_harmonics_1", "technology.defense.structural_armor_1", "technology.ballistics.kinetic_artillery_1", "technology.artillery.fragmentation_1")
+ai_research_bias = PackedStringArray("technology.defense.shield_harmonics_1", "technology.defense.structural_armor_1", "technology.ballistics.kinetic_artillery_1", "technology.artillery.fragmentation_1", "technology.defense.interceptor_wing_1")
 name_key = &"content.archetype.fortified.name"
 description_key = &"content.archetype.fortified.desc"

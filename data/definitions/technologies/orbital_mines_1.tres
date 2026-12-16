@@ -14,4 +14,4 @@ energy_start_cost = 8
 prerequisites = PackedStringArray("technology.defense.interception_1")
 effect_kind = &"unlock.ship"
 effect_target_id = &"ship.orbital_mine"
-max_data_per_round = 6
+max_data_per_round = 10

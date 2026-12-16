@@ -15,4 +15,4 @@ crystal_start_cost = 3
 prerequisites = PackedStringArray("technology.artillery.guidance_1")
 effect_kind = &"unlock.structure"
 effect_target_id = &"structure.weapon.swarm_pod"
-max_data_per_round = 6
+max_data_per_round = 10

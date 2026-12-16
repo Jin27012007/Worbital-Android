@@ -15,4 +15,4 @@ crystal_start_cost = 2
 prerequisites = PackedStringArray("technology.energy.high_density_reactors_1")
 effect_kind = &"unlock.structure"
 effect_target_id = &"structure.weapon.emp_projector"
-max_data_per_round = 6
+max_data_per_round = 8

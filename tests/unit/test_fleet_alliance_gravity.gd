@@ -288,3 +288,16 @@ func test_gravity_lens_deflects_incoming_shots() -> void:
 	for i in n:
 		diff = maxf(diff, before.points[i].distance_to(after.points[i]))
 	check(diff > 3.0, "a lente desvia o tiro (%.1f UW)" % diff)
+
+
+# ---------------------------------------------------------------- Regressão: ordem de turno
+
+func test_round_still_closes_after_last_seat_is_eliminated() -> void:
+	var session := new_session(70, {0: BEL, 1: BEL, 2: BEL}, &"scenario.arena.procedural", {"participants": 3, "arena_seed": 70})
+	var s := session.state
+	s.participants[2].is_eliminated = true
+	var r0 := s.round_number
+	session.submit(cmd(session, GameCommand.PASS))
+	session.submit(cmd(session, GameCommand.PASS))
+	check_eq(s.round_number, r0 + 1, "a rodada fecha ao passar pelo último eliminado")
+	check_eq(s.active_participant_index, 0, "a vez volta ao primeiro")
