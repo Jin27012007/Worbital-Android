@@ -89,6 +89,7 @@ var _ship_nodes: Dictionary = {}  # id -> MeshInstance3D
 ## Tick exibido (estado atual ou playback interpolado); dirige rotação, naves e rótulos.
 var _view_tick: float = 0.0
 var _proj_pos: Dictionary = {}  # id -> Vector2 (UW)
+var _proj_nodes: Dictionary = {}  # id -> Node3D (modelo 3D do projétil)
 var _trails: Dictionary = {}  # id -> PackedVector2Array
 var _body_pos: Dictionary = {}  # id -> Vector2 (UW)
 var _moon_host: Dictionary = {}  # lua -> [planeta hospedeiro, afastamento extra de desenho (UW)]
@@ -379,6 +380,27 @@ func _ribbon(im: ImmediateMesh, pts: PackedVector3Array, width: float, c0: Color
 		var ca := c0.lerp(c1, float(i - 1) / float(maxi(n - 1, 1)))
 		var cb := c0.lerp(c1, float(i) / float(maxi(n - 1, 1)))
 		for v in [[a + nrm, ca], [a - nrm, ca], [b + nrm, cb], [b + nrm, cb], [a - nrm, ca], [b - nrm, cb]]:
+			im.surface_set_color(v[1])
+			im.surface_add_vertex(v[0])
+
+
+## Faixa que afina do fim (largura cheia) para o começo (zero), sem sobreposição de segmentos.
+func _ribbon_taper(im: ImmediateMesh, pts: PackedVector3Array, width: float, c0: Color, c1: Color) -> void:
+	var n := pts.size()
+	for i in range(1, n):
+		var a := pts[i - 1]
+		var b := pts[i]
+		var d := Vector3(b.x - a.x, 0.0, b.z - a.z)
+		if d.length_squared() < 1e-10:
+			continue
+		var side := Vector3(-d.z, 0.0, d.x).normalized()
+		var ta := float(i - 1) / float(n - 1)
+		var tb := float(i) / float(n - 1)
+		var na := side * width * 0.5 * ta
+		var nb := side * width * 0.5 * tb
+		var ca := c0.lerp(c1, ta)
+		var cb := c0.lerp(c1, tb)
+		for v in [[a + na, ca], [a - na, ca], [b + nb, cb], [b + nb, cb], [a - na, ca], [b - nb, cb]]:
 			im.surface_set_color(v[1])
 			im.surface_add_vertex(v[0])
 
@@ -722,7 +744,28 @@ func _process(delta: float) -> void:
 		if not live_ships.has(id):
 			(_ship_nodes[id] as Node).queue_free()
 			_ship_nodes.erase(id)
-	# Impactos (desenhados no overlay em estilo cartoon)
+	# Projéteis 3D, apontados na direção do voo.
+	for id in _proj_nodes.keys():
+		if not _proj_pos.has(id):
+			(_proj_nodes[id] as Node).queue_free()
+			_proj_nodes.erase(id)
+	for id in _proj_pos:
+		var node: Node3D = _proj_nodes.get(id)
+		var wid: StringName = playback_weapons.get(id, &"")
+		if node == null:
+			node = _make_projectile(wid)
+			add_child(node)
+			_proj_nodes[id] = node
+		var head := _vis(_proj_pos[id])
+		node.position = w3(head, 0.06)
+		var trail: PackedVector2Array = _trails.get(id, PackedVector2Array())
+		if trail.size() >= 2:
+			var back := _vis(trail[maxi(trail.size() - 3, 0)])
+			var d := head - back
+			if d.length() > 0.01:
+				node.rotation.y = -atan2(d.y, d.x)
+		_animate_projectile(node, String(wid))
+	# Impactos (desenhados no overlay)
 	var alive: Array[Dictionary] = []
 	for f in _flashes:
 		if not f.get("frozen", false):  # "frozen": só nas capturas de teste
@@ -761,6 +804,21 @@ func _rebuild_dynamic() -> void:
 		for k in 13:
 			route.append(w3(from.lerp(ship.end_uw, float(k) / 12.0), 0.015))
 		_ribbon(_dyn_mesh, route, 0.02, Color(oc.r, oc.g, oc.b, 0.7), Color(oc.r, oc.g, oc.b, 0.25), true)
+		any = true
+	# Rastros: faixa na cor da arma com miolo claro, afinando para trás (abaixo do projétil).
+	for id in _trails:
+		var trail: PackedVector2Array = _trails[id]
+		if trail.size() < 2:
+			continue
+		var wid: StringName = playback_weapons.get(id, &"")
+		var pts := PackedVector3Array()
+		for v in trail:
+			pts.append(w3(_vis(v), 0.0))
+		var col: Color = WEAPON_COLORS.get(wid, Color(1, 0.85, 0.5))
+		var w := float(WEAPON_SIZES.get(wid, 0.05)) * (1.4 if _is_missile(wid) else 1.8)
+		_ribbon_taper(_dyn_mesh, pts, w, Color(col.r, col.g, col.b, 0.0), Color(col.r, col.g, col.b, 0.75 if not _is_missile(wid) else 0.35))
+		if not _is_missile(wid):
+			_ribbon_taper(_dyn_mesh, pts, w * 0.35, Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.85))
 		any = true
 	# Prévia de mira
 	if preview != null and aim_enabled and preview.points.size() >= 2:
@@ -829,12 +887,12 @@ func _draw_overlay() -> void:
 		if moving:
 			var back := camera.unproject_position(w3(sim.extra_position(i, int(_view_tick) - 240)))
 			_overlay.draw_line(msp, back, Color(0.75, 0.9, 1.0, 0.35), 6.0, true)
-			_overlay.draw_circle(msp, 7.0, Color(0.9, 0.97, 1.0, 0.95))
+			_overlay.draw_circle(msp, 7.0, Color(0.9, 0.97, 1.0, 0.95), true, -1.0, true)
 		else:
 			for k in 3:
 				var rr := 10.0 + 9.0 * float(k) + 4.0 * sin(_time * 2.0 + float(k))
 				_overlay.draw_arc(msp, rr, _time * (1.5 + k), _time * (1.5 + k) + PI * 1.4, 24, Color(0.75, 0.45, 1.0, 0.75 - 0.2 * k), 2.5, true)
-			_overlay.draw_circle(msp, 5.0, Color(0.85, 0.6, 1.0, 0.95))
+			_overlay.draw_circle(msp, 5.0, Color(0.85, 0.6, 1.0, 0.95), true, -1.0, true)
 	# Naves em posição: setas na cor do dono girando em volta do planeta (fragata maior).
 	for ship in session.state.ships:
 		if not ship.is_stationed() or not _body_pos.has(ship.target_body_id):
@@ -856,7 +914,7 @@ func _draw_overlay() -> void:
 		var mcol := _owner_color(body.mine_owner_id)
 		for k in 4:
 			var ang := _time * 0.8 + float(k) * PI / 2.0
-			_overlay.draw_circle(bsp + Vector2.from_angle(ang) * 16.0, 3.0, mcol)
+			_overlay.draw_circle(bsp + Vector2.from_angle(ang) * 16.0, 3.0, mcol, true, -1.0, true)
 	# Sem textos sobre o sistema: cada planeta ganha um anel na cor do participante (a do painel)
 	# e duas barras finas (núcleo e escudo). Nomes, ETAs e detalhes ficam nas abas da HUD.
 	for p in session.state.planets:
@@ -893,11 +951,12 @@ func _draw_overlay() -> void:
 	_draw_fx()
 
 
-# ---------------------------------------------------------------- Efeitos cartoon
-# Projéteis, rastros e explosões desenhados em 2D sobre a vista de cima: formas chapadas com
-# contorno escuro, brilho branco e animação exagerada (estilo desenho animado).
+# ---------------------------------------------------------------- Efeitos
+# Projéteis são modelos 3D pequenos (uma silhueta por família de arma), com luz em bandas e sem
+# contorno. Rastros vão no mesh dinâmico, por baixo deles. Explosões e fumaça são desenhadas em 2D
+# sobre a vista de cima, com volume (sombra e brilho em cada bolha) e bordas suavizadas.
 
-const FX_OUTLINE := Color(0.08, 0.06, 0.14)
+const PROJ_SHADER := preload("res://shaders/projectile_toon.gdshader")
 
 
 func _px_per_unit() -> float:
@@ -906,100 +965,223 @@ func _px_per_unit() -> float:
 
 
 func _is_missile(wid: StringName) -> bool:
-	var w := String(wid)
-	return w.contains("missile") or w.contains("rocket") or w.contains("torpedo")
+	var k := _proj_kind(String(wid))
+	return k == "missile" or k == "swarm" or k == "torpedo"
+
+
+func _proj_kind(w: String) -> String:
+	if w.contains("laser") or w.contains("lance"):
+		return "bolt"
+	if w.contains("plasma"):
+		return "plasma"
+	if w.contains("emp"):
+		return "emp"
+	if w.contains("seismic"):
+		return "drill"
+	if w.contains("core_piercer"):
+		return "spike"
+	if w.contains("torpedo"):
+		return "torpedo"
+	if w.contains("swarm"):
+		return "swarm"
+	if w.contains("missile") or w.contains("rocket"):
+		return "missile"
+	if w.contains("mortar"):
+		return "mortar"
+	if w.contains("fragmentation"):
+		return "frag"
+	return "shell"
+
+
+## Peça do modelo: malha + material toon. `axis_x`: gira a malha (eixo Y) para o eixo X (frente).
+func _ppart(root: Node3D, mesh: Mesh, col: Color, glow: float, x: float, axis_x: int = 1, pname: String = "") -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	var m := ShaderMaterial.new()
+	m.shader = PROJ_SHADER
+	m.set_shader_parameter("color", col)
+	m.set_shader_parameter("glow", glow)
+	mi.material_override = m
+	mi.position = Vector3(x, 0, 0)
+	if axis_x == 1:
+		mi.rotation.z = -PI * 0.5   # +Y da malha aponta para +X (frente)
+	elif axis_x == -1:
+		mi.rotation.z = PI * 0.5    # +Y da malha aponta para trás
+	if pname != "":
+		mi.name = pname
+	root.add_child(mi)
+	return mi
+
+
+func _cyl(r_bottom: float, r_top: float, h: float) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.bottom_radius = r_bottom
+	c.top_radius = r_top
+	c.height = h
+	c.radial_segments = 16
+	c.rings = 1
+	return c
+
+
+func _sph(r: float, stretch: float = 1.0) -> SphereMesh:
+	var sm := SphereMesh.new()
+	sm.radius = r
+	sm.height = r * 2.0 * stretch
+	sm.radial_segments = 16
+	sm.rings = 8
+	return sm
+
+
+func _make_projectile(wid: StringName) -> Node3D:
+	var col: Color = WEAPON_COLORS.get(wid, Color(1, 0.95, 0.75))
+	var u := float(WEAPON_SIZES.get(wid, 0.05)) * 2.2
+	var root := Node3D.new()
+	var kind := _proj_kind(String(wid))
+	var metal := Color(0.86, 0.88, 0.93)
+	match kind:
+		"shell", "frag", "mortar":
+			var fat := 1.3 if kind == "mortar" else 1.0
+			var long := 0.7 if kind == "mortar" else 1.0
+			_ppart(root, _cyl(0.42 * u * fat, 0.42 * u * fat, 1.3 * u * long), col.darkened(0.08), 0.0, 0.0)
+			_ppart(root, _cyl(0.42 * u * fat, 0.0, 0.95 * u * long), col.lightened(0.3), 0.0, 1.1 * u * long)
+			_ppart(root, _cyl(0.46 * u * fat, 0.46 * u * fat, 0.22 * u), col.darkened(0.35), 0.0, -0.62 * u * long)
+			if kind == "frag":
+				_ppart(root, _cyl(0.45 * u, 0.45 * u, 0.16 * u), Color(1.0, 0.85, 0.3), 1.0, 0.25 * u)
+			_ppart(root, _sph(0.26 * u), Color(1.0, 0.7, 0.3), 1.0, -0.8 * u, 0, "flame")
+		"missile", "swarm":
+			var k := 0.7 if kind == "swarm" else 1.0
+			var v := u * k
+			_ppart(root, _cyl(0.3 * v, 0.3 * v, 2.2 * v), metal, 0.0, 0.0)
+			_ppart(root, _cyl(0.3 * v, 0.0, 0.85 * v), col, 0.0, 1.52 * v)
+			_ppart(root, _cyl(0.31 * v, 0.31 * v, 0.3 * v), col, 0.0, 0.55 * v)
+			var fin := BoxMesh.new()
+			fin.size = Vector3(0.65 * v, 0.05 * v, 1.35 * v)
+			_ppart(root, fin, col.darkened(0.2), 0.0, -0.85 * v, 0)
+			var flame := Node3D.new()
+			flame.name = "flame"
+			flame.position = Vector3(-1.1 * v, 0, 0)
+			root.add_child(flame)
+			_ppart(flame, _cyl(0.27 * v, 0.0, 1.2 * v), Color(1.0, 0.55, 0.12), 1.0, -0.6 * v, -1)
+			_ppart(flame, _cyl(0.15 * v, 0.0, 0.75 * v), Color(1.0, 0.95, 0.55), 1.0, -0.38 * v, -1)
+		"torpedo":
+			_ppart(root, _cyl(0.5 * u, 0.5 * u, 1.9 * u), col.darkened(0.15), 0.0, 0.0)
+			_ppart(root, _sph(0.5 * u), col.lightened(0.2), 0.0, 0.95 * u, 0)
+			var ring := TorusMesh.new()
+			ring.inner_radius = 0.5 * u
+			ring.outer_radius = 0.66 * u
+			_ppart(root, ring, col.lightened(0.4), 1.0, 0.2 * u, 1, "pulse")
+			var fin := BoxMesh.new()
+			fin.size = Vector3(0.7 * u, 0.06 * u, 1.7 * u)
+			_ppart(root, fin, col.darkened(0.35), 0.0, -0.85 * u, 0)
+			_ppart(root, _sph(0.32 * u), col.lightened(0.5), 1.0, -1.0 * u, 0, "flame")
+		"bolt":
+			var cap := CapsuleMesh.new()
+			cap.radius = 0.24 * u
+			cap.height = 3.4 * u
+			_ppart(root, cap, col, 1.0, 0.0)
+			var core := CapsuleMesh.new()
+			core.radius = 0.11 * u
+			core.height = 3.0 * u
+			_ppart(root, core, Color(1, 1, 1), 1.0, 0.05 * u)
+		"plasma":
+			_ppart(root, _sph(0.62 * u), col, 1.0, 0.0, 0, "pulse")
+			_ppart(root, _cyl(0.55 * u, 0.0, 1.6 * u), col.darkened(0.1), 1.0, -0.8 * u, -1)
+			_ppart(root, _sph(0.32 * u), Color(1, 0.95, 0.75), 1.0, 0.1 * u, 0)
+		"emp":
+			var ring := TorusMesh.new()
+			ring.inner_radius = 0.5 * u
+			ring.outer_radius = 0.78 * u
+			_ppart(root, ring, col, 1.0, 0.0, 0, "pulse")
+			_ppart(root, _sph(0.32 * u), Color(0.9, 0.97, 1.0), 1.0, 0.0, 0)
+		"drill":
+			var spin := Node3D.new()
+			spin.name = "spin"
+			root.add_child(spin)
+			_ppart(spin, _cyl(0.46 * u, 0.0, 1.4 * u), metal, 0.0, 0.95 * u)
+			_ppart(spin, _cyl(0.46 * u, 0.46 * u, 1.0 * u), col, 0.0, -0.25 * u)
+			_ppart(spin, _cyl(0.48 * u, 0.48 * u, 0.15 * u), col.darkened(0.4), 0.0, 0.25 * u)
+			_ppart(root, _sph(0.3 * u), Color(1.0, 0.7, 0.3), 1.0, -0.85 * u, 0, "flame")
+		"spike":
+			_ppart(root, _cyl(0.3 * u, 0.0, 2.6 * u), Color(0.97, 0.98, 1.0), 0.0, 1.3 * u)
+			_ppart(root, _cyl(0.3 * u, 0.3 * u, 0.8 * u), col.darkened(0.3), 0.0, -0.4 * u)
+			_ppart(root, _sph(0.26 * u), Color(0.8, 0.95, 1.0), 1.0, -0.85 * u, 0, "flame")
+	return root
+
+
+func _animate_projectile(node: Node3D, wid: String) -> void:
+	var ph := float(node.get_instance_id() % 97)
+	var flame := node.get_node_or_null("flame") as Node3D
+	if flame != null:
+		var f := 0.8 + 0.3 * sin(_time * 38.0 + ph) + 0.1 * sin(_time * 71.0)
+		flame.scale = Vector3(f, 1.0, 1.0) if flame.get_child_count() > 0 else Vector3.ONE * f
+	var pulse := node.get_node_or_null("pulse") as Node3D
+	if pulse != null:
+		pulse.scale = Vector3.ONE * (1.0 + 0.15 * sin(_time * 14.0 + ph))
+	var spin := node.get_node_or_null("spin") as Node3D
+	if spin != null:
+		spin.rotation.x = _time * 12.0
 
 
 func _draw_fx() -> void:
 	var ppu := _px_per_unit()
+	# Fumaça dos mísseis (bolhas com volume), começando um pouco atrás do motor.
 	for id in _proj_pos:
 		var wid: StringName = playback_weapons.get(id, &"")
-		var col: Color = WEAPON_COLORS.get(wid, Color(1, 0.95, 0.75))
-		var r := maxf(float(WEAPON_SIZES.get(wid, 0.05)) * ppu * 2.2, 5.0)
-		var sp := _screen_of(_vis(_proj_pos[id]))
+		if not _is_missile(wid):
+			continue
 		var trail: PackedVector2Array = _trails.get(id, PackedVector2Array())
-		var fwd := Vector2.RIGHT
-		if trail.size() >= 2:
-			var back := _screen_of(_vis(trail[maxi(trail.size() - 3, 0)]))
-			if sp.distance_to(back) > 0.5:
-				fwd = (sp - back).normalized()
-		_draw_trail(trail, col, r, _is_missile(wid), float(absi(hash(id)) % 97))
-		_draw_projectile(sp, fwd, r, col, _is_missile(wid))
+		var n := trail.size()
+		var r := maxf(float(WEAPON_SIZES.get(wid, 0.05)) * 2.2 * ppu, 4.0)
+		var sd := float(absi(hash(id)) % 97)
+		if n < 2:
+			continue
+		# Começa depois do comprimento do míssil + chama, para não cobrir o motor.
+		var clear_uw := float(WEAPON_SIZES.get(wid, 0.05)) * 2.2 / S * 3.6
+		for i in range(0, n - 1, 2):
+			if trail[i].distance_to(trail[n - 1]) < clear_uw:
+				continue
+			var t := float(i) / float(maxi(n - 1, 1))
+			var sp := _screen_of(_vis(trail[i]))
+			var jit := Vector2(sin(sd + float(i) * 1.7), cos(sd + float(i) * 2.3)) * r * 0.45 * (1.0 - t)
+			_puff(sp + jit, r * (0.35 + 0.6 * (1.0 - t)), Color(0.88, 0.88, 0.95), t * 0.7)
 	for f in _flashes:
 		_draw_boom(f, ppu)
 
 
-func _draw_trail(trail: PackedVector2Array, col: Color, r: float, smoke: bool, sd: float) -> void:
-	var n := trail.size()
-	if n < 2:
+## Bolha com volume: sombra deslocada, corpo e brilho, sem contorno.
+func _puff(c: Vector2, r: float, col: Color, a: float) -> void:
+	if a <= 0.01 or r < 0.5:
 		return
-	if smoke:
-		# Fumaça em bolinhas que crescem e somem atrás do míssil.
-		for i in range(n - 1, -1, -2):
-			var t := float(i) / float(n - 1)
-			var sp := _screen_of(_vis(trail[i]))
-			var jit := Vector2(sin(sd + float(i) * 1.7), cos(sd + float(i) * 2.3)) * r * 0.5 * (1.0 - t)
-			var pr := r * (0.6 + 1.1 * (1.0 - t))
-			var a := t * 0.85
-			_overlay.draw_circle(sp + jit, pr + 1.5, Color(FX_OUTLINE.r, FX_OUTLINE.g, FX_OUTLINE.b, a * 0.6))
-			_overlay.draw_circle(sp + jit, pr, Color(0.92, 0.9, 0.98, a))
-			_overlay.draw_circle(sp + jit - Vector2(pr, pr) * 0.3, pr * 0.45, Color(1, 1, 1, a * 0.8))
-	else:
-		# Rastro de velocidade: faixa opaca na cor da arma, afinando para trás, com contorno e
-		# miolo branco (opaca para os segmentos não marcarem listras ao se sobrepor).
-		var pts := PackedVector2Array()
-		for i in n:
-			pts.append(_screen_of(_vis(trail[i])))
-		var layers := [[FX_OUTLINE, 1.6, 3.0], [col, 1.6, 0.0], [col.lightened(0.55), 0.55, 0.0]]
-		for L in layers:
-			for i in range(1, n):
-				var t := float(i) / float(n - 1)
-				var w: float = r * float(L[1]) * t + float(L[2]) * t
-				if w < 0.6:
-					continue
-				_overlay.draw_line(pts[i - 1], pts[i], L[0], w, true)
-				_overlay.draw_circle(pts[i], w * 0.5, L[0])
+	var sh := col.darkened(0.32)
+	_overlay.draw_circle(c + Vector2(r, r) * 0.16, r, Color(sh.r, sh.g, sh.b, a), true, -1.0, true)
+	_overlay.draw_circle(c, r * 0.94, Color(col.r, col.g, col.b, a), true, -1.0, true)
+	var hl := col.lightened(0.4)
+	_overlay.draw_circle(c - Vector2(r, r) * 0.26, r * 0.5, Color(hl.r, hl.g, hl.b, a * 0.9), true, -1.0, true)
 
 
-func _draw_projectile(sp: Vector2, fwd: Vector2, r: float, col: Color, missile: bool) -> void:
-	var side := fwd.orthogonal()
-	if missile:
-		r *= 1.3
-		# Míssil de desenho: corpo alongado, ponta clara, aletas e chama tremulando.
-		var flick := 0.75 + 0.25 * sin(_time * 40.0 + sp.x)
-		var tail := sp - fwd * r * 1.4
-		var flame := PackedVector2Array([tail + side * r * 0.55, tail - fwd * r * 2.2 * flick, tail - side * r * 0.55])
-		_overlay.draw_colored_polygon(flame, Color(1.0, 0.55, 0.1))
-		var inner := PackedVector2Array([tail + side * r * 0.3, tail - fwd * r * 1.3 * flick, tail - side * r * 0.3])
-		_overlay.draw_colored_polygon(inner, Color(1.0, 0.95, 0.4))
-		var body := PackedVector2Array([sp + fwd * r * 1.6, sp + fwd * r * 0.6 + side * r * 0.6, tail + side * r * 0.6,
-			tail - side * r * 0.6, sp + fwd * r * 0.6 - side * r * 0.6])
-		var fins := PackedVector2Array([tail + side * r * 0.5, tail + side * r * 1.2 - fwd * r * 0.4, tail - side * r * 1.2 - fwd * r * 0.4, tail - side * r * 0.5])
-		_overlay.draw_colored_polygon(fins, col.darkened(0.3))
-		var outline := body.duplicate()
-		outline.append(body[0])
-		_overlay.draw_colored_polygon(body, col)
-		_overlay.draw_polyline(outline, FX_OUTLINE, 2.0, true)
-		_overlay.draw_circle(sp + fwd * r * 0.7, r * 0.3, Color(1, 1, 1, 0.9))
-	else:
-		# Bala de desenho: bolinha com contorno, sombra de um lado e brilho branco do outro.
-		_overlay.draw_circle(sp, r + 2.0, FX_OUTLINE)
-		_overlay.draw_circle(sp, r, col)
-		_overlay.draw_circle(sp - fwd * r * 0.25 - side * r * 0.25, r * 0.72, col.lightened(0.25))
-		_overlay.draw_circle(sp + fwd * r * 0.3 - side * r * 0.3, r * 0.3, Color(1, 1, 1, 0.95))
+## Brilho difuso: discos concêntricos de alfa baixo (degradê radial).
+func _glow(c: Vector2, r: float, col: Color, a: float) -> void:
+	for j in 6:
+		var f := 1.0 - float(j) / 6.0
+		_overlay.draw_circle(c, r * f, Color(col.r, col.g, col.b, a * 0.22), true, -1.0, true)
 
 
-func _star_poly(c: Vector2, r_out: float, r_in: float, spikes: int, rot: float, sd: float) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in spikes * 2:
-		var a := rot + PI * float(i) / float(spikes)
-		var rr := r_out * (0.85 + 0.3 * absf(sin(sd * 7.0 + float(i) * 2.1))) if i % 2 == 0 else r_in
-		pts.append(c + Vector2.from_angle(a) * rr)
-	return pts
+static func _h(x: float) -> float:
+	return fposmod(sin(x * 12.9898) * 43758.5453, 1.0)
 
 
-## Explosão de desenho: estrela de pontas (branco → amarelo → laranja, com contorno), anel de
-## choque, faíscas, nuvens de fumaça que se espalham e o número de dano saltando.
+## Rampa de cor do fogo: branco → amarelo → laranja → vermelho → fumaça.
+func _fire(t: float, intercept: bool) -> Color:
+	var ramp: Array = [Color(1, 1, 0.92), Color(1.0, 0.86, 0.3), Color(1.0, 0.52, 0.14), Color(0.85, 0.24, 0.16), Color(0.36, 0.3, 0.42)]
+	if intercept:
+		ramp = [Color(1, 1, 1), Color(0.7, 0.97, 1.0), Color(0.3, 0.75, 1.0), Color(0.25, 0.42, 0.95), Color(0.4, 0.45, 0.68)]
+	var x := clampf(t, 0.0, 1.0) * 4.0
+	var i := mini(int(x), 3)
+	return (ramp[i] as Color).lerp(ramp[i + 1], x - float(i))
+
+
+## Explosão: clarão com brilho, bola de fogo de várias bolhas com volume que esfriam de branco a
+## fumaça, onda de choque, faíscas em rastro, brasas e o número de dano com sombra.
 func _draw_boom(f: Dictionary, ppu: float) -> void:
 	var p3 := w3(f["pos"])
 	if camera.is_position_behind(p3):
@@ -1009,59 +1191,72 @@ func _draw_boom(f: Dictionary, ppu: float) -> void:
 	var sd: float = f["seed"]
 	var intercept: bool = f["kind"] == "intercept"
 	var dmg := int(f["damage"])
-	var R := ppu * (0.24 if intercept else clampf(0.24 + float(dmg) * 0.007, 0.24, 0.62))
-	var hot := Color(0.75, 1.0, 1.0) if intercept else Color(1.0, 0.93, 0.35)
-	var warm := Color(0.3, 0.8, 1.0) if intercept else Color(1.0, 0.5, 0.12)
-	var smoke := Color(0.55, 0.62, 0.85) if intercept else Color(0.5, 0.42, 0.6)
-	# Fumaça (atrás da estrela).
-	if k > 0.1:
-		var ks := (k - 0.1) / 0.9
-		var e := 1.0 - pow(1.0 - ks, 3.0)
-		var a := clampf((1.0 - ks) * 1.4, 0.0, 1.0)
-		for i in 7:
-			var ang := sd * 3.0 + TAU * float(i) / 7.0
-			var pc := c + Vector2.from_angle(ang) * R * (0.3 + 0.55 * e)
-			var pr := R * (0.42 - 0.1 * float(i % 3) * 0.5) * (1.0 - 0.6 * ks)
-			_overlay.draw_circle(pc, pr + 2.0, Color(FX_OUTLINE.r, FX_OUTLINE.g, FX_OUTLINE.b, a))
-			_overlay.draw_circle(pc, pr, Color(smoke.r, smoke.g, smoke.b, a))
-			_overlay.draw_circle(pc - Vector2(pr, pr) * 0.28, pr * 0.5, Color(smoke.lightened(0.35).r, smoke.lightened(0.35).g, smoke.lightened(0.35).b, a))
-	# Anel de choque.
-	if k < 0.45:
-		var kr := k / 0.45
-		_overlay.draw_arc(c, R * (0.6 + 1.3 * kr), 0.0, TAU, 48, Color(1, 1, 1, 0.9 * (1.0 - kr)), maxf(6.0 * (1.0 - kr), 1.0), true)
-	# Faíscas em traços.
-	if k < 0.55:
-		var kf := k / 0.55
+	var R := ppu * (0.22 if intercept else clampf(0.24 + float(dmg) * 0.007, 0.24, 0.62))
+	var fade := 1.0 - smoothstep(0.72, 1.0, k)
+	# Brilho no chão.
+	_glow(c, R * (1.8 + 0.6 * k), _fire(0.35, intercept), 0.9 * (1.0 - k))
+	# Onda de choque.
+	if k < 0.4:
+		var kr := k / 0.4
+		var rr := R * (0.8 + 2.2 * (1.0 - pow(1.0 - kr, 2.0)))
+		_overlay.draw_circle(c, rr, Color(1, 0.95, 0.85, 0.1 * (1.0 - kr)), true, -1.0, true)
+		_overlay.draw_arc(c, rr, 0.0, TAU, 64, Color(1, 0.97, 0.88, 0.85 * (1.0 - kr)), 1.0 + 5.0 * (1.0 - kr), true)
+	# Bola de fogo: bolhas mais distantes primeiro, o miolo quente por cima.
+	var n := (5 if intercept else 7 + mini(dmg / 10, 6))
+	var e := 1.0 - pow(1.0 - minf(k / 0.28, 1.0), 3.0)
+	var grow := e + 0.4 * maxf(k - 0.28, 0.0)
+	var order: Array = []
+	for i in n:
+		order.append([_h(sd + float(i) * 3.1), i])
+	order.sort_custom(func(a, b): return a[0] > b[0])
+	for o in order:
+		var q: float = 0.12 + 0.62 * float(o[0])
+		var i: int = o[1]
+		var ang := sd * 2.0 + TAU * float(i) / float(n) + 0.6 * _h(sd + float(i))
+		var pc := c + Vector2.from_angle(ang) * R * q * (0.45 + grow)
+		var pr := R * (0.34 + 0.26 * _h(sd + float(i) * 7.7)) * (0.3 + 0.8 * e) * (1.0 - 0.3 * smoothstep(0.55, 1.0, k))
+		var col := _fire(k * 1.35 + 0.3 * q - 0.08, intercept)
+		_puff(pc, pr, col, fade)
+	# Clarão inicial.
+	if k < 0.2:
+		var kf := k / 0.2
+		_glow(c, R * (1.0 + 0.8 * kf), Color(1, 1, 0.9), 1.6 * (1.0 - kf))
+		_overlay.draw_circle(c, R * 0.55 * (1.0 - kf * 0.6), Color(1, 1, 1, 1.0 - kf), true, -1.0, true)
+	# Faíscas com rastro.
+	if k < 0.6:
+		var ks := k / 0.6
+		for i in 14:
+			var spd := 0.6 + 0.8 * _h(sd + float(i) * 5.3)
+			var ang := sd * 4.0 + TAU * (float(i) + 0.5 * _h(sd + float(i))) / 14.0
+			var dirv := Vector2.from_angle(ang)
+			var d := R * (0.4 + 2.4 * spd * (1.0 - pow(1.0 - ks, 2.0)))
+			var head := c + dirv * d
+			var tail := head - dirv * R * 0.45 * spd * (1.0 - ks)
+			var sc := _fire(0.15 + 0.5 * ks, intercept)
+			_overlay.draw_line(tail, head, Color(sc.r, sc.g, sc.b, 1.0 - ks), 1.0 + 2.5 * (1.0 - ks), true)
+			_overlay.draw_circle(head, 1.0 + 1.6 * (1.0 - ks), Color(1, 1, 0.9, 1.0 - ks), true, -1.0, true)
+	# Brasas que flutuam depois.
+	if k > 0.25:
+		var kb := (k - 0.25) / 0.75
 		for i in 10:
-			var ang := sd * 5.0 + TAU * (float(i) + 0.5) / 10.0
-			var d0 := R * (0.7 + 0.9 * kf)
-			var d1 := d0 + R * 0.35 * (1.0 - kf)
-			_overlay.draw_line(c + Vector2.from_angle(ang) * d0, c + Vector2.from_angle(ang) * d1, hot, 3.0 * (1.0 - kf) + 1.0, true)
-	# Estrela de pontas: cresce rápido, segura e encolhe.
-	if k < 0.5:
-		var g := minf(k / 0.12, 1.0)
-		var sc := (1.0 - pow(1.0 - g, 3.0)) * (1.0 if k < 0.28 else 1.0 - (k - 0.28) / 0.22)
-		sc *= 1.0 + 0.08 * sin(k * 60.0)
-		var rot := sd + k * 0.8
-		if sc > 0.01:
-			_overlay.draw_colored_polygon(_star_poly(c, R * 1.12 * sc, R * 0.62 * sc, 9, rot, sd), FX_OUTLINE)
-			_overlay.draw_colored_polygon(_star_poly(c, R * sc, R * 0.55 * sc, 9, rot, sd), warm)
-			_overlay.draw_colored_polygon(_star_poly(c, R * 0.7 * sc, R * 0.4 * sc, 9, rot + 0.2, sd + 1.0), hot)
-			_overlay.draw_circle(c, R * 0.3 * sc * (1.0 - k), Color(1, 1, 1))
-	# Texto saltando, com contorno.
+			var ang := sd * 6.0 + TAU * _h(sd + float(i) * 9.1)
+			var pc := c + Vector2.from_angle(ang) * R * (0.6 + 1.2 * _h(sd + float(i) * 2.9) + 0.5 * kb)
+			var bc := _fire(0.45 + 0.3 * kb, intercept)
+			_overlay.draw_circle(pc, 1.2 + 1.6 * (1.0 - kb), Color(bc.r, bc.g, bc.b, (1.0 - kb) * 0.9), true, -1.0, true)
+	# Texto saltando, com sombra (sem contorno).
 	var bounce := -30.0 - 50.0 * k + 12.0 * absf(sin(k * 9.0)) * (1.0 - k)
-	var sp := c + Vector2(0, bounce)
+	var sp := c + Vector2(0, bounce - R * 0.4)
 	var ta := clampf((1.0 - k) * 1.6, 0.0, 1.0)
 	if intercept:
-		_outlined_text(sp, "INTERCEPTADO", 18, Color(0.55, 1, 1, ta), ta)
+		_shadow_text(sp, "INTERCEPTADO", 18, Color(0.6, 1, 1, ta), ta)
 	elif dmg > 0:
-		_outlined_text(sp, "-%d" % dmg, 28 + mini(dmg / 4, 14), Color(1.0, 0.85, 0.25, ta), ta)
+		_shadow_text(sp, "-%d" % dmg, 28 + mini(dmg / 4, 14), Color(1.0, 0.88, 0.3, ta), ta)
 
 
-func _outlined_text(sp: Vector2, text: String, size: int, col: Color, a: float) -> void:
+func _shadow_text(sp: Vector2, text: String, size: int, col: Color, a: float) -> void:
 	var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var pos := sp - Vector2(w * 0.5, 0)
-	_overlay.draw_string_outline(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 6, Color(FX_OUTLINE.r, FX_OUTLINE.g, FX_OUTLINE.b, a))
+	_overlay.draw_string(_font, pos + Vector2(2, 3), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.05, 0.03, 0.1, a * 0.55))
 	_overlay.draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 

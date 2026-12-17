@@ -55,31 +55,38 @@ func _stage_fx() -> void:
 	var c: Vector2 = bp[me.entity_id]
 	_view.set("_target", Vector3(c.x * 0.01, 0, c.y * 0.01))
 	_view.set("_dist", float(_view.get("_home_dist")) * 0.55)
+	_view.set("_target", Vector3(c.x * 0.01 + 0.6, 0, c.y * 0.01))
 	_view.call("_update_camera")
 	_view.set("aim_enabled", false)
 	# Projéteis com rastro: bala (canhão), míssil e plasma.
 	var pp: Dictionary = _view.get("_proj_pos")
 	var tr: Dictionary = _view.get("_trails")
 	var pw: Dictionary = _view.get("playback_weapons")
-	var specs := [[&"p1", &"weapon.kinetic_cannon", Vector2(260, -160), Vector2(-1, 0.35)],
-		[&"p2", &"weapon.guided_missile", Vector2(240, 40), Vector2(-1, -0.2)],
-		[&"p3", &"weapon.plasma_cannon", Vector2(330, 200), Vector2(-0.7, -1)]]
+	var ws := [&"weapon.kinetic_cannon", &"weapon.heavy_cannon", &"weapon.fragmentation_cannon", &"weapon.orbital_mortar",
+		&"weapon.guided_missile", &"weapon.unguided_rocket", &"weapon.micro_missile_swarm", &"weapon.gravity_torpedo",
+		&"weapon.pulse_laser", &"weapon.plasma_cannon", &"weapon.emp_pulse", &"weapon.seismic_charge", &"weapon.core_piercer",
+		&"weapon.particle_lance", &"weapon.piercing_missile"]
+	var specs := []
+	for i in ws.size():
+		var col := i % 3
+		var row := i / 3
+		specs.append([StringName("p%d" % i), ws[i], Vector2(170 + 150 * col, -230 + 105 * row), Vector2(1, -0.25 + 0.12 * float(i % 4))])
 	for sp in specs:
 		var head: Vector2 = c + sp[2]
 		var dir: Vector2 = (sp[3] as Vector2).normalized()
 		var t := PackedVector2Array()
 		for i in 30:
-			t.append(head - dir * float(29 - i) * 9.0 + Vector2(0, 0.06 * float(29 - i) * float(29 - i)))
+			t.append(head - dir * float(29 - i) * 4.0 + Vector2(0, 0.03 * float(29 - i) * float(29 - i)))
 		pp[sp[0]] = head
 		tr[sp[0]] = t
 		pw[sp[0]] = sp[1]
 	# Explosões em fases diferentes (idade em segundos).
 	var ages := [0.06, 0.2, 0.45, 0.8, 1.1]
 	for i in ages.size():
-		_view.call("add_flash", c + Vector2(-380 + 165 * i, -175), 30 + 10 * i)
+		_view.call("add_flash", c + Vector2(-250 + 0 * i, -250 + 125 * i), 30 + 10 * i)
 		var fl: Array = _view.get("_flashes")
 		fl[-1]["age"] = ages[i]
 		fl[-1]["frozen"] = true
-	_view.call("add_flash", c + Vector2(-330, 170), 0, "intercept")
+	_view.call("add_flash", c + Vector2(-60, 250), 0, "intercept")
 	(_view.get("_flashes") as Array)[-1]["age"] = 0.25
 	(_view.get("_flashes") as Array)[-1]["frozen"] = true

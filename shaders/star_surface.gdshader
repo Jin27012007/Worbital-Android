@@ -18,7 +18,9 @@ void vertex() {
 	opos = normalize(VERTEX);
 }
 
-float hard(float e, float x) { return smoothstep(e - 0.015, e + 0.015, x); }
+// Borda nítida sem serrilhado: a largura da transição acompanha a derivada em tela (fwidth),
+// ficando com ~1 pixel em qualquer zoom.
+float hard(float e, float x) { float w = max(fwidth(x) * 0.75, 0.002); return smoothstep(e - w, e + w, x); }
 
 void fragment() {
 	float t = TIME * (0.05 + 0.2 * fury);

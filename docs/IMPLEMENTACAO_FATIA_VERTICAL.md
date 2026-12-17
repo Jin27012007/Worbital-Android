@@ -759,20 +759,31 @@ As texturas trocaram o aspecto realista por um visual de desenho animado:
 - **Luas e asteroides**: novo shader `minor_toon.gdshader`, com dois tons, crateras recortadas, luz em bandas e contorno.
 - **Atmosfera e fundo**: a atmosfera tem halo de borda nítida. O céu ficou azul-marinho em vez de preto, com nebulosas mais saturadas.
 
-### Projéteis e explosões em estilo cartoon
+### Projéteis 3D, explosões com volume e antisserrilhado
 
-Os efeitos de combate agora são desenhados em 2D sobre a vista de cima (`_draw_fx()`), com formas chapadas e contorno escuro. Antes eram esferas brilhantes 3D. Para conferir, use a captura `tests/tools/screenshot_fx.gd`.
-
-- **Balas** (canhões, plasma, laser): bolinha com contorno, um lado mais claro e brilho branco. O rastro é uma faixa opaca na cor da arma, com miolo branco e contorno, que afina para trás.
-- **Mísseis, foguetes e torpedos:** corpo alongado com ponta clara, aletas e chama tremulando. O rastro é de bolinhas de fumaça que crescem e somem.
-- **Explosões** (`BOOM_TIME` = 1,3 s), com tamanho conforme o dano:
-  - uma estrela de 9 pontas em branco, amarelo e laranja, com contorno, que cresce rápido, pulsa e encolhe;
-  - anel de choque branco e faíscas em traços;
-  - nuvens de fumaça violeta que se espalham;
-  - número de dano com contorno, que salta e sobe.
-- **Interceptações:** versão ciano, menor, com o texto "INTERCEPTADO".
-- **Destroços de voxel:** cores vivas sem sombreamento.
-
+- **Projéteis 3D por família de arma** (`_make_projectile`): o modelo aponta na direção do voo e usa luz em bandas (`projectile_toon.gdshader`), sem contorno.
+  - **Projéteis de canhão** (cinético, pesado, fragmentação, morteiro): corpo, ogiva e cinta. O de fragmentação tem anel incandescente, e o de morteiro é mais curto e largo.
+  - **Mísseis e foguetes:** corpo metálico, ogiva e cinta na cor da arma, aletas e chama tremulando. O enxame usa uma versão menor.
+  - **Torpedo gravitacional:** corpo largo, ogiva redonda, anel pulsante e aletas.
+  - **Laser e lança de partículas:** raio alongado incandescente com miolo branco.
+  - **Plasma:** gota incandescente pulsando.
+  - **EMP:** anel pulsante com núcleo.
+  - **Carga sísmica:** broca girando.
+  - **Perfurador de núcleo:** espeto longo.
+- **Rastros** voltaram ao mesh 3D, por baixo do projétil (`_ribbon_taper`). São uma faixa na cor da arma que afina para trás, com miolo claro. Os mísseis deixam fumaça em bolhas, que começa depois da chama.
+- **Explosões** (`_draw_boom`, 1,3 s, tamanho conforme o dano), sem contorno:
+  - clarão branco com brilho difuso;
+  - bola de fogo de 7 a 13 bolhas com sombra e brilho, que esfriam de branco para amarelo, laranja, vermelho e fumaça;
+  - onda de choque e faíscas com rastro;
+  - brasas flutuando no fim;
+  - número de dano com sombra.
+  - As interceptações usam a mesma explosão, menor e em azul.
+- **Sem contornos:** saíram os traços dos planetas, das luas e dos efeitos. O volume vem só da luz em bandas e de uma borda levemente sombreada.
+- **Antisserrilhado:**
+  - MSAA 4× na vista 3D (`anti_aliasing/quality/msaa_3d`);
+  - as bordas nítidas dos shaders (`hard()`) usam `fwidth`, com transição de cerca de 1 pixel em qualquer zoom;
+  - todos os círculos, arcos e linhas do overlay 2D são desenhados com antialiasing.
+- Captura de conferência: `tests/tools/screenshot_fx.gd` (15 armas e explosões em fases).
 
 ## 11. Pendências conhecidas
 

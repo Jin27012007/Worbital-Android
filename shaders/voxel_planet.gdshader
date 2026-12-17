@@ -66,7 +66,9 @@ float impacts(vec3 p) {
 
 // Estilo cartoon: regiões de cor chapadas com bordas nítidas (poucos tons por bioma), litoral
 // com faixa de espuma, nuvens recortadas com sombra e gelo liso.
-float hard(float e, float x) { return smoothstep(e - 0.012, e + 0.012, x); }
+// Borda nítida sem serrilhado: a largura da transição acompanha a derivada em tela (fwidth),
+// ficando com ~1 pixel em qualquer zoom.
+float hard(float e, float x) { float w = max(fwidth(x) * 0.75, 0.002); return smoothstep(e - w, e + w, x); }
 
 vec3 crust_color(vec3 sp, vec3 dir, inout vec3 emit) {
 	vec3 q = sp + warp * vec3(fbm(sp * 1.7 + 3.1), fbm(sp * 1.7 + 8.3), fbm(sp * 1.7 + 1.7)) - warp * 0.5;
@@ -79,9 +81,6 @@ vec3 crust_color(vec3 sp, vec3 dir, inout vec3 emit) {
 	land = mix(land, peak, hard(0.68, hh));
 	// Manchas de dois tons dentro de cada região (textura de desenho, não ruído fino).
 	land *= 0.93 + 0.12 * hard(0.55, detail);
-	// Contorno escuro entre as regiões de relevo.
-	float edge = 1.0 - 0.35 * (1.0 - smoothstep(0.004, 0.014, abs(hh - 0.56))) - 0.3 * (1.0 - smoothstep(0.004, 0.014, abs(hh - 0.68)));
-	land *= edge;
 	// Faixas por latitude, onduladas e chapadas.
 	float lat = dir.y + 0.08 * (detail - 0.5) + 0.05 * sin(dir.x * 6.0 + dir.z * 4.0);
 	float band = hard(0.5, 0.5 + 0.5 * sin(lat * band_freq * 3.14159));
@@ -158,8 +157,8 @@ void fragment() {
 	col = max(mix(vec3(luma), col, 1.35), vec3(0.0));
 	float spec = hard(0.93, lam) * w_crust;
 	col = mix(col, col * 1.25 + vec3(0.12), spec * 0.5);
-	// Contorno escuro (traço de desenho) na silhueta.
+	// Volume sem contorno: a borda escurece suavemente (sombra de esfera), sem traço.
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	col = mix(col, albedo * 0.22, (1.0 - smoothstep(0.16, 0.24, facing)) * w_crust);
+	col *= mix(0.78, 1.0, smoothstep(0.0, 0.45, facing));
 	ALBEDO = col + emit;
 }
