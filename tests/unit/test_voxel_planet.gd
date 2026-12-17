@@ -39,3 +39,17 @@ func test_destruction_shatters_and_is_deterministic() -> void:
 	check_eq(a.solid_count(), b.solid_count(), "mesmo estado, mesmo resultado")
 	a.free()
 	b.free()
+
+
+func test_procedural_look_is_deterministic_and_varies_by_seed() -> void:
+	var pdef := catalog.planet(&"planet.terrestrial.terra_nova")
+	var a := VoxelPlanet.palette(pdef, 101)
+	check_eq(str(a), str(VoxelPlanet.palette(pdef, 101)), "mesma seed, mesma aparência")
+	var distinct := {}
+	for sd in 12:
+		var look := VoxelPlanet.palette(pdef, sd)
+		distinct[str(look["land_a"]) + str(look["cont_scale"])] = true
+		check(float(look["water_level"]) > 0.3, "planeta com oceano mantém água em toda variação")
+	check(distinct.size() >= 10, "seeds diferentes dão aparências diferentes")
+	var ferrum := VoxelPlanet.palette(catalog.planet(&"planet.metallic.ferrum"), 5)
+	check(float(ferrum["metallic_surface"]) > 0.0, "metálico continua metálico")

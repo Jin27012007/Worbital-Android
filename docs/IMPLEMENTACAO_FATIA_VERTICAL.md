@@ -651,6 +651,26 @@ Texturas procedurais por camada (ruído 3D em `shaders/noise.gdshaderinc`, sem i
 - **Núcleo:** ferro fundido em convecção no núcleo externo e sólido incandescente no interno. O brilho cresce com o dano.
 - **Escudo e atmosfera:** viraram cascas Fresnel, só com a borda luminosa, e não cobrem mais o planeta.
 
+**Aparência procedural** (`VoxelPlanet.palette`): só a textura muda, nada da simulação nem da ficha do planeta.
+
+![Galeria: cada linha é um planeta do catálogo e cada coluna uma seed](img/visual_galeria_planetas.png)
+
+- A seed visual combina a entidade do planeta e a seed da partida. Cada partida tem planetas com outra cara, e o mesmo save mostra sempre o mesmo visual.
+- A composição define a família visual. Rochoso, vulcânico, metálico, gelado, oceânico e carbonáceo têm de 3 a 5 biomas cada (terra baixa, terra alta, picos e água).
+- Dentro da família, a seed sorteia:
+  - bioma, matiz e saturação;
+  - uma terceira cor de terreno puxada para a cor de destaque do catálogo, para Terra Nova continuar reconhecível;
+  - escala dos continentes, escala do detalhe e distorção do ruído (litorais recortados e redemoinhos);
+  - nível do mar dentro da faixa da cobertura de água da ficha;
+  - calotas de gelo, respeitando temperatura e composição;
+  - faixas por latitude, mais comuns em gelados e carbonáceos;
+  - crateras antigas decorativas, fortes em planetas sem atmosfera;
+  - nuvens que derivam, proporcionais à pressão atmosférica;
+  - as cores do manto, do magma e do núcleo.
+- O mesmo sorteio varia o relevo da malha, que também é só visual.
+- A galeria sai de `tests/tools/screenshot_planets.gd`.
+- Teste: `test_procedural_look_is_deterministic_and_varies_by_seed` verifica que a mesma seed dá a mesma aparência, que 12 seeds dão pelo menos 10 visuais distintos e que a composição se mantém (planeta oceânico continua com água, metálico continua metálico).
+
 ![Estrela e céu](img/visual_estrela.png)
 
 **Céu e estrelas:**
@@ -689,7 +709,7 @@ Texturas procedurais por camada (ruído 3D em `shaders/noise.gdshaderinc`, sem i
 - **Preparação da partida:** três colunas (arquétipos, ficha, configuração). O SpinBox de inimigos e planetas virou um seletor [−] valor [+] do tamanho do polegar, e os campos da partida ficam alinhados num formulário.
 - **Campanha:** a próxima missão disponível aparece em destaque.
 
-Testes: `tests/unit/test_voxel_planet.gd` (2) cobre escavação por Marching Cubes e camadas expostas, feridas mais fundas com o núcleo baixo, estilhaço e determinismo.
+Testes: `tests/unit/test_voxel_planet.gd` (3) cobre escavação por Marching Cubes e camadas expostas, feridas mais fundas com o núcleo baixo, estilhaço e determinismo.
 
 **Em aberto:**
 

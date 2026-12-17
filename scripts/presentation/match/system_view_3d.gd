@@ -285,7 +285,7 @@ func _build_static() -> void:
 		add_child(root)
 		# Planeta em voxels destrutíveis: crosta texturizada, manto e núcleo (expostos pelas crateras).
 		var sphere := VoxelPlanet.new()
-		sphere.setup(p.radius_uw * S, pdef, hash(p.entity_id))
+		sphere.setup(p.radius_uw * S, pdef, hash("%s:%d" % [p.entity_id, s.root_seed]))
 		sphere.set_light_position(w3(s.star.position_uw))
 		root.add_child(sphere)
 		var shield := MeshInstance3D.new()

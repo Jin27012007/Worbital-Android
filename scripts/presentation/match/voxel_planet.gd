@@ -74,7 +74,7 @@ func setup(p_radius: float, pdef: PlanetDefinition, p_seed: int) -> void:
 	_mat.shader = SHADER
 	_mat.set_shader_parameter("radius", radius)
 	_mat.set_shader_parameter("seed", float(absi(p_seed) % 997) * 0.37)
-	apply_palette(_mat, pdef)
+	apply_palette(_mat, pdef, p_seed)
 	material_override = _mat
 	# Relevo: a superfície varia ±0,8 ponto por ruído determinístico (montanhas e vales).
 	var noise := FastNoiseLite.new()
@@ -98,68 +98,111 @@ func set_light_position(p: Vector3) -> void:
 	_mat.set_shader_parameter("light_pos", p)
 
 
-## Paleta e propriedades de superfície pela composição e ficha física do planeta.
-static func apply_palette(m: ShaderMaterial, pdef: PlanetDefinition) -> void:
-	var base := pdef.base_color
-	var accent := pdef.accent_color
-	var land_a := accent.darkened(0.25)
-	var land_b := base.lerp(Color(0.45, 0.36, 0.26), 0.5)
-	var peak := Color(0.82, 0.82, 0.8)
-	var water := Color(0.06, 0.22, 0.5)
-	var water_level := 0.3 + clampf(float(pdef.water_coverage_pct) / 100.0, 0.0, 0.9) * 0.32 if pdef.water_coverage_pct > 0 else 0.0
-	var ice := 0.1
-	var metallic := 0.0
-	var lava := 0.0
-	var mantle := Color(0.42, 0.15, 0.08)
-	match String(pdef.composition):
-		"rocky":
-			land_a = Color(0.22, 0.45, 0.2)
-			land_b = Color(0.55, 0.46, 0.3)
-			water = base.darkened(0.45)
-		"volcanic":
-			land_a = Color(0.22, 0.16, 0.14)
-			land_b = base.darkened(0.35)
-			peak = Color(0.35, 0.3, 0.28)
-			lava = 1.0
-			ice = 0.0
-			mantle = Color(0.5, 0.14, 0.06)
-		"metallic":
-			land_a = Color(0.5, 0.5, 0.52)
-			land_b = Color(0.62, 0.5, 0.36)
-			peak = Color(0.8, 0.78, 0.74)
-			metallic = 0.75
-			ice = 0.04
-		"icy":
-			land_a = Color(0.78, 0.88, 0.98)
-			land_b = Color(0.55, 0.72, 0.9)
-			peak = Color(0.96, 0.98, 1.0)
-			water = Color(0.25, 0.45, 0.7)
-			water_level = 0.22
-			ice = 0.35
-			mantle = Color(0.2, 0.25, 0.35)
-		"oceanic":
-			land_a = Color(0.2, 0.55, 0.35)
-			land_b = Color(0.75, 0.7, 0.5)
-			water = Color(0.04, 0.24, 0.45)
-		"carbonaceous":
-			land_a = Color(0.16, 0.14, 0.16)
-			land_b = accent.darkened(0.55)
-			peak = accent.darkened(0.2)
-			ice = 0.0
-			mantle = Color(0.3, 0.12, 0.25)
+## Aparência procedural (só textura, nada da simulação): a composição define a família visual e
+## a seed sorteia, dentro dela, bioma, matizes, escala dos continentes, nível do mar, gelo,
+## faixas, crateras decorativas, nuvens e as cores do manto e do núcleo. Mesma seed, mesmo planeta.
+static func palette(pdef: PlanetDefinition, p_seed: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("planet_look:%d:%s" % [p_seed, pdef.definition_id])
+	var comp := String(pdef.composition)
+	var has_air := pdef.atmosphere_pressure_atm > 0.05
+	# Biomas por composição: [terra baixa, terra alta, picos, água].
+	var biomes: Dictionary = {
+		"rocky": [
+			[Color(0.22, 0.45, 0.2), Color(0.55, 0.46, 0.3), Color(0.85, 0.85, 0.82), Color(0.06, 0.24, 0.52)],
+			[Color(0.55, 0.5, 0.25), Color(0.7, 0.45, 0.25), Color(0.9, 0.85, 0.75), Color(0.05, 0.3, 0.45)],
+			[Color(0.3, 0.38, 0.22), Color(0.4, 0.32, 0.28), Color(0.75, 0.75, 0.78), Color(0.08, 0.2, 0.4)],
+			[Color(0.6, 0.35, 0.2), Color(0.78, 0.6, 0.38), Color(0.95, 0.9, 0.8), Color(0.1, 0.32, 0.5)],
+			[Color(0.15, 0.4, 0.35), Color(0.45, 0.5, 0.35), Color(0.85, 0.9, 0.85), Color(0.04, 0.2, 0.45)],
+		],
+		"volcanic": [
+			[Color(0.22, 0.16, 0.14), Color(0.4, 0.22, 0.15), Color(0.35, 0.3, 0.28), Color(0.3, 0.12, 0.05)],
+			[Color(0.12, 0.12, 0.13), Color(0.3, 0.28, 0.26), Color(0.55, 0.5, 0.42), Color(0.25, 0.08, 0.04)],
+			[Color(0.35, 0.3, 0.12), Color(0.5, 0.42, 0.2), Color(0.7, 0.65, 0.3), Color(0.3, 0.15, 0.04)],
+		],
+		"metallic": [
+			[Color(0.5, 0.5, 0.52), Color(0.62, 0.5, 0.36), Color(0.82, 0.8, 0.76), Color(0.25, 0.28, 0.32)],
+			[Color(0.45, 0.32, 0.25), Color(0.65, 0.4, 0.28), Color(0.85, 0.65, 0.5), Color(0.2, 0.15, 0.12)],
+			[Color(0.35, 0.4, 0.45), Color(0.55, 0.6, 0.62), Color(0.9, 0.92, 0.95), Color(0.15, 0.2, 0.28)],
+		],
+		"icy": [
+			[Color(0.78, 0.88, 0.98), Color(0.55, 0.72, 0.9), Color(0.96, 0.98, 1.0), Color(0.25, 0.45, 0.7)],
+			[Color(0.7, 0.85, 0.85), Color(0.45, 0.65, 0.75), Color(0.95, 1.0, 1.0), Color(0.15, 0.45, 0.6)],
+			[Color(0.85, 0.82, 0.9), Color(0.6, 0.55, 0.75), Color(0.98, 0.96, 1.0), Color(0.35, 0.3, 0.6)],
+		],
+		"oceanic": [
+			[Color(0.2, 0.55, 0.35), Color(0.75, 0.7, 0.5), Color(0.9, 0.9, 0.85), Color(0.04, 0.24, 0.45)],
+			[Color(0.25, 0.5, 0.25), Color(0.6, 0.55, 0.4), Color(0.85, 0.88, 0.85), Color(0.02, 0.3, 0.42)],
+			[Color(0.5, 0.6, 0.3), Color(0.85, 0.78, 0.55), Color(0.95, 0.92, 0.85), Color(0.06, 0.18, 0.5)],
+		],
+		"carbonaceous": [
+			[Color(0.16, 0.14, 0.16), Color(0.35, 0.2, 0.35), Color(0.55, 0.4, 0.55), Color(0.12, 0.08, 0.15)],
+			[Color(0.12, 0.12, 0.1), Color(0.32, 0.28, 0.2), Color(0.5, 0.45, 0.35), Color(0.1, 0.1, 0.08)],
+			[Color(0.2, 0.12, 0.1), Color(0.4, 0.2, 0.15), Color(0.6, 0.4, 0.3), Color(0.15, 0.06, 0.05)],
+		],
+	}
+	var options: Array = biomes.get(comp, biomes["rocky"])
+	var bio: Array = options[rng.randi() % options.size()]
+	var hue := rng.randf_range(-0.06, 0.06)
+	var land_a: Color = _jitter(bio[0], hue, rng)
+	var land_b: Color = _jitter(bio[1], hue, rng)
+	var peak: Color = _jitter(bio[2], hue * 0.5, rng)
+	var water: Color = _jitter(bio[3], hue * 0.5, rng)
+	# Um toque da cor de catálogo do planeta, para a identidade continuar reconhecível.
+	land_b = land_b.lerp(pdef.base_color, 0.18)
+	var land_c := land_a.lerp(land_b, 0.5).lerp(pdef.accent_color, rng.randf_range(0.1, 0.35))
+	var water_level := 0.0
+	if pdef.water_coverage_pct > 0:
+		water_level = 0.3 + clampf(float(pdef.water_coverage_pct) / 100.0, 0.0, 0.9) * 0.32 + rng.randf_range(-0.05, 0.05)
+	elif comp == "icy":
+		water_level = rng.randf_range(0.15, 0.3)
+	elif comp == "volcanic":
+		water_level = rng.randf_range(0.0, 0.32)  # mares de lava resfriada
+	var ice := rng.randf_range(0.04, 0.16)
+	if comp == "icy":
+		ice = rng.randf_range(0.25, 0.45)
+	elif comp == "volcanic" or comp == "carbonaceous":
+		ice = 0.0
 	if pdef.temperature_c > 60:
 		ice = 0.0
 	elif pdef.temperature_c < -60:
 		ice = maxf(ice, 0.25)
-	m.set_shader_parameter("land_a", land_a)
-	m.set_shader_parameter("land_b", land_b)
-	m.set_shader_parameter("peak", peak)
-	m.set_shader_parameter("water", water)
-	m.set_shader_parameter("water_level", water_level)
-	m.set_shader_parameter("ice_caps", ice)
-	m.set_shader_parameter("metallic_surface", metallic)
-	m.set_shader_parameter("lava_surface", lava)
-	m.set_shader_parameter("mantle", mantle)
+	var bands := rng.randf_range(0.0, 0.25)
+	if comp == "icy" or comp == "carbonaceous":
+		bands = rng.randf_range(0.15, 0.6)
+	var mantle := Color.from_hsv(rng.randf_range(0.0, 0.07), rng.randf_range(0.55, 0.8), rng.randf_range(0.35, 0.5))
+	if comp == "icy":
+		mantle = Color.from_hsv(rng.randf_range(0.55, 0.68), 0.4, 0.4)
+	elif comp == "carbonaceous":
+		mantle = Color.from_hsv(rng.randf_range(0.8, 0.95), 0.5, 0.35)
+	var magma := Color.from_hsv(rng.randf_range(0.02, 0.1), 0.9, 1.0)
+	var core_outer := Color.from_hsv(rng.randf_range(0.07, 0.13), rng.randf_range(0.7, 0.9), 1.0)
+	return {
+		"land_a": land_a, "land_b": land_b, "land_c": land_c, "peak": peak, "water": water,
+		"water_level": water_level, "ice_caps": ice,
+		"metallic_surface": rng.randf_range(0.5, 0.9) if comp == "metallic" else 0.0,
+		"lava_surface": rng.randf_range(0.6, 1.0) if comp == "volcanic" else 0.0,
+		"cont_scale": rng.randf_range(1.5, 3.4),
+		"detail_scale": rng.randf_range(6.0, 12.0),
+		"warp": rng.randf_range(0.0, 1.2),
+		"bands": bands,
+		"band_freq": rng.randf_range(5.0, 14.0),
+		"impact_marks": rng.randf_range(0.5, 1.0) if not has_air else rng.randf_range(0.0, 0.3),
+		"clouds": clampf(pdef.atmosphere_pressure_atm, 0.0, 1.5) * rng.randf_range(0.25, 0.55) if has_air else 0.0,
+		"cloud_color": Color(1, 1, 1).lerp(pdef.accent_color, rng.randf_range(0.0, 0.35)),
+		"mantle": mantle, "magma": magma, "core_outer": core_outer,
+	}
+
+
+static func _jitter(c: Color, hue: float, rng: RandomNumberGenerator) -> Color:
+	var h := fposmod(c.h + hue + rng.randf_range(-0.02, 0.02), 1.0)
+	return Color.from_hsv(h, clampf(c.s * rng.randf_range(0.85, 1.2), 0.0, 1.0), clampf(c.v * rng.randf_range(0.88, 1.12), 0.0, 1.0))
+
+
+static func apply_palette(m: ShaderMaterial, pdef: PlanetDefinition, p_seed: int) -> void:
+	var look := palette(pdef, p_seed)
+	for k in look:
+		m.set_shader_parameter(k, look[k])
 
 
 func _idx(x: int, y: int, z: int) -> int:

@@ -10,7 +10,7 @@ Jogo original de estratégia espacial e artilharia orbital, planejado para Andro
   - Projeto Godot executável (renderer Mobile, paisagem) com conteúdo em Resources validados (165 definições).
   - RK4 de passo fixo com gravidade, arrasto atmosférico e colisão contínua; órbitas hierárquicas (luas orbitam planetas).
   - Vista 3D ¾ com câmera fixa que enquadra o sistema inteiro (arraste para mover, pinça para zoom).
-  - Planetas em voxel destrutíveis com superfície suave por Marching Cubes, crosta, manto e núcleo texturizados (crateras expõem o interior incandescente; o planeta destruído se estilhaça em destroços), céu procedural com nebulosas e faixa galáctica, estrelas com fotosfera e coroa animadas em 5 tipos (amarela, vermelha, branca, laranja e gigante azul).
+  - Planetas em voxel destrutíveis com superfície suave por Marching Cubes e aparência procedural por seed (bioma, cores, continentes, oceanos, gelo, faixas, crateras e nuvens variam a cada partida), crosta, manto e núcleo texturizados (crateras expõem o interior incandescente; o planeta destruído se estilhaça em destroços), céu procedural com nebulosas e faixa galáctica, estrelas com fotosfera e coroa animadas em 5 tipos (amarela, vermelha, branca, laranja e gigante azul).
   - Interface repaginada: botões em volume com variações (principal, perigo, discreto, aba), painéis em vidro, fundo estrelado animado nos menus e preparação da partida em três colunas com seletores para o polegar.
   - 6 arquétipos planetários e 6 planetas com ficha física (composição, atmosfera, gravidade, campo magnético, rotação).
   - Armas instaladas por estruturas (17 armas, incluindo projetor de singularidade e canhão repulsor; 11 munições e ogivas, 6 tipos de dano, salvas, espoleta de proximidade e EMP; dispersão conhecida e reproduzível por seed); dano localizado por slot com estados de estrutura, crateras, obras com tempo e reparo de estruturas.
@@ -24,7 +24,7 @@ Jogo original de estratégia espacial e artilharia orbital, planejado para Andro
   - Escaramuça customizável: 1 a 4 inimigos (todos contra todos) e até 7 planetas, com planetas neutros.
   - Arena procedural determinística por seed e campanha de 6 missões com escolha de rota e finais alternativos.
   - IA por utilidade com percepção de ameaças e 3 dificuldades.
-  - Save versionado (v3) com SHA-256 e backup; 148 testes automatizados headless.
+  - Save versionado (v3) com SHA-256 e backup; 149 testes automatizados headless.
   - Simuladores de balanceamento IA × IA em lote (`tests/tools/balance.gd` para duelos, `tests/tools/balance_multi.gd` para 3–4 participantes, sobrevivência e combate livre).
   - Detalhes e decisões em [Implementação da Fatia Vertical](docs/IMPLEMENTACAO_FATIA_VERTICAL.md) (§9: balanceamento desta iteração; §10: partida customizada; §10.4: progressão, câmera lenta e sistemas novos; §10.5: fragatas, interceptadores, alianças e armas gravitacionais; §10.6: balanceamento por simulação; §10.7: relógio e fúria solar; §10.8: repaginada visual; §11.1: o que falta do planejamento).
 - **Ainda não validado:** execução em aparelho Android real (a exportação exige SDK e templates instalados localmente) e balanceamento com pessoas (as simulações IA × IA estão em §9).
