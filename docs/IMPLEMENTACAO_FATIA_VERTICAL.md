@@ -759,6 +759,20 @@ As texturas trocaram o aspecto realista por um visual de desenho animado:
 - **Luas e asteroides**: novo shader `minor_toon.gdshader`, com dois tons, crateras recortadas, luz em bandas e contorno.
 - **Atmosfera e fundo**: a atmosfera tem halo de borda nítida. O céu ficou azul-marinho em vez de preto, com nebulosas mais saturadas.
 
+### Projéteis e explosões em estilo cartoon
+
+Os efeitos de combate agora são desenhados em 2D sobre a vista de cima (`_draw_fx()`), com formas chapadas e contorno escuro. Antes eram esferas brilhantes 3D. Para conferir, use a captura `tests/tools/screenshot_fx.gd`.
+
+- **Balas** (canhões, plasma, laser): bolinha com contorno, um lado mais claro e brilho branco. O rastro é uma faixa opaca na cor da arma, com miolo branco e contorno, que afina para trás.
+- **Mísseis, foguetes e torpedos:** corpo alongado com ponta clara, aletas e chama tremulando. O rastro é de bolinhas de fumaça que crescem e somem.
+- **Explosões** (`BOOM_TIME` = 1,3 s), com tamanho conforme o dano:
+  - uma estrela de 9 pontas em branco, amarelo e laranja, com contorno, que cresce rápido, pulsa e encolhe;
+  - anel de choque branco e faíscas em traços;
+  - nuvens de fumaça violeta que se espalham;
+  - número de dano com contorno, que salta e sobe.
+- **Interceptações:** versão ciano, menor, com o texto "INTERCEPTADO".
+- **Destroços de voxel:** cores vivas sem sombreamento.
+
 
 ## 11. Pendências conhecidas
 
