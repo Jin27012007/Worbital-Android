@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="StarDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/star_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"star.main_sequence.orange"
+name_key = &"content.star.orange.name"
+description_key = &"content.star.orange.desc"
+spectral_class = &"K"
+base_mass_um = 4700000.0
+base_radius_uw = 100.0
+base_temperature_k = 4600.0
+base_luminosity = 0.6
+core_color = Color(1, 0.72, 0.42, 1)
+glow_color = Color(1, 0.48, 0.2, 0.36)

@@ -118,6 +118,12 @@ star("red_dwarf", "star.main_sequence.red", "red", spectral_class="M", base_mass
 star("white_main_sequence", "star.main_sequence.white", "white", spectral_class="F", base_mass_um=6900000.0,
      base_radius_uw=125.0, base_temperature_k=7000.0, base_luminosity=2.0,
      core_color=color(0.92, 0.95, 1, 1), glow_color=color(0.6, 0.75, 1, 0.35))
+star("orange_main_sequence", "star.main_sequence.orange", "orange", spectral_class="K", base_mass_um=4700000.0,
+     base_radius_uw=100.0, base_temperature_k=4600.0, base_luminosity=0.6,
+     core_color=color(1, 0.72, 0.42, 1), glow_color=color(1, 0.48, 0.2, 0.36))
+star("blue_giant", "star.giant.blue", "blue", spectral_class="B", base_mass_um=7800000.0,
+     base_radius_uw=135.0, base_temperature_k=15000.0, base_luminosity=3.2,
+     core_color=color(0.72, 0.84, 1, 1), glow_color=color(0.35, 0.55, 1, 0.4))
 
 # ============================================================ Planetas (ficha física)
 def planet(file, did, key, **kw):

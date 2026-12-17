@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="StarDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/star_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"star.giant.blue"
+name_key = &"content.star.blue.name"
+description_key = &"content.star.blue.desc"
+spectral_class = &"B"
+base_mass_um = 7800000.0
+base_radius_uw = 135.0
+base_temperature_k = 15000.0
+base_luminosity = 3.2
+core_color = Color(0.72, 0.84, 1, 1)
+glow_color = Color(0.35, 0.55, 1, 0.4)

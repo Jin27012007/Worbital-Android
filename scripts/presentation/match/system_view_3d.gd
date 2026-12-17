@@ -7,6 +7,9 @@ signal aim_changed(angle_rad: float, power: float)
 const S: float = 0.01  # unidades de mundo 3D por UW
 const ATMOSPHERE_SHADER := preload("res://shaders/atmosphere.gdshader")
 const SHIELD_SHADER := preload("res://shaders/shield.gdshader")
+const SKY_SHADER := preload("res://shaders/space_sky.gdshader")
+const STAR_SHADER := preload("res://shaders/star_surface.gdshader")
+const CORONA_SHADER := preload("res://shaders/star_corona.gdshader")
 const DEBRIS_LIFETIME := 7.0
 const AIM_MAX_DRAG_PX: float = 220.0
 const TRAIL_LEN: int = 40
@@ -88,11 +91,12 @@ var _time: float = 0.0
 
 var _touches: Dictionary = {}
 var _aiming_touch: int = -1
-var _star_mat: StandardMaterial3D
+var _star_mat: ShaderMaterial
 var _star_core: Color = Color.WHITE
-var _star_glow: Sprite3D
+var _star_glow: MeshInstance3D
+var _corona_mat: ShaderMaterial
 var _star_glow_color: Color = Color.WHITE
-var _star_glow_px: float = 0.01
+var _env: Environment
 var _star_light: OmniLight3D
 var _flare_rings: Array[MeshInstance3D] = []
 var _debris: Array = []
@@ -108,6 +112,7 @@ func _ready() -> void:
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
 	e.background_color = Color(0.01, 0.012, 0.03)
+	e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.35, 0.4, 0.6)
 	e.ambient_light_energy = 0.6
@@ -115,6 +120,7 @@ func _ready() -> void:
 	e.glow_intensity = 0.9
 	e.glow_bloom = 0.15
 	env.environment = e
+	_env = e
 	add_child(env)
 
 	camera = Camera3D.new()
@@ -131,7 +137,6 @@ func _ready() -> void:
 	_line_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_line_mat.no_depth_test = false
 
-	_build_starfield()
 	_static_lines = MeshInstance3D.new()
 	add_child(_static_lines)
 	_dyn_mesh = ImmediateMesh.new()
@@ -163,27 +168,30 @@ static func w3(v: Vector2, h: float = 0.0) -> Vector3:
 
 # ---------------------------------------------------------------- Cena
 
-func _build_starfield() -> void:
-	var im := ImmediateMesh.new()
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.use_point_size = true
-	mat.point_size = 2.0
+## Céu procedural (estrelas coloridas, faixa galáctica, nebulosas); cores e orientação variam por arena.
+func _build_sky(arena_seed: int) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 12345  # apenas decoração
-	im.surface_begin(Mesh.PRIMITIVE_POINTS, mat)
-	for i in 900:
-		var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1))
-		if dir.length() < 0.1:
-			continue
-		var b := rng.randf_range(0.25, 1.0)
-		im.surface_set_color(Color(0.75 * b, 0.8 * b, b))
-		im.surface_add_vertex(dir.normalized() * 150.0)
-	im.surface_end()
-	var mi := MeshInstance3D.new()
-	mi.mesh = im
-	add_child(mi)
+	rng.seed = arena_seed * 7919 + 17  # apenas decoração
+	var mat := ShaderMaterial.new()
+	mat.shader = SKY_SHADER
+	mat.set_shader_parameter("seed", rng.randf_range(0.0, 50.0))
+	var palettes := [
+		[Color(0.42, 0.12, 0.6), Color(0.05, 0.38, 0.65)],
+		[Color(0.6, 0.15, 0.3), Color(0.2, 0.2, 0.65)],
+		[Color(0.1, 0.45, 0.5), Color(0.45, 0.2, 0.6)],
+		[Color(0.65, 0.3, 0.12), Color(0.3, 0.12, 0.5)],
+		[Color(0.15, 0.5, 0.3), Color(0.08, 0.25, 0.6)],
+	]
+	var pal: Array = palettes[rng.randi() % palettes.size()]
+	mat.set_shader_parameter("nebula_a", pal[0])
+	mat.set_shader_parameter("nebula_b", pal[1])
+	mat.set_shader_parameter("band_normal", Vector3(rng.randf_range(-0.5, 0.5), 1.0, rng.randf_range(-0.5, 0.5)).normalized())
+	mat.set_shader_parameter("nebula_strength", rng.randf_range(0.8, 1.3))
+	var sky := Sky.new()
+	sky.sky_material = mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	_env.sky = sky
+	_env.background_mode = Environment.BG_SKY
 
 
 func _build_static() -> void:
@@ -191,43 +199,43 @@ func _build_static() -> void:
 	var catalog := session.catalog
 	# Estrela: núcleo emissivo, halo e luz pontual.
 	var sdef := catalog.star(s.star.definition_id)
+	_build_sky(s.root_seed + maxi(s.arena_seed, 0) * 31)
 	var star := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = s.star.radius_uw * S
 	sm.height = sm.radius * 2.0
+	sm.radial_segments = 96
+	sm.rings = 48
 	star.mesh = sm
-	var smat := StandardMaterial3D.new()
-	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	smat.albedo_color = sdef.core_color.lightened(0.2)
-	smat.emission_enabled = true
-	smat.emission = sdef.core_color
-	smat.emission_energy_multiplier = 2.0
+	var smat := ShaderMaterial.new()
+	smat.shader = STAR_SHADER
+	smat.set_shader_parameter("core_color", sdef.core_color)
+	smat.set_shader_parameter("hot_color", sdef.core_color.lerp(Color.WHITE, 0.65))
+	smat.set_shader_parameter("seed", float(hash(s.star.definition_id) % 97))
+	smat.set_shader_parameter("intensity", 1.0)
 	star.material_override = smat
 	star.position = w3(s.star.position_uw)
 	add_child(star)
 	_star_mat = smat
 	_star_core = sdef.core_color
-	var glow := Sprite3D.new()
-	var grad := Gradient.new()
-	grad.set_color(0, Color(1, 1, 1, 0.9))
-	grad.set_color(1, Color(1, 1, 1, 0.0))
-	var gt := GradientTexture2D.new()
-	gt.gradient = grad
-	gt.fill = GradientTexture2D.FILL_RADIAL
-	gt.fill_from = Vector2(0.5, 0.5)
-	gt.fill_to = Vector2(0.5, 0.0)
-	gt.width = 128
-	gt.height = 128
-	glow.texture = gt
-	glow.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	glow.shaded = false
-	glow.modulate = sdef.glow_color
-	glow.pixel_size = s.star.radius_uw * S * 4.0 / 128.0
+	# Coroa: quad em billboard com halo, raios e filamentos; o disco ocupa `inner` do quad.
+	var glow := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	var corona_size := s.star.radius_uw * S * 8.0
+	qm.size = Vector2(corona_size, corona_size)
+	glow.mesh = qm
+	var cmat := ShaderMaterial.new()
+	cmat.shader = CORONA_SHADER
+	cmat.set_shader_parameter("glow", sdef.glow_color)
+	cmat.set_shader_parameter("inner", 0.5 / 4.0)
+	cmat.set_shader_parameter("seed", float(hash(s.star.definition_id) % 31))
+	glow.material_override = cmat
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	glow.position = star.position
 	add_child(glow)
 	_star_glow = glow
+	_corona_mat = cmat
 	_star_glow_color = sdef.glow_color
-	_star_glow_px = glow.pixel_size
 	# Fúria solar: anéis de plasma que se expandem da estrela (ocultos até o relógio estourar).
 	for i in 3:
 		var ring := MeshInstance3D.new()
@@ -1024,20 +1032,23 @@ func _update_solar_fury() -> void:
 	var fury := session.state.is_solar_fury()
 	if not fury:
 		if _flare_rings.size() > 0 and _flare_rings[0].visible:
-			_star_glow.modulate = _star_glow_color
-			_star_glow.pixel_size = _star_glow_px
-			_star_mat.emission = _star_core
-			_star_mat.emission_energy_multiplier = 2.0
+			_corona_mat.set_shader_parameter("glow", _star_glow_color)
+			_corona_mat.set_shader_parameter("fury", 0.0)
+			_star_glow.scale = Vector3.ONE
+			_star_mat.set_shader_parameter("fury", 0.0)
+			_star_mat.set_shader_parameter("intensity", 1.0)
 			_star_light.light_color = _star_core.lerp(Color.WHITE, 0.6)
 			for r in _flare_rings:
 				r.visible = false
 		return
 	var pulse := 0.5 + 0.5 * sin(_time * 5.0)
 	var hot := Color(1.0, 0.42, 0.12)
-	_star_glow.modulate = hot.lerp(Color(1.0, 0.8, 0.3), pulse * 0.4)
-	_star_glow.pixel_size = _star_glow_px * (1.7 + 0.35 * pulse)
-	_star_mat.emission = hot
-	_star_mat.emission_energy_multiplier = 3.0 + 2.0 * pulse
+	var hc := hot.lerp(Color(1.0, 0.8, 0.3), pulse * 0.4)
+	_corona_mat.set_shader_parameter("glow", Color(hc.r, hc.g, hc.b, 0.55))
+	_corona_mat.set_shader_parameter("fury", 1.0)
+	_star_glow.scale = Vector3.ONE * (1.3 + 0.2 * pulse)
+	_star_mat.set_shader_parameter("fury", 1.0)
+	_star_mat.set_shader_parameter("intensity", 1.8 + 0.6 * pulse)
 	_star_light.light_color = hot.lerp(Color.WHITE, 0.3)
 	var star_r := session.state.star.radius_uw * S
 	var reach := star_r * 9.0

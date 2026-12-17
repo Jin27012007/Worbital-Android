@@ -96,6 +96,13 @@ func _process(_delta: float) -> bool:
 					_focus(2, 0.06)
 				40:
 					_shot("v4_planeta_destruido")
+					var v: Node = _controller.get("view")
+					var ss: MatchSession = _controller.get("session")
+					v.set("_target", v.call("w3", ss.state.star.position_uw))
+					v.set("_dist", float(v.get("_fit_dist")) * 0.16)
+					v.call("_update_camera")
+				46:
+					_shot("v5_estrela")
 					quit()
 		10:
 			if _frames - _t0 == 20:
