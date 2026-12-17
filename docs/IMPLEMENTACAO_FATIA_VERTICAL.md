@@ -580,6 +580,46 @@ Testes novos: `tests/unit/test_ai_balance.gd` (renovação válida, sem laço, l
 - Duelo clássico: o segundo a jogar venceu 23 de 36 neste lote (no anterior, 16 de 36). Pode ser ruído de amostra; vale repetir com mais sementes.
 - As simulações medem IA contra IA. Os números de dificuldade para pessoas ainda precisam de testes com jogadores.
 
+## 10.7 Relógio de 20 minutos e fúria solar (mata-mata)
+
+![Relógio no topo](img/relogio.png) ![Fúria solar](img/furia_solar.png)
+
+Toda partida tem um **relógio de 20 minutos de jogo**. Ele conta o tempo real com a partida aberta: mira, animação em câmera lenta e turno da IA. No topo aparece "Tempo mm:ss", em laranja nos 2 minutos finais. O relógio fica no save e continua de onde parou ao carregar.
+
+Quando o relógio zera, no fim do turno em curso, a estrela entra em **fúria solar** pelo resto da partida:
+
+| Efeito | Valor |
+|---|---|
+| Escudos | zerados e sem recarga |
+| Antiaéreo, plataformas, patrulhas e iscas | sem cargas |
+| Reparo de núcleo | bloqueado (`ERR_SOLAR_FURY`) |
+| Alianças, trégua e propostas | desfeitas; novas são recusadas |
+| Energia | +60 por rodada para cada planeta |
+| Custo do disparo | sem Metal (só Energia) |
+| Dano dos projéteis | ×1,5 na primeira rodada, +0,5 por rodada, até ×4 |
+
+A vista 3D mostra a estrela pulsando em vermelho-alaranjado, com anéis de plasma que se expandem até as órbitas. O registro e um aviso explicam as regras.
+
+**Determinismo.** O relógio só decide *quando* a fúria começa, sempre num fim de turno; a rodada de início fica gravada em `solar_fury_round`, e o resto é regra pura. `clock_limit_ms` vem das opções da partida (0 desliga, usado em testes).
+
+**IA na fúria.** Não pesquisa, não renova slots e só constrói armas (escudo e reparo não pagam mais). Prioriza o inimigo mais avariado para fechar o mata-mata.
+
+**Simulação.** Os simuladores avançam 25 s de relógio por turno, uma estimativa de mira mais animação. A fúria chega por volta da rodada 24 no duelo, 16 com 3 participantes e 12 com 4.
+
+| Conjunto | Sem relógio (§10.6) | Com relógio e fúria |
+|---|---|---|
+| Combate livre (duelo) | 2–3 de 6 passavam de 60 rodadas | todos terminam por núcleo destruído, cerca de 4 rodadas depois da fúria |
+| FFA 3 participantes | 4–6 de 6 por vitória de aliança | 4 de 5 por núcleo destruído (a fúria desfaz as alianças); fim ~10 rodadas depois |
+| FFA 4 participantes | 1–3 de 6 no desempate do limite | 3 de 3 por núcleo destruído; fim ~15 rodadas depois |
+| Duelo clássico (matriz 6×6, 36 partidas) | 23 de 36 por núcleo destruído, 13 no desempate; arquétipos de 33 a 67% | **36 de 36 por núcleo destruído** (30 chegaram à fúria e acabaram ~3,5 rodadas depois); arquétipos de 33 a 58%; lado 0/1: 20/16 |
+| Sobrevivência (18 rodadas) | humano sobrevive 3 de 6 | 2 de 6: quando o relógio estoura antes da rodada 18, a fúria também tira as defesas do humano |
+
+Testes: `tests/unit/test_solar_fury.gd` (6): relógio padrão e início no fim do turno, defesas, reparo e Energia, alianças, save, relógio desligado e escalada do dano.
+
+**Ajuste junto:** na escolha do arsenal, foguetes e mísseis contra quem tem antiaéreo valem 60% do dano esperado, para o enxame de micromísseis não parecer a melhor arma.
+
+**Em aberto:** com 3 ou 4 participantes, a rodada é longa (75 a 100 s), então o mata-mata ainda leva 10 a 15 rodadas (cerca de 12 a 25 min a mais). Se ficar longo demais com pessoas, dá para escalar o dano mais rápido ou contar o relógio por participante.
+
 ## 11. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).
