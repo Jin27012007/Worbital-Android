@@ -742,6 +742,12 @@ Os planetas ficavam minúsculos porque a câmera enquadrava o sistema inteiro. A
 - **Planetas desenhados 3,6× maiores** (`PLANET_VIS_SCALE`) e corpos menores 2,4× (`MINOR_VIS_SCALE`). A física e a colisão não mudam.
   - Para o visual bater com a simulação, `_vis()` empurra para fora, com queda suave, os pontos desenhados perto de cada corpo: projéteis, rastros, prévia e clarões de impacto. Um acerto termina na superfície desenhada e um quase-acerto raspa o planeta.
   - As luas são desenhadas em órbitas aumentadas pelo mesmo tanto que o planeta cresceu (`draw_pos()`), para não ficarem dentro dele.
+- **Órbitas afastadas e estrela grande no desenho** (`ORBIT_VIS_SPREAD` = 1,75 e `STAR_VIS_SCALE` = 3,2):
+  - As distâncias até a estrela são desenhadas 1,75× maiores e a estrela 3,2× o raio físico. A simulação não muda: alcance das armas, tempos de voo, IA e balanceamento continuam iguais.
+  - `_store_bodies()` guarda a posição da simulação (`_body_dom`) e a desenhada (`_body_pos`). As luas acompanham o planeta hospedeiro sem esticar a própria órbita.
+  - `_vis()` aplica o afastamento a projéteis, rastros, prévia, naves e efeitos. Perto de cada corpo o ponto passa a acompanhar o corpo sem afastamento (de 1,5 a 3,5 raios desenhados, com transição suave), então lançamento, mira e impactos não se deformam. Perto da estrela, o ponto é empurrado para fora do disco desenhado: uma colisão com a estrela termina na borda dela.
+
+  ![Órbitas afastadas e estrela maior](img/orbitas_afastadas.png)
 - **Enquadramento inicial nos planetas**: a câmera mira a caixa que contém a estrela e os planetas nas posições atuais, não as órbitas inteiras nem os cinturões. **Ver sistema** volta a esse enquadramento; tocado de novo, mostra o sistema inteiro, que também é o limite da pinça para afastar.
 
 ### Estilo cartoon com cores vivas

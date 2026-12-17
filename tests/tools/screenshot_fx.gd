@@ -81,8 +81,9 @@ func _stage_surface() -> void:
 	var session: MatchSession = current_scene.get("session")
 	var me := session.state.home_planet(session.state.participants[0].entity_id)
 	var bp: Dictionary = _view.get("_body_pos")
-	var c: Vector2 = bp[me.entity_id]
-	_view.set("_target", Vector3(c.x * 0.01, 0, c.y * 0.01))
+	var cv: Vector2 = bp[me.entity_id]  # onde o planeta é desenhado
+	var c: Vector2 = (_view.get("_body_dom") as Dictionary)[me.entity_id]  # posição na simulação
+	_view.set("_target", Vector3(cv.x * 0.01, 0, cv.y * 0.01))
 	_view.set("_dist", float(_view.get("_home_dist")) * 0.62)
 	_view.call("_update_camera")
 	var ang := -PI * 0.25
@@ -116,10 +117,13 @@ func _stage_fx() -> void:
 	var session: MatchSession = current_scene.get("session")
 	var me := session.state.home_planet(session.state.participants[0].entity_id)
 	var bp: Dictionary = _view.get("_body_pos")
-	var c: Vector2 = bp[me.entity_id]
-	_view.set("_target", Vector3(c.x * 0.01, 0, c.y * 0.01))
+	var cv: Vector2 = bp[me.entity_id]
 	_view.set("_dist", float(_view.get("_home_dist")) * 0.55)
-	_view.set("_target", Vector3(c.x * 0.01 + 0.6, 0, c.y * 0.01))
+	_view.set("_target", Vector3(cv.x * 0.01 + 0.6, 0, cv.y * 0.01))
+	# Os efeitos são posicionados em coordenadas da simulação: desfaz o afastamento de desenho
+	# para que apareçam em volta do planeta desenhado.
+	var sc := session.state.star.position_uw
+	var k: float = (_view.get_script() as Script).get_script_constant_map()["ORBIT_VIS_SPREAD"]
 	_view.call("_update_camera")
 	_view.set("aim_enabled", false)
 	# Projéteis com rastro: bala (canhão), míssil e plasma.
@@ -136,7 +140,7 @@ func _stage_fx() -> void:
 		var row := i / 3
 		specs.append([StringName("p%d" % i), ws[i], Vector2(170 + 150 * col, -230 + 105 * row), Vector2(1, -0.25 + 0.12 * float(i % 4))])
 	for sp in specs:
-		var head: Vector2 = c + sp[2]
+		var head: Vector2 = sc + (cv + (sp[2] as Vector2) - sc) / k
 		var dir: Vector2 = (sp[3] as Vector2).normalized()
 		var t := PackedVector2Array()
 		for i in 30:
@@ -147,10 +151,10 @@ func _stage_fx() -> void:
 	# Explosões em fases diferentes (idade em segundos).
 	var ages := [0.06, 0.2, 0.45, 0.8, 1.1]
 	for i in ages.size():
-		_view.call("add_flash", c + Vector2(-250 + 0 * i, -250 + 125 * i), 30 + 10 * i)
+		_view.call("add_flash", sc + (cv + Vector2(-250 + 0 * i, -250 + 125 * i) - sc) / k, 30 + 10 * i)
 		var fl: Array = _view.get("_flashes")
 		fl[-1]["age"] = ages[i]
 		fl[-1]["frozen"] = true
-	_view.call("add_flash", c + Vector2(-60, 250), 0, "intercept")
+	_view.call("add_flash", sc + (cv + Vector2(-60, 250) - sc) / k, 0, "intercept")
 	(_view.get("_flashes") as Array)[-1]["age"] = 0.25
 	(_view.get("_flashes") as Array)[-1]["frozen"] = true

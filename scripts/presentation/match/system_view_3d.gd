@@ -16,6 +16,13 @@ const DEBRIS_LIFETIME := 7.0
 const MINOR_SHADER := preload("res://shaders/minor_toon.gdshader")
 const PLANET_VIS_SCALE := 3.6
 const MINOR_VIS_SCALE := 2.4
+## Afastamento de desenho: as distâncias até a estrela são desenhadas multiplicadas por este fator
+## (a física não muda: alcance, tempos de voo e balanceamento seguem os mesmos). Perto de cada
+## corpo o desenho volta a ser rígido, então mira, impactos e luas não se deformam.
+const ORBIT_VIS_SPREAD := 1.75
+## A estrela desenhada é bem maior que a da simulação; trajetórias que passam perto dela são
+## empurradas para fora do disco desenhado, como já acontece com os planetas.
+const STAR_VIS_SCALE := 3.2
 const AIM_MAX_DRAG_PX: float = 220.0
 const TRAIL_LEN: int = 40
 const BOOM_TIME := 1.3  # duração da explosão no ar (s)
@@ -92,7 +99,8 @@ var _view_tick: float = 0.0
 var _proj_pos: Dictionary = {}  # id -> Vector2 (UW)
 var _proj_nodes: Dictionary = {}  # id -> Node3D (modelo 3D do projétil)
 var _trails: Dictionary = {}  # id -> PackedVector2Array
-var _body_pos: Dictionary = {}  # id -> Vector2 (UW)
+var _body_pos: Dictionary = {}  # id -> Vector2 (UW) onde o corpo é desenhado (afastado da estrela)
+var _body_dom: Dictionary = {}  # id -> Vector2 (UW) posição na simulação
 var _crater_pending: Dictionary = {}  # planeta -> crateras do turno ainda não mostradas (aparecem no impacto)
 var _moon_host: Dictionary = {}  # lua -> [planeta hospedeiro, afastamento extra de desenho (UW)]
 var _flashes: Array[Dictionary] = []
@@ -221,7 +229,7 @@ func _build_static() -> void:
 	_build_sky(s.root_seed + maxi(s.arena_seed, 0) * 31)
 	var star := MeshInstance3D.new()
 	var sm := SphereMesh.new()
-	sm.radius = s.star.radius_uw * S
+	sm.radius = s.star.radius_uw * STAR_VIS_SCALE * S
 	sm.height = sm.radius * 2.0
 	sm.radial_segments = 96
 	sm.rings = 48
@@ -240,7 +248,7 @@ func _build_static() -> void:
 	# Coroa: quad em billboard com halo, raios e filamentos; o disco ocupa `inner` do quad.
 	var glow := MeshInstance3D.new()
 	var qm := QuadMesh.new()
-	var corona_size := s.star.radius_uw * S * 8.0
+	var corona_size := s.star.radius_uw * STAR_VIS_SCALE * S * 8.0
 	qm.size = Vector2(corona_size, corona_size)
 	glow.mesh = qm
 	var cmat := ShaderMaterial.new()
@@ -279,7 +287,7 @@ func _build_static() -> void:
 	light.position = star.position
 	light.light_color = sdef.core_color.lerp(Color.WHITE, 0.6)
 	light.light_energy = 2.8
-	light.omni_range = 60.0
+	light.omni_range = 60.0 * ORBIT_VIS_SPREAD
 	light.omni_attenuation = 0.4
 	add_child(light)
 	_star_light = light
@@ -291,9 +299,9 @@ func _build_static() -> void:
 		if o.parent_body_id != s.star.entity_id:
 			continue
 		var is_planet := s.get_planet(o.orbiter_body_id) != null
-		_ribbon_circle(im, s.star.position_uw, o.semi_major_axis_uw, 0.018 if is_planet else 0.008,
+		_ribbon_circle(im, s.star.position_uw, o.semi_major_axis_uw * ORBIT_VIS_SPREAD, 0.018 if is_planet else 0.008,
 			Color(0.4, 0.55, 0.95, 0.45) if is_planet else Color(0.6, 0.55, 0.45, 0.25))
-	_ribbon_circle(im, Vector2.ZERO, session.scenario.region_radius_uw, 0.025, Color(0.8, 0.25, 0.25, 0.25))
+	_ribbon_circle(im, _spread(Vector2.ZERO), session.scenario.region_radius_uw * ORBIT_VIS_SPREAD, 0.025, Color(0.8, 0.25, 0.25, 0.25))
 	im.surface_end()
 	_static_lines.mesh = im
 
@@ -430,12 +438,12 @@ func fit_camera() -> void:
 		return
 	var full := 640.0
 	for o in session.state.orbits:
-		full = maxf(full, o.semi_major_axis_uw + 90.0)
+		full = maxf(full, o.semi_major_axis_uw * ORBIT_VIS_SPREAD + 90.0)
 	_extent = full * S
 	_fit_dist = _frame_dist(full * S, full * S, HUD_BOTTOM_PX)
 	# Vista inicial: a caixa que contém a estrela e os planetas onde estão agora (não as órbitas
 	# inteiras), para que os planetas apareçam grandes; a pinça e o arraste levam ao resto.
-	var sr := session.state.star.radius_uw * 1.8
+	var sr := session.state.star.radius_uw * STAR_VIS_SCALE * 1.25
 	var lo := Vector2(-sr, -sr)
 	var hi := -lo
 	for p in session.state.planets:
@@ -501,13 +509,14 @@ func sync_from_state() -> void:
 	if session == null:
 		return
 	var s := session.state
-	_body_pos.clear()
 	_view_tick = float(s.simulation_tick)
 	_crater_pending.clear()
+	var dom := {}
 	for p in s.planets:
-		_body_pos[p.entity_id] = s.planet_position(p.entity_id, s.simulation_tick)
+		dom[p.entity_id] = s.planet_position(p.entity_id, s.simulation_tick)
 	for b in s.minor_bodies:
-		_body_pos[b.entity_id] = s.body_position(b.entity_id, s.simulation_tick)
+		dom[b.entity_id] = s.body_position(b.entity_id, s.simulation_tick)
+	_store_bodies(dom)
 	var live := {}
 	for pr in s.projectiles:
 		_proj_pos[pr.entity_id] = pr.position_uw
@@ -518,6 +527,25 @@ func sync_from_state() -> void:
 			_proj_pos.erase(id)
 			_trails.erase(id)
 	_sync_structures()
+
+
+## Ponto da simulação levado para o desenho afastado (escala radial a partir da estrela).
+func _spread(p: Vector2) -> Vector2:
+	var sc := session.state.star.position_uw
+	return sc + (p - sc) * ORBIT_VIS_SPREAD
+
+
+## Guarda as posições da simulação e calcula onde cada corpo é desenhado. Luas acompanham o
+## planeta hospedeiro sem afastamento (a órbita delas não é esticada).
+func _store_bodies(dom: Dictionary) -> void:
+	_body_dom = dom
+	_body_pos = {}
+	for id in dom:
+		if _moon_host.has(id) and dom.has(_moon_host[id][0]):
+			var host: StringName = _moon_host[id][0]
+			_body_pos[id] = _spread(dom[host]) + (dom[id] as Vector2 - dom[host])
+		else:
+			_body_pos[id] = _spread(dom[id])
 
 
 ## Início da animação de um turno: as crateras dos impactos que ainda vão acontecer ficam
@@ -692,8 +720,10 @@ func show_frame(a: Dictionary, b: Dictionary, t: float) -> void:
 	_view_tick = lerpf(float(a["tick"]), float(b["tick"]), t)
 	var ba: Dictionary = a["bodies"]
 	var bb: Dictionary = b["bodies"]
+	var dom := {}
 	for id in ba:
-		_body_pos[id] = (ba[id] as Vector2).lerp(bb.get(id, ba[id]), t)
+		dom[id] = (ba[id] as Vector2).lerp(bb.get(id, ba[id]), t)
+	_store_bodies(dom)
 	var pa: Dictionary = a["projectiles"]
 	var pb: Dictionary = b["projectiles"]
 	var seen := {}
@@ -1164,12 +1194,12 @@ func clear_flashes() -> void:
 func _surface_of(body_id: StringName) -> Dictionary:
 	var st := session.state
 	var pl := st.get_planet(body_id)
-	if pl != null and _body_pos.has(body_id):
+	if pl != null and _body_dom.has(body_id):
 		var look := VoxelPlanet.palette(session.catalog.planet(pl.definition_id), hash("%s:%d" % [pl.entity_id, st.root_seed]))
-		return {"center": _body_pos[body_id], "dust": (look["land_b"] as Color).lerp(Color(0.7, 0.66, 0.66), 0.18)}
+		return {"center": _body_dom[body_id], "dust": (look["land_b"] as Color).lerp(Color(0.7, 0.66, 0.66), 0.18)}
 	var mb := st.get_minor_body(body_id)
-	if mb != null and _body_pos.has(body_id):
-		return {"center": draw_pos(body_id), "dust": session.catalog.minor_body(mb.definition_id).base_color.lerp(Color(0.7, 0.66, 0.66), 0.3)}
+	if mb != null and _body_dom.has(body_id):
+		return {"center": _body_dom[body_id], "dust": session.catalog.minor_body(mb.definition_id).base_color.lerp(Color(0.7, 0.66, 0.66), 0.3)}
 	if body_id == st.star.entity_id:
 		return {"center": st.star.position_uw, "dust": Color(1.0, 0.75, 0.35)}
 	return {}
@@ -1247,7 +1277,7 @@ func _process(delta: float) -> void:
 			sn.position = w3(orbit_pos, 0.06)
 			sn.rotation = Vector3(-PI * 0.5, -(ang + PI * 0.5) - PI * 0.5, 0.0)
 			continue
-		var sp := ship.position_at(int(_view_tick))
+		var sp := _vis(ship.position_at(int(_view_tick)))
 		sn.position = w3(sp, 0.06)
 		var heading := ship.end_uw - ship.start_uw
 		sn.rotation = Vector3(-PI * 0.5, -heading.angle() - PI * 0.5, 0.0)
@@ -1318,7 +1348,7 @@ func _rebuild_dynamic() -> void:
 		var route := PackedVector3Array()
 		var from := ship.position_at(int(_view_tick))
 		for k in 13:
-			route.append(w3(from.lerp(ship.end_uw, float(k) / 12.0), 0.015))
+			route.append(w3(_vis(from.lerp(ship.end_uw, float(k) / 12.0)), 0.015))
 		_ribbon(_dyn_mesh, route, 0.02, Color(oc.r, oc.g, oc.b, 0.7), Color(oc.r, oc.g, oc.b, 0.25), true)
 		any = true
 	# Rastros: tubo 3D na cor da arma com miolo claro, afinando para trás.
@@ -1394,7 +1424,7 @@ func _draw_overlay() -> void:
 	var sim := session.simulator
 	for i in sim.extra_mass_count():
 		var mp := sim.extra_position(i, int(_view_tick))
-		var mc3 := w3(mp)
+		var mc3 := w3(_vis(mp))
 		if camera.is_position_behind(mc3):
 			continue
 		var msp := camera.unproject_position(mc3)
@@ -1406,7 +1436,7 @@ func _draw_overlay() -> void:
 			continue
 		var moving := sim.extra_position(i, int(_view_tick) + 60).distance_to(mp) > 1.0
 		if moving:
-			var back := camera.unproject_position(w3(sim.extra_position(i, int(_view_tick) - 240)))
+			var back := camera.unproject_position(w3(_vis(sim.extra_position(i, int(_view_tick) - 240))))
 			_overlay.draw_line(msp, back, Color(0.75, 0.9, 1.0, 0.35), 6.0, true)
 			_overlay.draw_circle(msp, 7.0, Color(0.9, 0.97, 1.0, 0.95), true, -1.0, true)
 		else:
@@ -1921,22 +1951,39 @@ func _pan(from: Vector2, to: Vector2) -> void:
 ## fora com uma queda suave: a superfície real cai sobre a desenhada e, longe dos corpos, nada muda.
 ## Assim, um quase-acerto raspa o planeta desenhado e um acerto termina na superfície visível.
 func _vis(pos: Vector2) -> Vector2:
-	var out := pos
+	var out := _spread(pos)
+	# Perto de um corpo o ponto passa a acompanhar o corpo sem afastamento (rígido), e então é
+	# empurrado para fora do corpo desenhado maior.
 	for p in session.state.planets:
-		out = _push_out(out, pos, p.entity_id, p.radius_uw, PLANET_VIS_SCALE)
+		out = _attach(out, pos, p.entity_id, p.radius_uw, PLANET_VIS_SCALE)
 	for b in session.state.minor_bodies:
-		if _moon_host.has(b.entity_id) and _body_pos.has(b.entity_id):
-			# Perto de uma lua, o ponto acompanha o deslocamento dela até a órbita desenhada.
-			var real: Vector2 = _body_pos[b.entity_id]
-			var shift := draw_pos(b.entity_id) - real
-			var band := 3.0 * b.radius_uw * MINOR_VIS_SCALE
-			var w := clampf(1.0 - (pos.distance_to(real) - b.radius_uw) / band, 0.0, 1.0)
-			var moved := pos + shift * w
-			out += shift * w
-			out = _push_out_at(out, moved, real + shift, b.radius_uw, MINOR_VIS_SCALE)
-		else:
-			out = _push_out(out, pos, b.entity_id, b.radius_uw, MINOR_VIS_SCALE)
+		out = _attach(out, pos, b.entity_id, b.radius_uw, MINOR_VIS_SCALE)
+	# Estrela: a colisão da simulação (raio real) cai na borda do disco desenhado.
+	var st := session.state.star
+	var off := pos - st.position_uw
+	var d := off.length()
+	var rs := st.radius_uw
+	var band := 2.0 * rs * STAR_VIS_SCALE
+	if d > 0.001 and d < rs + band:
+		var push := rs * (STAR_VIS_SCALE - ORBIT_VIS_SPREAD) * clampf(1.0 - (maxf(d, rs) - rs) / band, 0.0, 1.0)
+		out += off / d * push
 	return out
+
+
+func _attach(out: Vector2, pos: Vector2, id: StringName, r: float, k: float) -> Vector2:
+	if not _body_dom.has(id):
+		return out
+	var cd: Vector2 = _body_dom[id]
+	var off := pos - cd
+	var d := off.length()
+	var rv := r * k
+	var rigid_in := rv * 1.5
+	var rigid_out := rv * 3.5
+	if d >= rigid_out:
+		return out
+	var w := 1.0 - smoothstep(rigid_in, rigid_out, d)
+	out = out.lerp(draw_pos(id) + off, w)
+	return _push_out_at(out, pos, cd, r, k)
 
 
 ## Centro de desenho de um corpo: igual ao da simulação, exceto luas, afastadas do planeta
@@ -1952,12 +1999,6 @@ func draw_pos(id: StringName) -> Vector2:
 	var off := c - hc
 	var d := off.length()
 	return c if d < 0.001 else hc + off / d * (d + float(h[1]))
-
-
-func _push_out(out: Vector2, pos: Vector2, id: StringName, r: float, k: float) -> Vector2:
-	if not _body_pos.has(id):
-		return out
-	return _push_out_at(out, pos, _body_pos[id], r, k)
 
 
 func _push_out_at(out: Vector2, pos: Vector2, c: Vector2, r: float, k: float) -> Vector2:
@@ -2027,8 +2068,8 @@ func _update_solar_fury() -> void:
 	_star_mat.set_shader_parameter("fury", 1.0)
 	_star_mat.set_shader_parameter("intensity", 1.8 + 0.6 * pulse)
 	_star_light.light_color = hot.lerp(Color.WHITE, 0.3)
-	var star_r := session.state.star.radius_uw * S
-	var reach := star_r * 9.0
+	var star_r := session.state.star.radius_uw * STAR_VIS_SCALE * S
+	var reach := session.state.star.radius_uw * S * 9.0 * ORBIT_VIS_SPREAD
 	for i in _flare_rings.size():
 		var r := _flare_rings[i]
 		var phase := fmod(_time * 0.45 + float(i) / float(_flare_rings.size()), 1.0)
