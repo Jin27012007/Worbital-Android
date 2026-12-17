@@ -107,38 +107,39 @@ static func palette(pdef: PlanetDefinition, p_seed: int) -> Dictionary:
 	var comp := String(pdef.composition)
 	var has_air := pdef.atmosphere_pressure_atm > 0.05
 	# Biomas por composição: [terra baixa, terra alta, picos, água].
+	# Paletas de desenho animado: cores saturadas e claras, com contraste entre os tons.
 	var biomes: Dictionary = {
 		"rocky": [
-			[Color(0.22, 0.45, 0.2), Color(0.55, 0.46, 0.3), Color(0.85, 0.85, 0.82), Color(0.06, 0.24, 0.52)],
-			[Color(0.55, 0.5, 0.25), Color(0.7, 0.45, 0.25), Color(0.9, 0.85, 0.75), Color(0.05, 0.3, 0.45)],
-			[Color(0.3, 0.38, 0.22), Color(0.4, 0.32, 0.28), Color(0.75, 0.75, 0.78), Color(0.08, 0.2, 0.4)],
-			[Color(0.6, 0.35, 0.2), Color(0.78, 0.6, 0.38), Color(0.95, 0.9, 0.8), Color(0.1, 0.32, 0.5)],
-			[Color(0.15, 0.4, 0.35), Color(0.45, 0.5, 0.35), Color(0.85, 0.9, 0.85), Color(0.04, 0.2, 0.45)],
+			[Color(0.36, 0.78, 0.3), Color(0.86, 0.66, 0.36), Color(0.98, 0.96, 0.9), Color(0.1, 0.45, 0.92)],
+			[Color(0.9, 0.72, 0.3), Color(0.9, 0.45, 0.28), Color(1.0, 0.92, 0.78), Color(0.1, 0.62, 0.85)],
+			[Color(0.55, 0.82, 0.3), Color(0.62, 0.44, 0.36), Color(0.92, 0.92, 0.98), Color(0.15, 0.4, 0.85)],
+			[Color(0.95, 0.52, 0.3), Color(0.98, 0.78, 0.45), Color(1.0, 0.96, 0.88), Color(0.12, 0.6, 0.9)],
+			[Color(0.2, 0.75, 0.58), Color(0.6, 0.78, 0.38), Color(0.95, 1.0, 0.92), Color(0.08, 0.4, 0.88)],
 		],
 		"volcanic": [
-			[Color(0.22, 0.16, 0.14), Color(0.4, 0.22, 0.15), Color(0.35, 0.3, 0.28), Color(0.3, 0.12, 0.05)],
-			[Color(0.12, 0.12, 0.13), Color(0.3, 0.28, 0.26), Color(0.55, 0.5, 0.42), Color(0.25, 0.08, 0.04)],
-			[Color(0.35, 0.3, 0.12), Color(0.5, 0.42, 0.2), Color(0.7, 0.65, 0.3), Color(0.3, 0.15, 0.04)],
+			[Color(0.42, 0.2, 0.32), Color(0.68, 0.26, 0.22), Color(0.55, 0.42, 0.5), Color(0.95, 0.35, 0.1)],
+			[Color(0.26, 0.22, 0.36), Color(0.5, 0.4, 0.55), Color(0.78, 0.68, 0.82), Color(0.98, 0.45, 0.12)],
+			[Color(0.55, 0.42, 0.18), Color(0.8, 0.55, 0.2), Color(0.98, 0.85, 0.4), Color(0.92, 0.3, 0.1)],
 		],
 		"metallic": [
-			[Color(0.5, 0.5, 0.52), Color(0.62, 0.5, 0.36), Color(0.82, 0.8, 0.76), Color(0.25, 0.28, 0.32)],
-			[Color(0.45, 0.32, 0.25), Color(0.65, 0.4, 0.28), Color(0.85, 0.65, 0.5), Color(0.2, 0.15, 0.12)],
-			[Color(0.35, 0.4, 0.45), Color(0.55, 0.6, 0.62), Color(0.9, 0.92, 0.95), Color(0.15, 0.2, 0.28)],
+			[Color(0.62, 0.7, 0.82), Color(0.9, 0.68, 0.38), Color(0.98, 0.96, 0.9), Color(0.35, 0.45, 0.7)],
+			[Color(0.78, 0.45, 0.3), Color(0.95, 0.62, 0.38), Color(1.0, 0.85, 0.65), Color(0.45, 0.25, 0.2)],
+			[Color(0.45, 0.62, 0.78), Color(0.7, 0.82, 0.88), Color(0.96, 0.98, 1.0), Color(0.2, 0.35, 0.6)],
 		],
 		"icy": [
-			[Color(0.78, 0.88, 0.98), Color(0.55, 0.72, 0.9), Color(0.96, 0.98, 1.0), Color(0.25, 0.45, 0.7)],
-			[Color(0.7, 0.85, 0.85), Color(0.45, 0.65, 0.75), Color(0.95, 1.0, 1.0), Color(0.15, 0.45, 0.6)],
-			[Color(0.85, 0.82, 0.9), Color(0.6, 0.55, 0.75), Color(0.98, 0.96, 1.0), Color(0.35, 0.3, 0.6)],
+			[Color(0.75, 0.92, 1.0), Color(0.45, 0.75, 0.98), Color(1.0, 1.0, 1.0), Color(0.2, 0.55, 0.95)],
+			[Color(0.62, 0.95, 0.9), Color(0.35, 0.8, 0.85), Color(0.96, 1.0, 1.0), Color(0.1, 0.6, 0.8)],
+			[Color(0.88, 0.8, 1.0), Color(0.65, 0.55, 0.95), Color(1.0, 0.97, 1.0), Color(0.4, 0.35, 0.9)],
 		],
 		"oceanic": [
-			[Color(0.2, 0.55, 0.35), Color(0.75, 0.7, 0.5), Color(0.9, 0.9, 0.85), Color(0.04, 0.24, 0.45)],
-			[Color(0.25, 0.5, 0.25), Color(0.6, 0.55, 0.4), Color(0.85, 0.88, 0.85), Color(0.02, 0.3, 0.42)],
-			[Color(0.5, 0.6, 0.3), Color(0.85, 0.78, 0.55), Color(0.95, 0.92, 0.85), Color(0.06, 0.18, 0.5)],
+			[Color(0.3, 0.85, 0.4), Color(0.98, 0.88, 0.55), Color(1.0, 1.0, 0.95), Color(0.08, 0.45, 0.95)],
+			[Color(0.45, 0.8, 0.25), Color(0.85, 0.75, 0.45), Color(0.95, 0.98, 0.95), Color(0.0, 0.58, 0.88)],
+			[Color(0.75, 0.88, 0.3), Color(1.0, 0.85, 0.5), Color(1.0, 0.97, 0.9), Color(0.12, 0.35, 0.95)],
 		],
 		"carbonaceous": [
-			[Color(0.16, 0.14, 0.16), Color(0.35, 0.2, 0.35), Color(0.55, 0.4, 0.55), Color(0.12, 0.08, 0.15)],
-			[Color(0.12, 0.12, 0.1), Color(0.32, 0.28, 0.2), Color(0.5, 0.45, 0.35), Color(0.1, 0.1, 0.08)],
-			[Color(0.2, 0.12, 0.1), Color(0.4, 0.2, 0.15), Color(0.6, 0.4, 0.3), Color(0.15, 0.06, 0.05)],
+			[Color(0.5, 0.3, 0.75), Color(0.85, 0.4, 0.82), Color(0.95, 0.7, 0.95), Color(0.2, 0.12, 0.42)],
+			[Color(0.15, 0.58, 0.68), Color(0.4, 0.85, 0.7), Color(0.85, 1.0, 0.9), Color(0.08, 0.3, 0.48)],
+			[Color(0.72, 0.25, 0.35), Color(0.95, 0.45, 0.42), Color(0.98, 0.72, 0.62), Color(0.3, 0.1, 0.18)],
 		],
 	}
 	var options: Array = biomes.get(comp, biomes["rocky"])
@@ -170,11 +171,11 @@ static func palette(pdef: PlanetDefinition, p_seed: int) -> Dictionary:
 	var bands := rng.randf_range(0.0, 0.25)
 	if comp == "icy" or comp == "carbonaceous":
 		bands = rng.randf_range(0.15, 0.6)
-	var mantle := Color.from_hsv(rng.randf_range(0.0, 0.07), rng.randf_range(0.55, 0.8), rng.randf_range(0.35, 0.5))
+	var mantle := Color.from_hsv(rng.randf_range(0.0, 0.07), rng.randf_range(0.7, 0.9), rng.randf_range(0.55, 0.7))
 	if comp == "icy":
-		mantle = Color.from_hsv(rng.randf_range(0.55, 0.68), 0.4, 0.4)
+		mantle = Color.from_hsv(rng.randf_range(0.55, 0.68), 0.6, 0.6)
 	elif comp == "carbonaceous":
-		mantle = Color.from_hsv(rng.randf_range(0.8, 0.95), 0.5, 0.35)
+		mantle = Color.from_hsv(rng.randf_range(0.8, 0.95), 0.65, 0.55)
 	var magma := Color.from_hsv(rng.randf_range(0.02, 0.1), 0.9, 1.0)
 	var core_outer := Color.from_hsv(rng.randf_range(0.07, 0.13), rng.randf_range(0.7, 0.9), 1.0)
 	return {

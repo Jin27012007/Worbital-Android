@@ -9,6 +9,7 @@ Jogo original de estratégia espacial e artilharia orbital, planejado para Andro
 - **Implementado (protótipo):**
   - Projeto Godot executável (renderer Mobile, paisagem) com conteúdo em Resources validados (165 definições).
   - RK4 de passo fixo com gravidade, arrasto atmosférico e colisão contínua; órbitas hierárquicas (luas orbitam planetas).
+  - Visual cartoon com cores vivas: planetas, estrela, luas e asteroides em tons chapados com luz em bandas e contorno.
   - Vista 3D de cima, aproximada nos planetas (desenhados 3,6× maiores que o raio físico); arraste para mover, pinça para zoom, **Ver sistema** alterna planetas ↔ sistema inteiro.
   - Planetas em voxel destrutíveis com superfície suave por Marching Cubes e aparência procedural por seed (bioma, cores, continentes, oceanos, gelo, faixas, crateras e nuvens variam a cada partida), crosta, manto e núcleo texturizados (crateras expõem o interior incandescente; o planeta destruído se estilhaça em destroços), céu procedural com nebulosas e faixa galáctica, estrelas com fotosfera e coroa animadas em 5 tipos (amarela, vermelha, branca, laranja e gigante azul).
   - Interface repaginada: botões em volume com variações (principal, perigo, discreto, aba), painéis em vidro, fundo estrelado animado nos menus preparação da partida em três colunas com seletores para o polegar e HUD com DISPARAR fixo no canto do polegar direito, mira no esquerdo, listas em cartões e janelas modais.

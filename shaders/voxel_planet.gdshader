@@ -1,4 +1,4 @@
-// Planeta em voxels (superfície suave por Marching Cubes): a camada sai da profundidade do
+// Planeta em voxels, em estilo cartoon (superfície suave por Marching Cubes): a camada sai da profundidade do
 // fragmento: crosta (superfície por composição), manto (rocha com veios de magma) e núcleo
 // externo/interno (metal fundido incandescente). Iluminação estilizada: as texturas ficam
 // sempre legíveis e o lado da estrela só um pouco mais claro.
@@ -64,44 +64,59 @@ float impacts(vec3 p) {
 	return rim - 0.6 * bowl;   // >0 borda clara, <0 fundo escuro
 }
 
+// Estilo cartoon: regiões de cor chapadas com bordas nítidas (poucos tons por bioma), litoral
+// com faixa de espuma, nuvens recortadas com sombra e gelo liso.
+float hard(float e, float x) { return smoothstep(e - 0.012, e + 0.012, x); }
+
 vec3 crust_color(vec3 sp, vec3 dir, inout vec3 emit) {
 	vec3 q = sp + warp * vec3(fbm(sp * 1.7 + 3.1), fbm(sp * 1.7 + 8.3), fbm(sp * 1.7 + 1.7)) - warp * 0.5;
 	float h = fbm(q * cont_scale);
 	float detail = fbm(q * detail_scale);
-	float grain = vnoise(sp * 38.0);
 	float moist = fbm(sp * cont_scale * 0.7 + 11.0);
-	vec3 land = mix(land_a, land_c, smoothstep(0.35, 0.65, moist));
-	land = mix(land, land_b, smoothstep(0.42, 0.64, h + 0.15 * detail));
-	land = mix(land, peak, smoothstep(0.64, 0.76, h + 0.1 * detail));
-	// Faixas por latitude, onduladas pelo ruído.
+	float hh = h + 0.06 * detail;
+	vec3 land = mix(land_a, land_c, hard(0.5, moist));
+	land = mix(land, land_b, hard(0.56, hh));
+	land = mix(land, peak, hard(0.68, hh));
+	// Manchas de dois tons dentro de cada região (textura de desenho, não ruído fino).
+	land *= 0.93 + 0.12 * hard(0.55, detail);
+	// Contorno escuro entre as regiões de relevo.
+	float edge = 1.0 - 0.35 * (1.0 - smoothstep(0.004, 0.014, abs(hh - 0.56))) - 0.3 * (1.0 - smoothstep(0.004, 0.014, abs(hh - 0.68)));
+	land *= edge;
+	// Faixas por latitude, onduladas e chapadas.
 	float lat = dir.y + 0.08 * (detail - 0.5) + 0.05 * sin(dir.x * 6.0 + dir.z * 4.0);
-	float band = 0.5 + 0.5 * sin(lat * band_freq * 3.14159);
-	land = mix(land, mix(land_b, land_c, band) * (0.8 + 0.4 * band), bands * 0.8);
-	vec3 col = land * (0.75 + 0.45 * detail) * (0.9 + 0.2 * grain);
+	float band = hard(0.5, 0.5 + 0.5 * sin(lat * band_freq * 3.14159));
+	land = mix(land, mix(land_b, land_c, band), bands * 0.85);
+	vec3 col = land;
 	if (h < water_level) {
-		float depth = clamp((water_level - h) * 6.0, 0.0, 1.0);
-		col = mix(water * 1.7 + vec3(0.05, 0.12, 0.12), water * 0.8, depth) * (0.92 + 0.16 * vnoise(sp * 16.0 + TIME * 0.05));
-		col = mix(col, land_b * 1.3, smoothstep(0.02, 0.0, water_level - h) * 0.6);
+		// Água em dois tons (raso/fundo) com ondinhas claras e espuma na costa.
+		float depth = water_level - h;
+		vec3 shallow = water * 1.35 + vec3(0.06, 0.16, 0.18);
+		col = mix(shallow, water, hard(0.06, depth));
+		float ripple = hard(0.78, vnoise(sp * 14.0 + vec3(TIME * 0.08, 0.0, 0.0)));
+		col = mix(col, shallow * 1.25 + 0.08, ripple * 0.35 * hard(0.06, depth));
+		col = mix(col, vec3(0.95, 1.0, 1.0), 1.0 - smoothstep(0.008, 0.02, depth));
 	} else if (impact_marks > 0.0) {
 		float im = impacts(sp * 6.0) * 0.7 + impacts(sp * 13.0 + 5.0) * 0.5;
-		col *= 1.0 + im * impact_marks * 0.6;
+		col *= 1.0 + (step(0.15, im) * 0.25 - step(im, -0.15) * 0.3) * impact_marks;
 	}
 	float pole = abs(dir.y);
-	if (pole > 1.0 - ice_caps * 0.7 - 0.08 * (detail - 0.5)) {
-		col = mix(col, vec3(0.93, 0.97, 1.0), 0.92);
-	}
+	float ice = hard(1.0 - ice_caps * 0.7 - 0.08 * (detail - 0.5), pole);
+	col = mix(col, vec3(0.92, 0.97, 1.0), ice);
 	if (lava_surface > 0.0) {
 		float crack = ridged(sp * 5.0);
-		float glow = smoothstep(0.86, 0.97, crack) * lava_surface;
-		emit += magma * glow * 1.8;
-		col = mix(col, magma * 0.5, glow);
+		float glow = hard(0.9, crack) * lava_surface;
+		emit += magma * glow * 1.6;
+		col = mix(col, magma * 0.6, glow);
 	}
-	col = mix(col, col * vec3(0.85, 0.9, 1.0) + vec3(0.08), metallic_surface * 0.5);
-	// Nuvens: deriva lenta, recortadas por fbm.
+	col = mix(col, col * vec3(0.85, 0.92, 1.05) + vec3(0.1), metallic_surface * 0.5);
+	// Nuvens: blocos brancos recortados com uma sombra deslocada embaixo.
 	if (clouds > 0.0) {
 		vec3 cp = dir * 3.0 + vec3(TIME * 0.01, 0.0, -TIME * 0.006) + vec3(seed * 0.7);
-		float cl = smoothstep(0.55 - clouds * 0.25, 0.85, fbm(cp + 0.6 * vec3(fbm(cp * 2.0))));
-		col = mix(col, cloud_color, cl * 0.85);
+		float th = 0.73 - clouds * 0.14;
+		float shade = hard(th, fbm(cp + vec3(0.12, 0.0, 0.1) + 0.6 * vec3(fbm(cp * 2.0))));
+		float cl = hard(th, fbm(cp + 0.6 * vec3(fbm(cp * 2.0))));
+		col *= 1.0 - 0.25 * shade * (1.0 - cl);
+		col = mix(col, cloud_color, cl * 0.95);
 	}
 	return col;
 }
@@ -132,12 +147,19 @@ void fragment() {
 	float w_inner = max(1.0 - w_crust - w_mantle - w_outer, 0.0);
 	vec3 albedo = c_crust * w_crust + c_mantle * w_mantle + (core_outer * 0.5) * w_outer + core_inner * 0.6 * w_inner;
 	emit = emit * w_crust + e_mantle * w_mantle + e_outer * w_outer + e_inner * w_inner;
-	// Luz estilizada: base alta (texturas sempre visíveis) e lado da estrela levemente mais claro.
+	// Luz em bandas (toon): três tons chapados e um brilho recortado do lado da estrela.
 	vec3 L = normalize(light_pos - wpos);
 	float lam = dot(normalize(wnrm), L);
-	float light = 0.78 + 0.32 * smoothstep(-0.5, 1.0, lam);
-	// Contorno de relevo: realça o volume sem sombra realista.
-	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
-	vec3 col = albedo * light * (1.0 - 0.25 * rim) + albedo * vec3(0.5, 0.7, 1.0) * rim * 0.35 * w_crust;
+	float light = mix(0.68, 0.9, hard(-0.3, lam));
+	light = mix(light, 1.08, hard(0.45, lam));
+	vec3 col = albedo * light;
+	// Saturação acima do catálogo: cores vivas de desenho.
+	float luma = dot(col, vec3(0.299, 0.587, 0.114));
+	col = max(mix(vec3(luma), col, 1.35), vec3(0.0));
+	float spec = hard(0.93, lam) * w_crust;
+	col = mix(col, col * 1.25 + vec3(0.12), spec * 0.5);
+	// Contorno escuro (traço de desenho) na silhueta.
+	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	col = mix(col, albedo * 0.22, (1.0 - smoothstep(0.16, 0.24, facing)) * w_crust);
 	ALBEDO = col + emit;
 }

@@ -13,6 +13,7 @@ const CORONA_SHADER := preload("res://shaders/star_corona.gdshader")
 const DEBRIS_LIFETIME := 7.0
 ## Exagero visual do tamanho (só na vista; colisão e física usam o raio real): numa órbita de
 ## ~1000 UW, um planeta de 26 UW ficaria com poucos pixels. A prévia de trajetória continua exata.
+const MINOR_SHADER := preload("res://shaders/minor_toon.gdshader")
 const PLANET_VIS_SCALE := 3.6
 const MINOR_VIS_SCALE := 2.4
 const AIM_MAX_DRAG_PX: float = 220.0
@@ -342,34 +343,16 @@ func _build_static() -> void:
 		bm.radial_segments = 24
 		bm.rings = 12
 		mi.mesh = bm
-		var bmat := StandardMaterial3D.new()
-		bmat.albedo_texture = _planet_texture(bdef.base_color, bdef.base_color.darkened(0.35), hash(b.entity_id))
-		bmat.roughness = 0.95
+		var bmat := ShaderMaterial.new()
+		bmat.shader = MINOR_SHADER
+		var bc := Color.from_hsv(bdef.base_color.h, clampf(bdef.base_color.s * 1.5 + 0.15, 0.0, 1.0), clampf(bdef.base_color.v * 1.1 + 0.15, 0.0, 1.0))
+		bmat.set_shader_parameter("base", bc)
+		bmat.set_shader_parameter("accent", Color.from_hsv(fposmod(bc.h + 0.05, 1.0), bc.s, bc.v * 0.72))
+		bmat.set_shader_parameter("seed", float(hash(b.entity_id) % 997) * 0.37)
+		bmat.set_shader_parameter("light_pos", w3(s.star.position_uw))
 		mi.material_override = bmat
 		add_child(mi)
 		_minor_nodes[b.entity_id] = mi
-
-
-## Textura procedural leve (faixas + manchas) para dar leitura de rotação e volume.
-func _planet_texture(base: Color, accent: Color, seed_value: int) -> ImageTexture:
-	var img := Image.create(64, 32, false, Image.FORMAT_RGB8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value
-	var blobs := []
-	for i in 7:
-		blobs.append([Vector2(rng.randf() * 64.0, rng.randf_range(6.0, 26.0)), rng.randf_range(3.0, 8.0)])
-	for y in 32:
-		var band := 0.5 + 0.5 * sin(float(y) * 0.55 + rng.randf() * 0.2)
-		for x in 64:
-			var c := base.darkened(0.12 * band)
-			for b in blobs:
-				var d := Vector2(x, y).distance_to(b[0])
-				var dw := Vector2(x + 64, y).distance_to(b[0])
-				var dm := minf(d, dw)
-				if dm < float(b[1]):
-					c = c.lerp(accent, 0.55 * (1.0 - dm / float(b[1])))
-			img.set_pixel(x, y, c)
-	return ImageTexture.create_from_image(img)
 
 
 func _ribbon_circle(im: ImmediateMesh, center: Vector2, radius: float, width: float, color: Color) -> void:

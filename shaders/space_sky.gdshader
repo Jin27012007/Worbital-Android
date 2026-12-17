@@ -45,13 +45,14 @@ void sky() {
 	// Faixa galáctica: brilho difuso com bolsões de poeira escura.
 	float milk = fbm(sp * 3.0);
 	float dust = smoothstep(0.45, 0.75, fbm(sp * 6.0 + 4.0));
-	vec3 col = vec3(0.006, 0.008, 0.02);
+	// Fundo azul-marinho de desenho (não preto), nebulosas saturadas.
+	vec3 col = vec3(0.025, 0.03, 0.09) + vec3(0.02, 0.0, 0.05) * fbm(sp * 0.8);
 	col += vec3(0.55, 0.5, 0.62) * band * (0.14 + 0.3 * milk) * (1.0 - 0.75 * dust * band);
 	// Nebulosas: duas cores misturadas por fbm, mais fortes perto da faixa.
 	float neb = smoothstep(0.36, 0.8, fbm(sp * 1.4 + vec3(7.0, 1.0, 3.0)));
 	float mixv = fbm(sp * 2.2 + 19.0);
 	vec3 nebc = mix(nebula_a, nebula_b, smoothstep(0.3, 0.7, mixv));
-	col += nebc * neb * (0.3 + 0.35 * band) * nebula_strength;
+	col += nebc * 1.3 * neb * (0.3 + 0.35 * band) * nebula_strength;
 	col += nebc * pow(neb, 2.0) * 0.45 * nebula_strength * fbm(sp * 8.0);
 	// Estrelas: três camadas (poucas brilhantes, muitas tênues; mais densas na faixa).
 	col += star_layer(dir, 40.0, 0.9 - 0.02 * star_density, 0.12, t) * 2.0;

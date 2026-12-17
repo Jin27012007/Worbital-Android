@@ -744,6 +744,21 @@ Os planetas ficavam minúsculos porque a câmera enquadrava o sistema inteiro. A
   - As luas são desenhadas em órbitas aumentadas pelo mesmo tanto que o planeta cresceu (`draw_pos()`), para não ficarem dentro dele.
 - **Enquadramento inicial nos planetas**: a câmera mira a caixa que contém a estrela e os planetas nas posições atuais, não as órbitas inteiras nem os cinturões. **Ver sistema** volta a esse enquadramento; tocado de novo, mostra o sistema inteiro, que também é o limite da pinça para afastar.
 
+### Estilo cartoon com cores vivas
+
+As texturas trocaram o aspecto realista por um visual de desenho animado:
+
+- **Planetas** (`voxel_planet.gdshader`):
+  - **Regiões chapadas.** Biomas, relevo, faixas, gelo e lava usam bordas nítidas em vez de gradientes. Há um traço escuro entre os níveis de relevo e manchas de dois tons dentro de cada região.
+  - **Água em dois tons.** Raso e fundo têm tons diferentes, com ondinhas claras e faixa de espuma branca na costa.
+  - **Nuvens recortadas.** São brancas, com uma sombra deslocada na superfície.
+  - **Luz em bandas (toon).** São três tons chapados e um brilho recortado do lado da estrela.
+  - **Acabamento.** As cores ganham saturação extra, e a silhueta tem contorno escuro.
+- **Paletas** (`VoxelPlanet.palette`): todas foram trocadas por cores saturadas e claras. Os vulcânicos ganham roxos e vermelhos com mares de lava, e os carbonáceos, violetas, turquesas e rosados. O manto também ficou mais vivo.
+- **Estrela** (`star_surface.gdshader`): disco em tons chapados da cor da estrela, com redemoinhos claros, manchas e anel de borda mais escuro, sem granulação fina. A cor dela não estoura para branco.
+- **Luas e asteroides**: novo shader `minor_toon.gdshader`, com dois tons, crateras recortadas, luz em bandas e contorno.
+- **Atmosfera e fundo**: a atmosfera tem halo de borda nítida. O céu ficou azul-marinho em vez de preto, com nebulosas mais saturadas.
+
 
 ## 11. Pendências conhecidas
 
