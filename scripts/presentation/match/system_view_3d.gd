@@ -11,11 +11,15 @@ const SKY_SHADER := preload("res://shaders/space_sky.gdshader")
 const STAR_SHADER := preload("res://shaders/star_surface.gdshader")
 const CORONA_SHADER := preload("res://shaders/star_corona.gdshader")
 const DEBRIS_LIFETIME := 7.0
+## Exagero visual do tamanho (só na vista; colisão e física usam o raio real): numa órbita de
+## ~1000 UW, um planeta de 26 UW ficaria com poucos pixels. A prévia de trajetória continua exata.
+const PLANET_VIS_SCALE := 3.6
+const MINOR_VIS_SCALE := 2.4
 const AIM_MAX_DRAG_PX: float = 220.0
 const TRAIL_LEN: int = 40
 ## Câmera fixa em ¾: sem girar nem inclinar. Enquadra o sistema inteiro; o dedo arrasta a vista
 ## pelo sistema e a pinça (ou a roda do mouse) aproxima até ZOOM_MIN_FRACTION do enquadramento.
-const PITCH_DEFAULT: float = deg_to_rad(56.0)
+const PITCH_DEFAULT: float = deg_to_rad(90.0)  # vista de cima
 const ZOOM_MIN_FRACTION: float = 0.05
 const HUD_RIGHT_PX: float = 384.0
 const HUD_TOP_PX: float = 56.0
@@ -86,6 +90,7 @@ var _proj_nodes: Dictionary = {}  # id -> MeshInstance3D
 var _proj_pos: Dictionary = {}  # id -> Vector2 (UW)
 var _trails: Dictionary = {}  # id -> PackedVector2Array
 var _body_pos: Dictionary = {}  # id -> Vector2 (UW)
+var _moon_host: Dictionary = {}  # lua -> [planeta hospedeiro, afastamento extra de desenho (UW)]
 var _flashes: Array[Dictionary] = []
 var _time: float = 0.0
 
@@ -103,6 +108,8 @@ var _debris: Array = []
 var _pinch_start_dist: float = 0.0
 var _pinch_start_zoom: float = 14.0
 var _fit_dist: float = 14.0
+var _home_dist: float = 10.0  # enquadramento dos planetas (vista inicial)
+var _home_target := Vector3.ZERO
 var _extent: float = 6.4  # raio do sistema em unidades 3D
 
 
@@ -197,6 +204,14 @@ func _build_sky(arena_seed: int) -> void:
 func _build_static() -> void:
 	var s := session.state
 	var catalog := session.catalog
+	# Luas: como o planeta é desenhado maior, a órbita desenhada da lua cresce o mesmo tanto.
+	_moon_host.clear()
+	for o in s.orbits:
+		var host := s.get_planet(o.parent_body_id)
+		var moon := s.get_minor_body(o.orbiter_body_id)
+		if host != null:
+			var mr: float = moon.radius_uw if moon != null else 6.0
+			_moon_host[o.orbiter_body_id] = [o.parent_body_id, host.radius_uw * (PLANET_VIS_SCALE - 1.0) + mr * (MINOR_VIS_SCALE - 1.0)]
 	# Estrela: núcleo emissivo, halo e luz pontual.
 	var sdef := catalog.star(s.star.definition_id)
 	_build_sky(s.root_seed + maxi(s.arena_seed, 0) * 31)
@@ -285,12 +300,12 @@ func _build_static() -> void:
 		add_child(root)
 		# Planeta em voxels destrutíveis: crosta texturizada, manto e núcleo (expostos pelas crateras).
 		var sphere := VoxelPlanet.new()
-		sphere.setup(p.radius_uw * S, pdef, hash("%s:%d" % [p.entity_id, s.root_seed]))
+		sphere.setup(p.radius_uw * PLANET_VIS_SCALE * S, pdef, hash("%s:%d" % [p.entity_id, s.root_seed]))
 		sphere.set_light_position(w3(s.star.position_uw))
 		root.add_child(sphere)
 		var shield := MeshInstance3D.new()
 		var shm := SphereMesh.new()
-		shm.radius = p.radius_uw * S + 0.06
+		shm.radius = p.radius_uw * PLANET_VIS_SCALE * S + 0.06
 		shm.height = shm.radius * 2.0
 		shield.mesh = shm
 		var shmat := ShaderMaterial.new()
@@ -301,7 +316,7 @@ func _build_static() -> void:
 		if pdef.atmosphere_pressure_atm > 0.0:
 			var atm := MeshInstance3D.new()
 			var am := SphereMesh.new()
-			am.radius = p.radius_uw * (1.0 + PlanetDefinition.ATMOSPHERE_HEIGHT_FRACTION) * S
+			am.radius = p.radius_uw * PLANET_VIS_SCALE * (1.0 + PlanetDefinition.ATMOSPHERE_HEIGHT_FRACTION) * S
 			am.height = am.radius * 2.0
 			atm.mesh = am
 			var amat := ShaderMaterial.new()
@@ -322,7 +337,7 @@ func _build_static() -> void:
 		var bdef := catalog.minor_body(b.definition_id)
 		var mi := MeshInstance3D.new()
 		var bm := SphereMesh.new()
-		bm.radius = b.radius_uw * S
+		bm.radius = b.radius_uw * MINOR_VIS_SCALE * S
 		bm.height = bm.radius * (2.0 if b.kind != MinorBodyDefinition.KIND_ASTEROID else 1.4)
 		bm.radial_segments = 24
 		bm.rings = 12
@@ -387,25 +402,44 @@ func _ribbon(im: ImmediateMesh, pts: PackedVector3Array, width: float, c0: Color
 
 # ---------------------------------------------------------------- Câmera
 
+## Duas distâncias: o enquadramento dos planetas (vista inicial e "Ver sistema") e o do sistema
+## inteiro, com cinturões e corpos externos (limite da pinça para afastar).
 func fit_camera() -> void:
 	if camera == null or session == null:
 		return
-	var vp := get_viewport().get_visible_rect().size
-	var extent := 640.0
+	var full := 640.0
 	for o in session.state.orbits:
-		extent = maxf(extent, o.semi_major_axis_uw + 90.0)
-	var r := extent * S
-	_extent = r
-	var usable := Vector2(maxf(vp.x - HUD_RIGHT_PX, 200.0), maxf(vp.y - HUD_TOP_PX - HUD_BOTTOM_PX, 200.0))
-	var t := tan(deg_to_rad(camera.fov) * 0.5)
-	var d1 := 2.0 * r * (vp.y * 0.5) / (usable.x * t)
-	var d2 := 2.0 * r * sin(_pitch) * 1.2 * (vp.y * 0.5) / (usable.y * t)
-	_dist = maxf(d1, d2) * 1.02
-	_fit_dist = _dist
-	_target = Vector3.ZERO
+		full = maxf(full, o.semi_major_axis_uw + 90.0)
+	_extent = full * S
+	_fit_dist = _frame_dist(full * S, full * S, HUD_BOTTOM_PX)
+	# Vista inicial: a caixa que contém a estrela e os planetas onde estão agora (não as órbitas
+	# inteiras), para que os planetas apareçam grandes; a pinça e o arraste levam ao resto.
+	var sr := session.state.star.radius_uw * 1.8
+	var lo := Vector2(-sr, -sr)
+	var hi := -lo
+	for p in session.state.planets:
+		var pos: Vector2 = _body_pos.get(p.entity_id, Vector2.ZERO)
+		var r := p.radius_uw * PLANET_VIS_SCALE + 40.0
+		lo = Vector2(minf(lo.x, pos.x - r), minf(lo.y, pos.y - r))
+		hi = Vector2(maxf(hi.x, pos.x + r), maxf(hi.y, pos.y + r))
+	var half := (hi - lo) * 0.5 * S
+	_home_dist = minf(_frame_dist(half.x, half.y, HUD_BOTTOM_PX), _fit_dist)
+	_home_target = Vector3((lo.x + hi.x) * 0.5 * S, 0.0, (lo.y + hi.y) * 0.5 * S)
+	_dist = _home_dist
+	_target = _home_target
 	_h_px = HUD_RIGHT_PX * 0.5
 	_v_px = -(HUD_BOTTOM_PX - HUD_TOP_PX) * 0.5
 	_update_camera()
+
+
+## Distância que enquadra meia-largura hx e meia-profundidade hz na área livre de HUD.
+func _frame_dist(hx: float, hz: float, bottom_px: float) -> float:
+	var vp := get_viewport().get_visible_rect().size
+	var usable := Vector2(maxf(vp.x - HUD_RIGHT_PX, 200.0), maxf(vp.y - HUD_TOP_PX - bottom_px, 200.0))
+	var t := tan(deg_to_rad(camera.fov) * 0.5)
+	var d1 := 2.0 * hx * (vp.y * 0.5) / (usable.x * t)
+	var d2 := 2.0 * hz * sin(_pitch) * 1.08 * (vp.y * 0.5) / (usable.y * t)
+	return maxf(d1, d2) * 1.02
 
 
 func _update_camera() -> void:
@@ -418,7 +452,7 @@ func _update_camera() -> void:
 		_target = Vector3(v.x, 0.0, v.y)
 	var dir := Vector3(sin(_yaw) * cos(_pitch), sin(_pitch), cos(_yaw) * cos(_pitch))
 	camera.position = _target + dir * _dist
-	camera.look_at(_target, Vector3.UP)
+	camera.look_at(_target, Vector3.FORWARD if _pitch > deg_to_rad(80.0) else Vector3.UP)
 	var vp := get_viewport().get_visible_rect().size
 	var ppu := (vp.y * 0.5) / (_dist * tan(deg_to_rad(camera.fov) * 0.5))
 	camera.h_offset = _h_px / ppu
@@ -479,7 +513,7 @@ func _sync_structures() -> void:
 		var holder: Node3D = nodes["structs"]
 		for c in holder.get_children():
 			c.queue_free()
-		var r := p.radius_uw * S
+		var r := p.radius_uw * PLANET_VIS_SCALE * S
 		for st in p.structures:
 			var def := session.catalog.structure(st.definition_id)
 			var lon := TAU * float(st.slot_index) / float(maxi(p.build_slots, 1))
@@ -644,6 +678,7 @@ func add_flash(pos: Vector2, damage: int, kind: String = "impact") -> void:
 	var col := Color(0.4, 0.95, 1.0) if kind == "intercept" else Color(1.0, 0.6, 0.25)
 	m.albedo_color = col
 	mi.material_override = m
+	pos = _vis(pos)
 	mi.position = w3(pos, 0.0)
 	add_child(mi)
 	_flashes.append({"node": mi, "mat": m, "age": 0.0, "pos": pos, "damage": damage, "kind": kind, "color": col})
@@ -677,7 +712,7 @@ func _process(delta: float) -> void:
 	# Corpos menores
 	for id in _minor_nodes:
 		var mn: MeshInstance3D = _minor_nodes[id]
-		mn.position = w3(_body_pos.get(id, Vector2.ZERO))
+		mn.position = w3(draw_pos(id))
 		mn.rotation.y = _time * 0.3
 	# Naves em trânsito (apresentação interpola a rota pelo tick exibido)
 	var live_ships := {}
@@ -702,7 +737,7 @@ func _process(delta: float) -> void:
 		if ship.is_stationed() and _body_pos.has(ship.target_body_id):
 			# Em posição (cerco/patrulha): órbita curta em volta do planeta.
 			var host := session.state.get_planet(ship.target_body_id)
-			var r := (host.radius_uw if host != null else 20.0) + 14.0
+			var r := (host.radius_uw * PLANET_VIS_SCALE if host != null else 20.0) + 14.0
 			var ang := _time * 0.9 + float(String(ship.entity_id).hash() % 628) * 0.01
 			var orbit_pos: Vector2 = _body_pos[ship.target_body_id] + Vector2.from_angle(ang) * r
 			sn.position = w3(orbit_pos, 0.06)
@@ -739,7 +774,7 @@ func _process(delta: float) -> void:
 			node.material_override = m
 			add_child(node)
 			_proj_nodes[id] = node
-		node.position = w3(_proj_pos[id], 0.0)
+		node.position = w3(_vis(_proj_pos[id]), 0.0)
 	# Impactos
 	var alive: Array[Dictionary] = []
 	for f in _flashes:
@@ -767,13 +802,13 @@ func _rebuild_dynamic() -> void:
 	for o in s.orbits:
 		if o.parent_body_id == s.star.entity_id or not _body_pos.has(o.parent_body_id):
 			continue
-		_ribbon_circle(_dyn_mesh, _body_pos[o.parent_body_id], o.semi_major_axis_uw, 0.008, Color(0.55, 0.6, 0.8, 0.35))
+		_ribbon_circle(_dyn_mesh, _body_pos[o.parent_body_id], o.semi_major_axis_uw + float(_moon_host[o.orbiter_body_id][1]) if _moon_host.has(o.orbiter_body_id) else o.semi_major_axis_uw, 0.008, Color(0.55, 0.6, 0.8, 0.35))
 		any = true
 	# Postos: anel na cor do dono
 	for b in s.minor_bodies:
 		if b.is_claimed() and _body_pos.has(b.entity_id):
 			var oc := _owner_color(b.owner_participant_id)
-			_ribbon_circle(_dyn_mesh, _body_pos[b.entity_id], b.radius_uw + 6.0, 0.025, Color(oc.r, oc.g, oc.b, 0.85))
+			_ribbon_circle(_dyn_mesh, draw_pos(b.entity_id), b.radius_uw * MINOR_VIS_SCALE + 6.0, 0.025, Color(oc.r, oc.g, oc.b, 0.85))
 			any = true
 	# Rotas das naves
 	for ship in s.ships:
@@ -793,7 +828,7 @@ func _rebuild_dynamic() -> void:
 			continue
 		var pts := PackedVector3Array()
 		for v in trail:
-			pts.append(w3(v, 0.0))
+			pts.append(w3(_vis(v), 0.0))
 		var col: Color = WEAPON_COLORS.get(playback_weapons.get(id, &""), Color(1, 0.85, 0.5))
 		_ribbon(_dyn_mesh, pts, 0.03, Color(col.r, col.g, col.b, 0.0), Color(col.r, col.g, col.b, 0.7), false)
 		any = true
@@ -801,10 +836,10 @@ func _rebuild_dynamic() -> void:
 	if preview != null and aim_enabled and preview.points.size() >= 2:
 		var pts := PackedVector3Array()
 		for v in preview.points:
-			pts.append(w3(v, 0.01))
+			pts.append(w3(_vis(v), 0.01))
 		var pc := Color(0.6, 0.95, 1.0, 0.9)
 		_ribbon(_dyn_mesh, pts, 0.035, pc, pc, true)
-		var end := preview.impact_position
+		var end := _vis(preview.impact_position)
 		match preview.outcome:
 			TrajectoryResult.Outcome.HIT:
 				var col := UiTheme.DANGER if session.state.get_planet(preview.hit_body_id) != null else Color(1, 0.8, 0.3)
@@ -821,7 +856,7 @@ func _rebuild_dynamic() -> void:
 	# Seta de mira e anel do planeta ativo
 	if aim_enabled and _body_pos.has(aim_planet_id):
 		var origin: Vector2 = _body_pos[aim_planet_id]
-		var r := session.state.get_planet(aim_planet_id).radius_uw
+		var r := session.state.get_planet(aim_planet_id).radius_uw * PLANET_VIS_SCALE
 		var dir := Vector2(cos(aim_angle), sin(aim_angle))
 		var arrow := PackedVector3Array([w3(origin + dir * (r + 4.0), 0.02), w3(origin + dir * (r + 25.0 + 70.0 * aim_power), 0.02)])
 		_ribbon(_dyn_mesh, arrow, 0.06, UiTheme.OK, UiTheme.OK, false)
@@ -887,7 +922,7 @@ func _draw_overlay() -> void:
 	for body in session.state.minor_bodies:
 		if String(body.mine_owner_id).is_empty() or not _body_pos.has(body.entity_id):
 			continue
-		var bsp := camera.unproject_position(w3(_body_pos[body.entity_id]))
+		var bsp := camera.unproject_position(w3(draw_pos(body.entity_id)))
 		var mcol := _owner_color(body.mine_owner_id)
 		for k in 4:
 			var ang := _time * 0.8 + float(k) * PI / 2.0
@@ -900,7 +935,7 @@ func _draw_overlay() -> void:
 		if camera.is_position_behind(c3):
 			continue
 		var sp := camera.unproject_position(c3)
-		var rad_px := maxf(MARKER_MIN_PX, camera.unproject_position(c3 + Vector3(p.radius_uw * S, 0, 0)).distance_to(sp) + 6.0)
+		var rad_px := maxf(MARKER_MIN_PX, camera.unproject_position(c3 + Vector3(p.radius_uw * PLANET_VIS_SCALE * S, 0, 0)).distance_to(sp) + 6.0)
 		if p.is_neutral():
 			_overlay.draw_arc(sp, rad_px, 0.0, TAU, 40, Color(0.7, 0.72, 0.8, 0.45), 1.5, true)
 			continue
@@ -1001,8 +1036,69 @@ func _pan(from: Vector2, to: Vector2) -> void:
 
 
 ## Volta ao enquadramento do sistema inteiro (botão "Ver sistema" da HUD).
+## Posição de desenho de um ponto da simulação (projétil, rastro, prévia, impacto). Como planetas e
+## corpos menores são desenhados maiores que o raio real, perto de cada um o ponto é empurrado para
+## fora com uma queda suave: a superfície real cai sobre a desenhada e, longe dos corpos, nada muda.
+## Assim, um quase-acerto raspa o planeta desenhado e um acerto termina na superfície visível.
+func _vis(pos: Vector2) -> Vector2:
+	var out := pos
+	for p in session.state.planets:
+		out = _push_out(out, pos, p.entity_id, p.radius_uw, PLANET_VIS_SCALE)
+	for b in session.state.minor_bodies:
+		if _moon_host.has(b.entity_id) and _body_pos.has(b.entity_id):
+			# Perto de uma lua, o ponto acompanha o deslocamento dela até a órbita desenhada.
+			var real: Vector2 = _body_pos[b.entity_id]
+			var shift := draw_pos(b.entity_id) - real
+			var band := 3.0 * b.radius_uw * MINOR_VIS_SCALE
+			var w := clampf(1.0 - (pos.distance_to(real) - b.radius_uw) / band, 0.0, 1.0)
+			var moved := pos + shift * w
+			out += shift * w
+			out = _push_out_at(out, moved, real + shift, b.radius_uw, MINOR_VIS_SCALE)
+		else:
+			out = _push_out(out, pos, b.entity_id, b.radius_uw, MINOR_VIS_SCALE)
+	return out
+
+
+## Centro de desenho de um corpo: igual ao da simulação, exceto luas, afastadas do planeta
+## hospedeiro (desenhado maior) pelo mesmo tanto que ele cresceu.
+func draw_pos(id: StringName) -> Vector2:
+	var c: Vector2 = _body_pos.get(id, Vector2.ZERO)
+	if not _moon_host.has(id):
+		return c
+	var h: Array = _moon_host[id]
+	if not _body_pos.has(h[0]):
+		return c
+	var hc: Vector2 = _body_pos[h[0]]
+	var off := c - hc
+	var d := off.length()
+	return c if d < 0.001 else hc + off / d * (d + float(h[1]))
+
+
+func _push_out(out: Vector2, pos: Vector2, id: StringName, r: float, k: float) -> Vector2:
+	if not _body_pos.has(id):
+		return out
+	return _push_out_at(out, pos, _body_pos[id], r, k)
+
+
+func _push_out_at(out: Vector2, pos: Vector2, c: Vector2, r: float, k: float) -> Vector2:
+	var off := pos - c
+	var d := off.length()
+	var rv := r * k
+	var band := 2.0 * rv
+	if d >= r + band or d < 0.001:
+		return out
+	var push := (rv - r) * clampf(1.0 - (maxf(d, r) - r) / band, 0.0, 1.0)
+	return out + off / d * push
+
+
+## "Ver sistema": volta ao enquadramento dos planetas; tocado de novo ali, mostra o sistema inteiro.
 func reset_camera() -> void:
+	var at_home := absf(_dist - _home_dist) < _home_dist * 0.02 and _target.distance_to(_home_target) < 0.01
 	fit_camera()
+	if at_home and _fit_dist > _home_dist * 1.05:
+		_dist = _fit_dist
+		_target = Vector3.ZERO
+		_update_camera()
 
 
 func _near_aim_planet(screen_pos: Vector2) -> bool:

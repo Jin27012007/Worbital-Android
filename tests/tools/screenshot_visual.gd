@@ -52,7 +52,7 @@ func _focus(planet_index: int, dist_frac: float) -> void:
 	var p := session.state.home_planet(session.state.participants[planet_index].entity_id)
 	var nodes: Dictionary = (view.get("_planet_nodes") as Dictionary)[p.entity_id]
 	view.set("_target", (nodes["root"] as Node3D).position)
-	view.set("_dist", float(view.get("_fit_dist")) * dist_frac)
+	view.set("_dist", float(view.get("_fit_dist")) * dist_frac * 1.6)
 	view.call("_update_camera")
 
 

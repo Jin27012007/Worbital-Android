@@ -734,6 +734,17 @@ Testes: `tests/unit/test_voxel_planet.gd` (3) cobre escavação por Marching Cub
 - Medir em Android real o custo de refazer a malha por Marching Cubes (cerca de 30 ms no desktop); hoje ela só é refeita quando uma cratera nova surge.
 - Medir o custo do céu animado em aparelhos fracos. Se pesar, dá para congelar a cintilação.
 
+### Câmera de cima e planetas maiores
+
+Os planetas ficavam minúsculos porque a câmera enquadrava o sistema inteiro. Agora:
+
+- **Vista de cima (90°)**, no lugar do ¾. O plano orbital aparece sem distorção e a mira fica mais fácil de ler.
+- **Planetas desenhados 3,6× maiores** (`PLANET_VIS_SCALE`) e corpos menores 2,4× (`MINOR_VIS_SCALE`). A física e a colisão não mudam.
+  - Para o visual bater com a simulação, `_vis()` empurra para fora, com queda suave, os pontos desenhados perto de cada corpo: projéteis, rastros, prévia e clarões de impacto. Um acerto termina na superfície desenhada e um quase-acerto raspa o planeta.
+  - As luas são desenhadas em órbitas aumentadas pelo mesmo tanto que o planeta cresceu (`draw_pos()`), para não ficarem dentro dele.
+- **Enquadramento inicial nos planetas**: a câmera mira a caixa que contém a estrela e os planetas nas posições atuais, não as órbitas inteiras nem os cinturões. **Ver sistema** volta a esse enquadramento; tocado de novo, mostra o sistema inteiro, que também é o limite da pinça para afastar.
+
+
 ## 11. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).
