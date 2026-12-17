@@ -708,53 +708,53 @@ func _boom_profile(wid: StringName) -> Dictionary:
 	var p := {"scale": 1.0, "body": Color(0.72, 0.88, 1.0), "mid": Color(0.93, 0.97, 1.0), "core": Color(1, 1, 1),
 		"fr_out": Color(1.0, 0.25, 0.35), "fr_in": Color(0.35, 0.95, 1.0), "bloom": Color(0.75, 0.9, 1.0),
 		"bright": 1.0, "jolt": 1.0, "ejecta": 16, "beam": 1.0, "flare": 1.0, "cluster": 1, "extra": "",
-		"hot": Color(1.0, 0.8, 0.35)}
+		"hot": Color(1.0, 0.8, 0.35), "wave": Vector3(0.4, 1.6, 1.0)}
 	var fire := {"body": Color(1.0, 0.8, 0.5), "mid": Color(1.0, 0.95, 0.82), "fr_out": Color(1.0, 0.38, 0.15),
 		"fr_in": Color(1.0, 0.9, 0.45), "bloom": Color(1.0, 0.75, 0.45)}
 	match _proj_kind(w):
 		"shell":
 			p.merge(fire, true)
 			if w.contains("heavy"):
-				p.merge({"scale": 1.25, "ejecta": 22, "jolt": 1.4, "beam": 0.9}, true)
+				p.merge({"scale": 1.25, "ejecta": 22, "jolt": 1.4, "beam": 0.9, "wave": Vector3(0.65, 1.8, 1.1)}, true)
 			else:
-				p.merge({"scale": 0.75, "ejecta": 12, "beam": 0.6, "flare": 0.5}, true)
+				p.merge({"scale": 0.75, "ejecta": 12, "beam": 0.6, "flare": 0.5, "wave": Vector3(0.32, 1.5, 0.8)}, true)
 		"frag":
 			p.merge(fire, true)
-			p.merge({"scale": 0.42, "cluster": 6, "jolt": 0.5, "ejecta": 7, "beam": 0.3, "flare": 0.3}, true)
+			p.merge({"scale": 0.42, "cluster": 6, "jolt": 0.5, "ejecta": 7, "beam": 0.3, "flare": 0.3, "wave": Vector3(0.16, 1.2, 0.5)}, true)
 		"mortar":
 			p.merge(fire, true)
-			p.merge({"scale": 1.9, "jolt": 2.2, "ejecta": 34, "beam": 1.1, "extra": "quake_ring"}, true)
+			p.merge({"scale": 1.9, "jolt": 2.2, "ejecta": 34, "beam": 1.1, "extra": "quake_ring", "wave": Vector3(1.35, 2.2, 1.6)}, true)
 		"missile":
 			p.merge({"scale": 0.95, "body": Color(1.0, 0.72, 0.38), "mid": Color(1.0, 0.92, 0.66), "fr_out": Color(1.0, 0.28, 0.12),
-				"fr_in": Color(1.0, 0.85, 0.3), "bloom": Color(1.0, 0.65, 0.3), "ejecta": 18}, true)
+				"fr_in": Color(1.0, 0.85, 0.3), "bloom": Color(1.0, 0.65, 0.3), "ejecta": 18, "wave": Vector3(0.45, 1.6, 0.9)}, true)
 			if w.contains("piercing"):
-				p.merge({"extra": "pierce", "beam": 1.6, "fr_out": Color(1.0, 0.2, 0.55)}, true)
+				p.merge({"extra": "pierce", "beam": 1.6, "fr_out": Color(1.0, 0.2, 0.55), "wave": Vector3(0.3, 1.4, 0.7)}, true)
 		"swarm":
 			p.merge({"scale": 0.36, "body": Color(1.0, 0.72, 0.38), "mid": Color(1.0, 0.92, 0.66), "fr_out": Color(1.0, 0.35, 0.6),
 				"fr_in": Color(1.0, 0.85, 0.3), "bloom": Color(1.0, 0.65, 0.45), "cluster": 5, "jolt": 0.35, "ejecta": 5,
-				"beam": 0.25, "flare": 0.25}, true)
+				"beam": 0.25, "flare": 0.25, "wave": Vector3(0.12, 1.1, 0.4)}, true)
 		"torpedo":
 			p.merge({"scale": 1.25, "body": Color(0.5, 0.32, 0.95), "mid": Color(0.78, 0.62, 1.0), "core": Color(1.0, 0.95, 1.0),
 				"fr_out": Color(1.0, 0.3, 0.85), "fr_in": Color(0.5, 0.9, 1.0), "bloom": Color(0.6, 0.4, 1.0),
-				"bright": 1.2, "jolt": 0.8, "extra": "implode", "hot": Color(0.85, 0.6, 1.0)}, true)
+				"bright": 1.2, "jolt": 0.8, "extra": "implode", "hot": Color(0.85, 0.6, 1.0), "wave": Vector3(0.75, 1.5, 1.0)}, true)
 		"bolt":
 			var c := Color(0.75, 1.0, 0.5) if w.contains("lance") else Color(0.45, 1.0, 1.0)
 			p.merge({"scale": 0.7, "body": c, "mid": c.lerp(Color(1, 1, 1), 0.7), "fr_out": c.darkened(0.2), "fr_in": Color(1, 1, 1),
-				"bloom": c, "bright": 2.4, "flare": 2.4, "beam": 1.8, "jolt": 0.3, "ejecta": 10, "extra": "energy", "hot": c.lightened(0.4)}, true)
+				"bloom": c, "bright": 2.4, "flare": 2.4, "beam": 1.8, "jolt": 0.3, "ejecta": 10, "extra": "energy", "hot": c.lightened(0.4), "wave": Vector3(0.0, 1.0, 0.0)}, true)
 		"plasma":
 			p.merge({"scale": 1.0, "body": Color(1.0, 0.5, 0.3), "mid": Color(1.0, 0.82, 0.62), "fr_out": Color(1.0, 0.2, 0.55),
 				"fr_in": Color(1.0, 0.92, 0.4), "bloom": Color(1.0, 0.45, 0.25), "bright": 1.8, "jolt": 0.6, "ejecta": 24,
-				"extra": "energy", "hot": Color(1.0, 0.6, 0.25)}, true)
+				"extra": "energy", "hot": Color(1.0, 0.6, 0.25), "wave": Vector3(0.28, 1.3, 0.6)}, true)
 		"emp":
 			p.merge({"scale": 0.7, "body": Color(0.5, 0.72, 1.0), "mid": Color(0.85, 0.93, 1.0), "fr_out": Color(0.6, 0.4, 1.0),
 				"fr_in": Color(0.6, 1.0, 1.0), "bloom": Color(0.45, 0.7, 1.0), "bright": 1.5, "jolt": 0.0, "ejecta": 0,
-				"beam": 0.4, "extra": "emp"}, true)
+				"beam": 0.4, "extra": "emp", "wave": Vector3(1.0, 3.0, 0.0)}, true)
 		"drill":
 			p.merge(fire, true)
-			p.merge({"scale": 0.6, "jolt": 2.4, "ejecta": 28, "beam": 0.3, "flare": 0.4, "extra": "quake"}, true)
+			p.merge({"scale": 0.6, "jolt": 2.4, "ejecta": 28, "beam": 0.3, "flare": 0.4, "extra": "quake", "wave": Vector3(3.2, 1.9, 1.8)}, true)
 		"spike":
 			p.merge({"scale": 0.6, "body": Color(1.0, 0.62, 0.55), "mid": Color(1.0, 0.9, 0.88), "fr_out": Color(1.0, 0.15, 0.2),
-				"fr_in": Color(1.0, 0.85, 0.5), "bloom": Color(1.0, 0.4, 0.35), "beam": 2.4, "jolt": 0.7, "extra": "pierce"}, true)
+				"fr_in": Color(1.0, 0.85, 0.5), "bloom": Color(1.0, 0.4, 0.35), "beam": 2.4, "jolt": 0.7, "extra": "pierce", "wave": Vector3(0.4, 1.6, 0.9)}, true)
 	return p
 
 
@@ -791,6 +791,7 @@ func add_flash(pos: Vector2, damage: int, kind: String = "impact", body_id: Stri
 			f["normal"] = nrm.normalized() if nrm.length() > 0.001 else Vector2.RIGHT
 			f["dust"] = surf["dust"]
 			f["dur"] = SURF_TIME * clampf(0.6 + 0.35 * float(prof["scale"]), 0.6, 1.4)
+			_make_boom_sphere(f)
 		_flashes.append(f)
 
 
@@ -805,10 +806,81 @@ func _planet_react(body_id: StringName, nrm_uw: Vector2, prof: Dictionary, f: Di
 	var world_n := Vector3(nrm_uw.x, 0.0, nrm_uw.y).normalized()
 	var local_n := (vp.global_transform.basis.inverse() * world_n).normalized()
 	var strength := clampf(0.45 + 0.5 * float(prof["scale"]), 0.4, 1.6) * clampf(0.8 + 0.2 * float(prof["bright"]), 0.8, 1.4)
-	vp.add_impact(local_n, prof["bloom"], strength)
+	vp.add_impact(local_n, prof["bloom"], strength, prof["wave"])
 	f["vp"] = vp
 	f["vp_dir"] = local_n
 	nodes["shake"] = {"t": 0.0, "dir": world_n, "amp": 0.03 * clampf(float(prof["scale"]), 0.4, 1.9) * float(prof["jolt"])}
+
+
+## Raio (unidades 3D) da esfera de impacto: vem do dano e da escala da arma.
+func _boom_r3(f: Dictionary) -> float:
+	var scl: float = (f["prof"] as Dictionary)["scale"]
+	var dmg := int(f["damage"])
+	if dmg == 0:
+		return 0.15 * scl
+	return clampf(0.12 + float(dmg) * 0.0032, 0.12, 0.34) * scl
+
+
+## Curva da esfera: abre rápido, segura pulsando e colapsa.
+static func _boom_curve(k: float) -> float:
+	var open := 1.0 - pow(1.0 - minf(k / 0.1, 1.0), 3.0)
+	var hold := 1.0 + 0.1 * clampf((k - 0.1) / 0.32, 0.0, 1.0) + 0.025 * sin(k * 70.0)
+	var collapse := 1.0 - smoothstep(0.42, 0.58, k)
+	return open * hold * collapse
+
+
+## Esfera de explosão 3D centrada no ponto atingido. Metade fica dentro do planeta e some pelo
+## teste de profundidade, então de qualquer ângulo ela aparece como uma cúpula saindo da superfície.
+func _make_boom_sphere(f: Dictionary) -> void:
+	var pf: Dictionary = f["prof"]
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 1.0
+	sm.height = 2.0
+	sm.radial_segments = 40
+	sm.rings = 20
+	mi.mesh = sm
+	var mat := ShaderMaterial.new()
+	mat.shader = BOOM_SHADER
+	for key in ["body", "mid", "core", "fr_out", "fr_in"]:
+		mat.set_shader_parameter(key, pf[key])
+	mat.set_shader_parameter("core_size", 0.55 + 0.12 * minf(float(pf["bright"]), 2.0))
+	mat.set_shader_parameter("seed", float(f["seed"]) * 7.0)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	add_child(mi)
+	f["mesh"] = mi
+	f["mat"] = mat
+	_update_boom_sphere(f)
+
+
+func _update_boom_sphere(f: Dictionary) -> void:
+	if not f.has("mesh"):
+		return
+	var mi: MeshInstance3D = f["mesh"]
+	var k := float(f["age"]) / float(f["dur"])
+	var r := _boom_r3(f) * 1.1 * (_boom_curve(k) if k >= 0.0 else 0.0)
+	mi.visible = r > 0.002
+	if not mi.visible:
+		return
+	mi.position = w3(f["pos"])
+	mi.scale = Vector3.ONE * r
+	var mat: ShaderMaterial = f["mat"]
+	mat.set_shader_parameter("fringe", 0.25 + 0.75 * (1.0 - smoothstep(0.3, 0.6, k)))
+	mat.set_shader_parameter("alpha", 0.96)
+	mat.set_shader_parameter("wobble", 0.035 * (1.0 - smoothstep(0.1, 0.5, k)))
+
+
+## Apaga todas as explosões em andamento (e as reações nos planetas).
+func clear_flashes() -> void:
+	for f in _flashes:
+		if f.has("mesh") and is_instance_valid(f["mesh"]):
+			(f["mesh"] as Node).queue_free()
+	_flashes.clear()
+	for id in _planet_nodes:
+		var vp: VoxelPlanet = (_planet_nodes[id] as Dictionary)["sphere"]
+		vp.clear_impacts()
 
 
 func _surface_of(body_id: StringName) -> Dictionary:
@@ -935,6 +1007,9 @@ func _process(delta: float) -> void:
 			(f["vp"] as VoxelPlanet).link_impact_age(f["vp_dir"], float(f["age"]))
 		if float(f["age"]) < float(f.get("dur", BOOM_TIME)):
 			alive.append(f)
+			_update_boom_sphere(f)
+		elif f.has("mesh"):
+			(f["mesh"] as Node).queue_free()
 	_flashes = alive
 	_rebuild_dynamic()
 	_overlay.queue_redraw()
@@ -1125,6 +1200,7 @@ func _draw_overlay() -> void:
 # sobre a vista de cima, com volume (sombra e brilho em cada bolha) e bordas suavizadas.
 
 const PROJ_SHADER := preload("res://shaders/projectile_toon.gdshader")
+const BOOM_SHADER := preload("res://shaders/boom_sphere.gdshader")
 
 
 func _px_per_unit() -> float:
@@ -1427,29 +1503,17 @@ func _draw_surface_boom(f: Dictionary, ppu: float) -> void:
 	var dust: Color = f["dust"]
 	var nuw: Vector2 = f["normal"]
 	var n := (camera.unproject_position(w3(f["pos"] + nuw * 10.0)) - c).normalized()
-	var scl: float = pf["scale"]
 	var bright: float = pf["bright"]
 	var extra: String = pf["extra"]
-	var R := ppu * clampf(0.12 + float(dmg) * 0.0032, 0.12, 0.34) * scl
-	if dmg == 0:
-		R = ppu * 0.15 * scl
-	# Raio da esfera: abre rápido, segura pulsando e colapsa (na implosão, fecha antes de abrir).
+	var R := ppu * _boom_r3(f)
+	# A esfera de explosão é 3D (_make_boom_sphere); aqui ficam o brilho, a luz e os estilhaços.
 	var open := 1.0 - pow(1.0 - minf(k / 0.1, 1.0), 3.0)
-	var hold := 1.0 + 0.1 * clampf((k - 0.1) / 0.32, 0.0, 1.0) + 0.025 * sin(k * 70.0)
-	var collapse := 1.0 - smoothstep(0.42, 0.58, k)
-	var rs := R * 1.1 * open * hold * collapse
-	var bk := 1.0 - smoothstep(0.3, 0.6, k)
 	var bloom: Color = pf["bloom"]
 	_glow(c, R * (2.0 + 0.6 * k) * (0.8 + 0.25 * bright), bloom, 0.75 * bright * pow(1.0 - k, 2.0))
 	if extra == "energy":
 		# Armas energéticas: halo largo e intenso, clarão branco no centro.
 		_glow(c, R * 5.5, bloom, 0.55 * bright * pow(1.0 - k, 1.5))
 		_glow(c, R * 2.2, Color(1, 1, 1), 0.6 * bright * pow(1.0 - minf(k / 0.5, 1.0), 2.0))
-	# Onda de choque rasante.
-	if k < 0.35:
-		var kr := k / 0.35
-		var rr := R * (1.2 + 2.4 * (1.0 - pow(1.0 - kr, 2.0)))
-		_overlay.draw_arc(c, rr, 0.0, TAU, 72, Color(bloom.lightened(0.6).r, bloom.lightened(0.6).g, bloom.lightened(0.6).b, 0.7 * (1.0 - kr)), 1.0 + 3.5 * (1.0 - kr), true)
 	match extra:
 		"quake", "quake_ring":
 			_fx_quake(c, R, k, sd, extra == "quake")
@@ -1457,17 +1521,6 @@ func _draw_surface_boom(f: Dictionary, ppu: float) -> void:
 			_fx_emp(c, R, k, sd)
 		"implode":
 			_fx_implode(c, R, k, sd)
-	# Esfera de explosão.
-	if rs > 1.0:
-		var body: Color = pf["body"]
-		var mid: Color = pf["mid"]
-		var fo: Color = pf["fr_out"]
-		var fi: Color = pf["fr_in"]
-		_overlay.draw_circle(c, rs, Color(body.r, body.g, body.b, 0.95), true, -1.0, true)
-		_overlay.draw_circle(c, rs * 0.9, mid, true, -1.0, true)
-		_overlay.draw_circle(c, rs * (0.55 + 0.12 * minf(bright, 2.0)), pf["core"], true, -1.0, true)
-		_overlay.draw_arc(c, rs * 1.05, 0.0, TAU, 64, Color(fo.r, fo.g, fo.b, 0.75 * bk + 0.2), maxf(1.5, rs * 0.07), true)
-		_overlay.draw_arc(c, rs * 0.97, 0.0, TAU, 64, Color(fi.r, fi.g, fi.b, 0.8 * bk + 0.2), maxf(1.0, rs * 0.045), true)
 	# Coluna de luz para fora da superfície e risco de lente.
 	var beam: float = pf["beam"]
 	if k < 0.4 and beam > 0.0:

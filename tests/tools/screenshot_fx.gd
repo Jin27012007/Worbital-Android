@@ -77,7 +77,7 @@ func _save(name: String) -> void:
 func _stage_surface() -> void:
 	(_view.get("_proj_pos") as Dictionary).clear()
 	(_view.get("_trails") as Dictionary).clear()
-	(_view.get("_flashes") as Array).clear()
+	_view.call("clear_flashes")
 	var session: MatchSession = current_scene.get("session")
 	var me := session.state.home_planet(session.state.participants[0].entity_id)
 	var bp: Dictionary = _view.get("_body_pos")

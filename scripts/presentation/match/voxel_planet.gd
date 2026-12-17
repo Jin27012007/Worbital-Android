@@ -99,12 +99,13 @@ func setup(p_radius: float, pdef: PlanetDefinition, p_seed: int) -> void:
 var _imp: Array = []
 
 
-## Registra um impacto: `local_dir` no referencial do planeta. Devolve o slot (para a vista
-## sincronizar a idade com a explosão).
-func add_impact(local_dir: Vector3, col: Color, strength: float) -> int:
+## Registra um impacto: `local_dir` no referencial do planeta. `wave` descreve a onda de choque
+## da arma: x = alcance em radianos pela superfície (0 = sem onda), y = velocidade (rad/s),
+## z = quanto ela deforma a malha. Devolve o slot.
+func add_impact(local_dir: Vector3, col: Color, strength: float, wave: Vector3 = Vector3(0.4, 1.6, 1.0)) -> int:
 	if _imp.size() >= 4:
 		_imp.pop_front()
-	_imp.append({"dir": local_dir.normalized(), "col": col, "str": strength, "age": 0.0, "linked": -1.0})
+	_imp.append({"dir": local_dir.normalized(), "col": col, "str": strength, "age": 0.0, "linked": -1.0, "wave": wave})
 	_upload_impacts()
 	return _imp.size() - 1
 
@@ -131,6 +132,11 @@ func link_impact_age(dir: Vector3, age: float) -> void:
 			d["linked"] = maxf(age, 0.0)
 
 
+func clear_impacts() -> void:
+	_imp.clear()
+	_upload_impacts()
+
+
 func _upload_impacts_init() -> void:
 	_imp = []
 	_upload_impacts()
@@ -139,6 +145,7 @@ func _upload_impacts_init() -> void:
 func _upload_impacts() -> void:
 	var dirs: Array[Vector4] = []
 	var cols: Array[Vector4] = []
+	var pars: Array[Vector4] = []
 	for i in 4:
 		if i < _imp.size():
 			var d: Dictionary = _imp[i]
@@ -146,11 +153,15 @@ func _upload_impacts() -> void:
 			var c: Color = d["col"]
 			dirs.append(Vector4(v.x, v.y, v.z, float(d["age"])))
 			cols.append(Vector4(c.r, c.g, c.b, float(d["str"])))
+			var wv: Vector3 = d["wave"]
+			pars.append(Vector4(wv.x, wv.y, wv.z, 0.0))
 		else:
+			pars.append(Vector4(0, 1, 0, 0))
 			dirs.append(Vector4(0, 1, 0, -1.0))
 			cols.append(Vector4(0, 0, 0, 0))
 	_mat.set_shader_parameter("imp_dir", dirs)
 	_mat.set_shader_parameter("imp_col", cols)
+	_mat.set_shader_parameter("imp_par", pars)
 
 
 func set_light_position(p: Vector3) -> void:

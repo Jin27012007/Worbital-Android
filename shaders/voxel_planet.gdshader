@@ -38,8 +38,10 @@ uniform vec3 cloud_color : source_color = vec3(1.0);
 // ponto atingido e uma onda de choque que percorre o planeta deformando a malha.
 uniform vec4 imp_dir[4];
 uniform vec4 imp_col[4];
-
-const float RIPPLE_SPEED = 2.4;   // rad/s ao longo da superfície
+// imp_par: x = alcance da onda (rad pela superfície; 0 = sem onda), y = velocidade (rad/s),
+// z = deformação da malha. Cada arma tem a sua: um canhão leve mexe só em volta da cratera,
+// a carga sísmica percorre o planeta inteiro, o laser não tem onda mecânica.
+uniform vec4 imp_par[4];
 
 const float CRUST = 0.78;
 const float MANTLE = 0.42;
@@ -50,11 +52,15 @@ varying vec3 onrm;
 varying vec3 wpos;
 varying vec3 wnrm;
 
-float ripple(vec3 d, vec4 id, float strength) {
-	if (id.w < 0.0 || id.w > 1.6) return 0.0;
-	float ang = acos(clamp(dot(d, id.xyz), -1.0, 1.0));
-	float x = (ang - id.w * RIPPLE_SPEED) / 0.09;
-	return exp(-x * x) * exp(-id.w * 1.8) * strength;
+float ripple(vec3 d, vec4 imp, vec4 par, float strength) {
+	if (imp.w < 0.0 || par.x <= 0.0) return 0.0;
+	float front = imp.w * par.y;
+	if (front > par.x * 1.05) return 0.0;
+	float ang = acos(clamp(dot(d, imp.xyz), -1.0, 1.0));
+	float x = (ang - front) / (0.035 + 0.035 * min(par.x, 1.5));
+	// Perde força ao se afastar e morre ao chegar no alcance da arma.
+	float life = (1.0 - smoothstep(par.x * 0.45, par.x, front)) * exp(-imp.w * 1.2);
+	return exp(-x * x) * life * strength;
 }
 
 void vertex() {
@@ -63,9 +69,9 @@ void vertex() {
 	float disp = 0.0;
 	for (int i = 0; i < 4; i++) {
 		if (imp_dir[i].w < 0.0) continue;
-		disp += ripple(d0, imp_dir[i], imp_col[i].a) * 0.06;
+		disp += ripple(d0, imp_dir[i], imp_par[i], imp_col[i].a) * 0.05 * imp_par[i].z;
 		float ang = acos(clamp(dot(d0, imp_dir[i].xyz), -1.0, 1.0));
-		disp -= exp(-ang * ang / 0.03) * exp(-imp_dir[i].w * 2.5) * imp_col[i].a * 0.08 * min(imp_dir[i].w * 8.0, 1.0);
+		disp -= exp(-ang * ang / 0.03) * exp(-imp_dir[i].w * 2.5) * imp_col[i].a * 0.08 * min(imp_dir[i].w * 8.0, 1.0) * min(imp_par[i].z + 0.3, 1.2);
 	}
 	VERTEX += d0 * disp * radius;
 	opos = VERTEX / radius;
@@ -194,8 +200,10 @@ void fragment() {
 		float ang = acos(clamp(dot(dn, id.xyz), -1.0, 1.0));
 		float spr = 0.02 + 0.08 * min(id.w, 0.6);
 		float iheat = exp(-ang * ang / spr) * exp(-id.w * 1.1) * st;
-		float flash = max(dot(dn, id.xyz), 0.0) * exp(-id.w * 7.0) * st;
-		float ring = ripple(dn, id, st);
+		// Clarão em volta do ponto, do tamanho da onda da arma (não o hemisfério inteiro).
+		float fr = 0.12 + 0.5 * min(imp_par[i].x, 1.6);
+		float flash = exp(-ang * ang / (fr * fr)) * exp(-id.w * 7.0) * st;
+		float ring = ripple(dn, id, imp_par[i], st);
 		// Calor: branco no centro, cor da arma em volta, esfriando para brasa.
 		vec3 hot = mix(ic, vec3(1.0, 0.97, 0.9), exp(-id.w * 4.0));
 		emit += hot * iheat * 1.8 + mix(ic, vec3(1.0), 0.6) * ring * 0.9 + vec3(1.0, 0.97, 0.92) * flash * 0.45;

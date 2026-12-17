@@ -793,9 +793,9 @@ Há duas variações de explosão:
 
 - **No ar** (interceptações, ou impacto sem corpo atingido): a bola de fogo de bolhas com volume, sempre na paleta de fogo.
 - **Em superfície** (`_draw_surface_boom`, 1,7 s): usada quando o impacto traz o corpo atingido (`body_id`), seja planeta, lua, asteroide ou estrela. O estilo é de anime:
-  1. **Esfera de explosão** branca e azulada, com miolo branco e franja cromática vermelha e ciano. Abre rápido, segura pulsando e colapsa.
+  1. **Esfera de explosão em 3D** (`shaders/boom_sphere.gdshader`): uma malha esférica centrada no ponto atingido, com miolo branco, corpo na cor da arma e franja cromática na borda. Abre rápido, segura pulsando e colapsa. Metade fica dentro do planeta e o teste de profundidade a esconde, então de qualquer ângulo de câmera ela aparece como uma cúpula saindo da superfície. A franja vem do ângulo entre a normal e a visão, e por isso não depende da câmera.
   2. **Bloom** em volta, **coluna de luz** saindo da superfície (na direção da normal) e um **risco de lente** atravessado.
-  3. **Onda de choque** rasante.
+  3. **Onda de choque** na própria superfície do planeta, com alcance definido pela arma (ver abaixo).
   4. **Reação do planeta** (ver abaixo): cratera aberta no instante do impacto, calor, onda de choque na superfície e tranco.
   5. **Estilhaços e respingos** em gotas alongadas, lançados num leque para fora da superfície. Saem incandescentes e esfriam para a cor do solo.
   6. **Cratera em brasa** com fagulhas depois do colapso, e o número de dano.
@@ -835,12 +835,24 @@ A captura `tests/tools/screenshot_fx.gd` gera `fx_w00..14.png`, um quadro por ar
 ### Planeta reagindo ao impacto e sem fumaça
 
 ![Reação do planeta ao impacto, fase a fase](img/reacao_planeta.png)
+![Onda de choque por arma, no meio da explosão](img/onda_por_arma.png)
 
 A explosão de superfície agora mexe no próprio planeta, no instante em que o projétil chega:
 
 - **Cratera na hora.** Antes as crateras só apareciam na sincronização do fim do turno. Agora `begin_playback` conta os impactos de cada planeta e esconde as crateras novas; cada impacto revela a sua (`_reveal_crater`), escava os voxels e solta os detritos naquele momento.
-- **Calor e clarão no shader** (`voxel_planet.gdshader`, uniforms `imp_dir`/`imp_col`, até 4 impactos ao mesmo tempo). O ponto atingido fica branco e esfria para a cor da arma e depois para brasa. O hemisfério voltado para a explosão recebe um clarão rápido.
-- **Onda de choque na superfície.** Um anel sai do ponto de impacto e corre pelo globo. Ele brilha e levanta os vértices de leve, enquanto o centro afunda. A idade da onda segue a da explosão (`link_impact_age`), então as duas andam juntas mesmo em câmera lenta.
+- **Calor e clarão no shader** (`voxel_planet.gdshader`, uniforms `imp_dir`/`imp_col`/`imp_par`, até 4 impactos ao mesmo tempo). O ponto atingido fica branco e esfria para a cor da arma e depois para brasa. Um clarão rápido cobre a região em volta, do tamanho da onda da arma.
+- **Onda de choque na superfície, por arma.** Um anel sai do ponto de impacto, brilha e levanta os vértices de leve, enquanto o centro afunda. A idade da onda segue a da explosão (`link_impact_age`), então as duas andam juntas mesmo em câmera lenta. O campo `wave` do perfil define alcance (ângulo pela superfície), velocidade e quanto deforma a malha; a onda perde força e morre ao chegar no alcance:
+
+  | Arma | Onda de choque |
+  |---|---|
+  | Enxame, fragmentação | Só em volta de cada cratera (7° a 9°) |
+  | Canhão cinético, plasma, míssil perfurante | Pequena, em volta da cratera (16° a 18°) |
+  | Míssil guiado, foguete, perfurador de núcleo | Média (23° a 26°) |
+  | Canhão pesado, torpedo gravitacional | Maior (37° a 43°) |
+  | Morteiro orbital | Grande, cerca de 77° |
+  | EMP | Elétrica: corre longe (57°), mas só brilha, sem deformar o terreno |
+  | Laser e lança de partículas | Nenhuma: só calor e clarão |
+  | Carga sísmica | A única que **percorre o planeta inteiro** |
 - **Tranco.** O planeta é empurrado na direção do golpe e volta oscilando em 0,8 s. A força vem da escala e do campo `jolt` do perfil da arma: morteiro e carga sísmica sacodem muito, EMP não sacode.
 
 Toda a fumaça foi retirada: o anel de poeira da explosão de superfície, as bolhas de fumaça atrás dos mísseis e a fase cinza da bola de fogo no ar. No vácuo ela não se sustentaria e quebrava a leitura do impacto.
