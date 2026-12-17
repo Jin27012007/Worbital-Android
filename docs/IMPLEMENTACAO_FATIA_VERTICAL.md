@@ -620,6 +620,78 @@ Testes: `tests/unit/test_solar_fury.gd` (6): relógio padrão e início no fim d
 
 **Em aberto:** com 3 ou 4 participantes, a rodada é longa (75 a 100 s), então o mata-mata ainda leva 10 a 15 rodadas (cerca de 12 a 25 min a mais). Se ficar longo demais com pessoas, dá para escalar o dano mais rápido ou contar o relógio por participante.
 
+**Sobrevivência sem relógio:** no modo sobrevivência o relógio fica desligado (`clock_limit_ms = 0`), então não há fúria solar. O desafio do modo é resistir à coalizão até a última rodada, e um mata-mata forçado anularia isso. Teste: `test_survival_mode_has_no_clock_or_fury`.
+
+## 10.8 Repaginada visual: planetas em voxel, céu vivo e telas novas
+
+![Planeta ferido em voxels](img/visual_planeta_voxel.png)
+
+**Planetas em voxel destrutíveis** (`scripts/presentation/match/voxel_planet.gd`, `shaders/voxel_planet.gdshader`):
+
+- Cada planeta é uma grade de 25³ voxels com relevo leve, em quatro camadas:
+  - crosta (raio > 0,78);
+  - manto (0,42–0,78);
+  - núcleo externo (0,2–0,42);
+  - núcleo interno.
+- A malha só emite as faces expostas.
+- As crateras do estado (`planet.craters`) escavam esferas na superfície. Quanto mais ferido o núcleo (`core / core_max`), mais fundas as crateras.
+- Abaixo de 40% do núcleo, uma fenda parte da última cratera e expõe o manto e o núcleo incandescentes.
+- Na destruição, o planeta se estilhaça: sobram fragmentos irregulares de crosta e manto.
+- Os voxels removidos viram destroços (MultiMesh de cubos) que voam para fora e somem em 7 s.
+- Tudo deriva do estado. O domínio segue determinístico e a vista refaz a malha só quando o estado muda.
+
+Texturas procedurais por camada (ruído 3D em `shaders/noise.gdshaderinc`, sem imagens):
+
+- **Crosta:** continentes por fbm, oceano abaixo do nível de água, picos, calotas polares e estratos nas paredes das crateras. A paleta vem da composição do planeta: rochoso, vulcânico (com rachaduras de lava), metálico, gelado, oceânico ou carbonáceo.
+- **Manto:** rocha escura com veios de magma que pulsam.
+- **Núcleo:** ferro fundido em convecção no núcleo externo e sólido incandescente no interno. O brilho cresce com o dano.
+- **Escudo e atmosfera:** viraram cascas Fresnel, só com a borda luminosa, e não cobrem mais o planeta.
+
+![Estrela e céu](img/visual_estrela.png)
+
+**Céu e estrelas:**
+
+- **Céu** (`shaders/space_sky.gdshader`): procedural, com três camadas de estrelas em cores de temperatura (azul a vermelho) que cintilam, faixa galáctica com poeira escura e nebulosas em duas cores. Paleta, orientação da faixa e intensidade variam por arena (seed), só na decoração.
+- **Estrela** (`shaders/star_surface.gdshader`, `shaders/star_corona.gdshader`):
+  - fotosfera com granulação em convecção, manchas solares, fáculas e escurecimento de borda;
+  - coroa em billboard com halo, raios que giram e filamentos;
+  - na fúria solar, a superfície ferve mais rápido, fica avermelhada e os raios se intensificam.
+- **Novos tipos de estrela:**
+
+| Estrela | Classe | Massa (UM) | Raio (UW) | Cor |
+|---|---|---|---|---|
+| Anã laranja Aurantia | K | 4,7 M | 100 | laranja |
+| Gigante azul Caerula | B | 7,8 M | 135 | azul |
+
+  Agora são 5 estrelas, sorteadas pela arena procedural. O catálogo passou de 163 para 165 definições. A massa muda a velocidade das órbitas: a gigante azul gira o sistema mais rápido.
+
+![Tela de preparação](img/visual_setup.png)
+
+**Telas e botões** (`scripts/presentation/common/ui_theme.gd`):
+
+- **Botões em volume:** cantos de 14 px e borda inferior escura como sombra. Ao pressionar, o volume afunda.
+- **Variações de botão:**
+
+| Variação | Uso |
+|---|---|
+| `PrimaryButton` (azul) | ação principal: DISPARAR, Iniciar, Nova partida |
+| `DangerButton` (vermelho) | Render-se, romper trégua ou aliança, reiniciar campanha |
+| `GhostButton` | Voltar, Ver sistema, Salvar e sair |
+| `TabButton` | abas do painel, com a aba ativa preenchida |
+
+- **Painéis e textos:** painéis em vidro escuro com sombra suave; títulos com brilho; legendas em tom apagado; seções do painel em caixa alta com filete.
+- **Fundo dos menus:** campo estelar em parallax com nebulosas que derivam (`shaders/menu_backdrop.gdshader`). Aparece no menu, na campanha, na preparação e na troca de jogador.
+- **Menu principal:** cartão central com Campanha em destaque.
+- **Preparação da partida:** três colunas (arquétipos, ficha, configuração). O SpinBox de inimigos e planetas virou um seletor [−] valor [+] do tamanho do polegar, e os campos da partida ficam alinhados num formulário.
+- **Campanha:** a próxima missão disponível aparece em destaque.
+
+Testes: `tests/unit/test_voxel_planet.gd` (2) cobre escavação e camadas expostas, feridas mais fundas com o núcleo baixo, estilhaço e determinismo.
+
+**Em aberto:**
+
+- Medir em Android real o custo de refazer a malha de voxels; hoje ela só é refeita quando uma cratera nova surge.
+- Medir o custo do céu animado em aparelhos fracos. Se pesar, dá para congelar a cintilação.
+
 ## 11. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).

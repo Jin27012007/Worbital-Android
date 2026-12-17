@@ -11,31 +11,23 @@ func _ready() -> void:
 	var catalog := AppState.catalog
 	var cs := AppState.get_campaign()
 	var cdef := catalog.campaign(cs.campaign_id)
-	var bg := ColorRect.new()
-	bg.color = Color(0.02, 0.02, 0.05)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	add_child(UiTheme.backdrop(7.0))
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 18)
+		margin.add_theme_constant_override("margin_" + side, 20)
 	add_child(margin)
 	var root := VBoxContainer.new()
 	margin.add_child(root)
-	var title := Label.new()
-	title.text = "Campanha · " + Loc.t(cdef.name_key)
-	title.add_theme_font_size_override("font_size", 32)
-	title.add_theme_color_override("font_color", UiTheme.ACCENT)
-	root.add_child(title)
-	var intro := Label.new()
-	intro.text = Loc.t(cs.epilogue_key(catalog)) if cs.is_finished(catalog) else Loc.t(cdef.intro_key)
-	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
+	root.add_theme_constant_override("separation", 12)
+	root.add_child(UiTheme.title_label("Campanha · " + Loc.t(cdef.name_key)))
+	var intro := UiTheme.caption_label(Loc.t(cs.epilogue_key(catalog)) if cs.is_finished(catalog) else Loc.t(cdef.intro_key))
 	intro.add_theme_font_size_override("font_size", 16)
-	intro.modulate = Color(1, 1, 1, 0.8)
 	root.add_child(intro)
 
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 14)
 	root.add_child(body)
 	var list_scroll := ScrollContainer.new()
 	list_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -68,7 +60,9 @@ func _ready() -> void:
 			status = "disponível · última tentativa: derrota"
 		else:
 			status = "disponível"
-		var b := UiTheme.big_button("%s\n%s · %s" % [Loc.t(m.name_key), Loc.t(m.description_key), status], 76)
+		var b := UiTheme.big_button("%s\n%s · %s" % [Loc.t(m.name_key).to_upper(), Loc.t(m.description_key), status], 84)
+		if unlocked and not cs.is_completed(m.definition_id) and other == null and cs.ending_mission(catalog) == null:
+			b.theme_type_variation = UiTheme.V_PRIMARY
 		b.add_theme_font_size_override("font_size", 16)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -78,6 +72,7 @@ func _ready() -> void:
 		list.add_child(b)
 
 	var side := PanelContainer.new()
+	side.theme_type_variation = UiTheme.V_CARD
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(side)
 	var info := RichTextLabel.new()
@@ -111,14 +106,14 @@ func _ready() -> void:
 
 	var bottom := HBoxContainer.new()
 	root.add_child(bottom)
-	var back := UiTheme.big_button("Voltar", 60)
+	var back := UiTheme.styled_button("‹  Voltar", UiTheme.V_GHOST, 62)
 	back.custom_minimum_size.x = 180
 	back.pressed.connect(func(): AppState.go_to_menu())
 	bottom.add_child(back)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(spacer)
-	var reset := UiTheme.big_button("Reiniciar campanha", 60)
+	var reset := UiTheme.styled_button("Reiniciar campanha", UiTheme.V_DANGER, 62)
 	reset.custom_minimum_size.x = 260
 	reset.pressed.connect(func():
 		if not _reset_armed:

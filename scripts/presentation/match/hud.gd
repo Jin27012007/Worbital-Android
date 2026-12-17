@@ -141,12 +141,12 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	res_label.add_theme_font_size_override("bold_font_size", 17)
 	res_label.clip_contents = true
 	top.add_child(res_label)
-	var view_btn := UiTheme.big_button("Ver sistema", 40)
+	var view_btn := UiTheme.styled_button("Ver sistema", UiTheme.V_GHOST, 40)
 	view_btn.add_theme_font_size_override("font_size", 17)
 	view_btn.custom_minimum_size.x = 124
 	view_btn.pressed.connect(func(): camera_reset_requested.emit())
 	top.add_child(view_btn)
-	var menu_btn := UiTheme.big_button("Salvar e sair", 40)
+	var menu_btn := UiTheme.styled_button("Salvar e sair", UiTheme.V_GHOST, 40)
 	menu_btn.add_theme_font_size_override("font_size", 17)
 	menu_btn.custom_minimum_size.x = 124
 	menu_btn.pressed.connect(func(): menu_requested.emit())
@@ -185,8 +185,8 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(stack)
 	for title in ["Ações", "Construir", "Pesquisa", "Planeta", "Frota", "Placar"]:
-		var tb := UiTheme.big_button(title, 52)
-		tb.add_theme_font_size_override("font_size", 18)
+		var tb := UiTheme.styled_button(title, UiTheme.V_TAB, 48)
+		tb.add_theme_font_size_override("font_size", 17)
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tb.toggle_mode = true
 		var idx := tab_buttons.size()
@@ -200,7 +200,7 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	actions_box = pages[0]
 
 	# Ações: o que se usa todo turno fica no topo (DISPARAR, reparar, passar); depois munição e arsenal.
-	fire_btn = UiTheme.big_button("DISPARAR", 78)
+	fire_btn = UiTheme.styled_button("DISPARAR", UiTheme.V_PRIMARY, 80)
 	fire_btn.add_theme_font_size_override("font_size", 24)
 	fire_btn.pressed.connect(func(): fire_requested.emit())
 	actions_box.add_child(fire_btn)
@@ -231,7 +231,7 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	actions_box.add_child(_section("Eventos do sistema"))
 	events_label = _rich(14)
 	actions_box.add_child(events_label)
-	surrender_btn = UiTheme.big_button("Render-se", 54)
+	surrender_btn = UiTheme.styled_button("Render-se", UiTheme.V_DANGER, 54)
 	surrender_btn.add_theme_font_size_override("font_size", 16)
 	surrender_btn.pressed.connect(func(): surrender_requested.emit())
 	actions_box.add_child(surrender_btn)
@@ -342,7 +342,7 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	truce_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	truce_btn.pressed.connect(func(): diplomacy_requested.emit(GameCommand.DIPLO_PROPOSE, {"kind": "truce"}))
 	pages[5].add_child(truce_btn)
-	war_btn = UiTheme.big_button("Romper trégua (declarar guerra)", 58)
+	war_btn = UiTheme.styled_button("Romper trégua (declarar guerra)", UiTheme.V_DANGER, 58)
 	war_btn.add_theme_font_size_override("font_size", 16)
 	war_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	war_btn.pressed.connect(func(): diplomacy_requested.emit(GameCommand.DIPLO_DECLARE_WAR, {}))
@@ -360,7 +360,7 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	ally_btn.pressed.connect(func(): diplomacy_requested.emit(GameCommand.DIPLO_PROPOSE,
 		{"kind": "alliance", "to_participant_id": String(selected_ally())}))
 	pages[5].add_child(ally_btn)
-	break_ally_btn = UiTheme.big_button("Romper aliança", 56)
+	break_ally_btn = UiTheme.styled_button("Romper aliança", UiTheme.V_DANGER, 56)
 	break_ally_btn.add_theme_font_size_override("font_size", 16)
 	break_ally_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	break_ally_btn.pressed.connect(func(): diplomacy_requested.emit(GameCommand.DIPLO_DECLARE_WAR,
@@ -428,7 +428,7 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	log_label.custom_minimum_size = Vector2(250, 0)
 	bottom.add_child(log_label)
 
-	skip_btn = UiTheme.big_button("Pular animação »", 56)
+	skip_btn = UiTheme.styled_button("Pular animação  »", UiTheme.V_GHOST, 56)
 	skip_btn.anchor_left = 0.5
 	skip_btn.anchor_right = 0.5
 	skip_btn.anchor_top = 1.0
@@ -441,7 +441,7 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	skip_btn.visible = false
 	add_child(skip_btn)
 	# Velocidade do turno de ataque: câmera lenta por padrão (projéteis em câmera lenta também).
-	speed_btn = UiTheme.big_button("Câmera lenta", 56)
+	speed_btn = UiTheme.styled_button("Câmera lenta", UiTheme.V_GHOST, 56)
 	speed_btn.anchor_left = 0.5
 	speed_btn.anchor_right = 0.5
 	speed_btn.anchor_top = 1.0
@@ -498,12 +498,12 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	pb.add_child(proposal_label)
 	var prow := HBoxContainer.new()
 	pb.add_child(prow)
-	var acc := UiTheme.big_button("Aceitar trégua", 50)
+	var acc := UiTheme.styled_button("Aceitar trégua", UiTheme.V_PRIMARY, 54)
 	proposal_accept_btn = acc
 	acc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	acc.pressed.connect(func(): diplomacy_requested.emit(GameCommand.DIPLO_RESPOND, {"accept": true}))
 	prow.add_child(acc)
-	var rej := UiTheme.big_button("Recusar", 50)
+	var rej := UiTheme.styled_button("Recusar", UiTheme.V_GHOST, 54)
 	rej.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rej.pressed.connect(func(): diplomacy_requested.emit(GameCommand.DIPLO_RESPOND, {"accept": false}))
 	prow.add_child(rej)
@@ -516,16 +516,17 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	handoff_panel.add_theme_stylebox_override("panel", hs)
 	handoff_panel.visible = false
 	add_child(handoff_panel)
+	handoff_panel.add_child(UiTheme.backdrop(5.0))
 	var hc := CenterContainer.new()
 	handoff_panel.add_child(hc)
 	var hb := VBoxContainer.new()
 	hb.add_theme_constant_override("separation", 24)
 	hc.add_child(hb)
-	handoff_label = Label.new()
+	handoff_label = UiTheme.title_label("")
 	handoff_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	handoff_label.add_theme_font_size_override("font_size", 32)
 	hb.add_child(handoff_label)
-	var hgo := UiTheme.big_button("Estou pronto »", 80)
+	var hgo := UiTheme.styled_button("Estou pronto  »", UiTheme.V_PRIMARY, 80)
 	hgo.add_theme_font_size_override("font_size", 26)
 	hgo.pressed.connect(func(): handoff_panel.visible = false; handoff_confirmed.emit())
 	hb.add_child(hgo)
@@ -541,12 +542,16 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	result_panel.offset_top = -250
 	result_panel.offset_bottom = 250
 	result_panel.visible = false
+	result_panel.theme_type_variation = UiTheme.V_CARD
 	var rsb := StyleBoxFlat.new()
-	rsb.bg_color = Color(0.04, 0.05, 0.1, 1.0)
+	rsb.bg_color = Color(0.04, 0.06, 0.12, 0.97)
 	rsb.border_color = UiTheme.ACCENT
 	rsb.set_border_width_all(2)
-	rsb.set_corner_radius_all(10)
-	rsb.set_content_margin_all(14)
+	rsb.set_corner_radius_all(18)
+	rsb.corner_detail = 10
+	rsb.set_content_margin_all(20)
+	rsb.shadow_color = Color(0.1, 0.5, 1.0, 0.25)
+	rsb.shadow_size = 24
 	result_panel.add_theme_stylebox_override("panel", rsb)
 	add_child(result_panel)
 	var rb := VBoxContainer.new()
@@ -554,7 +559,8 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	result_label = Label.new()
 	result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	result_label.add_theme_font_size_override("font_size", 28)
+	result_label.theme_type_variation = UiTheme.V_TITLE
+	result_label.add_theme_font_size_override("font_size", 30)
 	rb.add_child(result_label)
 	var rscroll := ScrollContainer.new()
 	rscroll.custom_minimum_size = Vector2(0, 230)
@@ -563,14 +569,14 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	result_detail = _rich(15)
 	result_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rscroll.add_child(result_detail)
-	result_campaign_btn = UiTheme.big_button("Voltar à campanha", 56)
+	result_campaign_btn = UiTheme.styled_button("Voltar à campanha", UiTheme.V_PRIMARY, 60)
 	result_campaign_btn.pressed.connect(func(): campaign_requested.emit())
 	result_campaign_btn.visible = false
 	rb.add_child(result_campaign_btn)
-	result_again_btn = UiTheme.big_button("Nova partida", 56)
+	result_again_btn = UiTheme.styled_button("Nova partida", UiTheme.V_PRIMARY, 60)
 	result_again_btn.pressed.connect(func(): new_match_requested.emit())
 	rb.add_child(result_again_btn)
-	var menu2 := UiTheme.big_button("Menu principal", 56)
+	var menu2 := UiTheme.styled_button("Menu principal", UiTheme.V_GHOST, 60)
 	menu2.pressed.connect(func(): menu_requested.emit())
 	rb.add_child(menu2)
 
@@ -645,9 +651,17 @@ func _rich(size: int) -> RichTextLabel:
 
 func _section(text: String) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = text.to_upper()
 	l.add_theme_color_override("font_color", UiTheme.ACCENT)
-	l.add_theme_font_size_override("font_size", 16)
+	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_constant_override("line_spacing", 0)
+	var sb := StyleBoxFlat.new()
+	sb.draw_center = false
+	sb.border_color = Color(UiTheme.ACCENT.r, UiTheme.ACCENT.g, UiTheme.ACCENT.b, 0.3)
+	sb.border_width_bottom = 1
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 4
+	l.add_theme_stylebox_override("normal", sb)
 	return l
 
 
