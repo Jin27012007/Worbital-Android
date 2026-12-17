@@ -18,7 +18,8 @@ const PLANET_VIS_SCALE := 3.6
 const MINOR_VIS_SCALE := 2.4
 const AIM_MAX_DRAG_PX: float = 220.0
 const TRAIL_LEN: int = 40
-const BOOM_TIME := 1.3  # duração da explosão de desenho (s)
+const BOOM_TIME := 1.3  # duração da explosão no ar (s)
+const SURF_TIME := 1.7  # duração da explosão de impacto em superfície (s)
 ## Câmera fixa em ¾: sem girar nem inclinar. Enquadra o sistema inteiro; o dedo arrasta a vista
 ## pelo sistema e a pinça (ou a roda do mouse) aproxima até ZOOM_MIN_FRACTION do enquadramento.
 const PITCH_DEFAULT: float = deg_to_rad(90.0)  # vista de cima
@@ -670,11 +671,36 @@ func show_frame(a: Dictionary, b: Dictionary, t: float) -> void:
 			_trails.erase(id)
 
 
-func add_flash(pos: Vector2, damage: int, kind: String = "impact") -> void:
+## Impacto na tela. Com `body_id` de um corpo atingido, vira explosão de superfície (esfera de
+## explosão, anel de poeira e estilhaços para fora da superfície); sem corpo, ou interceptação,
+## é a explosão no ar (bola de fogo).
+func add_flash(pos: Vector2, damage: int, kind: String = "impact", body_id: StringName = &"") -> void:
+	var raw := pos
 	pos = _vis(pos)
-	var col := Color(0.4, 0.95, 1.0) if kind == "intercept" else Color(1.0, 0.6, 0.25)
-	_flashes.append({"age": 0.0, "pos": pos, "damage": damage, "kind": kind, "color": col,
-		"seed": float(absi(hash(pos)) % 1000) * 0.0137})
+	var f := {"age": 0.0, "pos": pos, "damage": damage, "kind": kind,
+		"seed": float(absi(hash(pos)) % 1000) * 0.0137, "dur": BOOM_TIME}
+	if kind != "intercept" and String(body_id) != "":
+		var center := Vector2.INF
+		var dust := Color(0.62, 0.55, 0.5)
+		var st := session.state
+		var pl := st.get_planet(body_id)
+		if pl != null and _body_pos.has(body_id):
+			center = _body_pos[body_id]
+			var look := VoxelPlanet.palette(session.catalog.planet(pl.definition_id), hash("%s:%d" % [pl.entity_id, st.root_seed]))
+			dust = (look["land_b"] as Color).lerp(Color(0.7, 0.66, 0.66), 0.18)
+		elif st.get_minor_body(body_id) != null and _body_pos.has(body_id):
+			center = draw_pos(body_id)
+			dust = session.catalog.minor_body(st.get_minor_body(body_id).definition_id).base_color.lerp(Color(0.7, 0.66, 0.66), 0.35)
+		elif body_id == st.star.entity_id:
+			center = st.star.position_uw
+			dust = Color(1.0, 0.75, 0.35)
+		if center != Vector2.INF:
+			var nrm := raw - center
+			f["surface"] = true
+			f["normal"] = nrm.normalized() if nrm.length() > 0.001 else Vector2.RIGHT
+			f["dust"] = dust
+			f["dur"] = SURF_TIME
+	_flashes.append(f)
 
 
 # ---------------------------------------------------------------- Quadro
@@ -770,7 +796,7 @@ func _process(delta: float) -> void:
 	for f in _flashes:
 		if not f.get("frozen", false):  # "frozen": só nas capturas de teste
 			f["age"] = float(f["age"]) + delta
-		if float(f["age"]) < BOOM_TIME:
+		if float(f["age"]) < float(f.get("dur", BOOM_TIME)):
 			alive.append(f)
 	_flashes = alive
 	_rebuild_dynamic()
@@ -1183,6 +1209,9 @@ func _fire(t: float, intercept: bool) -> Color:
 ## Explosão: clarão com brilho, bola de fogo de várias bolhas com volume que esfriam de branco a
 ## fumaça, onda de choque, faíscas em rastro, brasas e o número de dano com sombra.
 func _draw_boom(f: Dictionary, ppu: float) -> void:
+	if f.get("surface", false):
+		_draw_surface_boom(f, ppu)
+		return
 	var p3 := w3(f["pos"])
 	if camera.is_position_behind(p3):
 		return
@@ -1191,7 +1220,9 @@ func _draw_boom(f: Dictionary, ppu: float) -> void:
 	var sd: float = f["seed"]
 	var intercept: bool = f["kind"] == "intercept"
 	var dmg := int(f["damage"])
-	var R := ppu * (0.22 if intercept else clampf(0.24 + float(dmg) * 0.007, 0.24, 0.62))
+	var R := ppu * (0.3 if intercept else clampf(0.24 + float(dmg) * 0.007, 0.24, 0.62))
+	intercept = false  # explosão no ar usa sempre a paleta de fogo; só o rótulo muda
+	var is_icp: bool = f["kind"] == "intercept"
 	var fade := 1.0 - smoothstep(0.72, 1.0, k)
 	# Brilho no chão.
 	_glow(c, R * (1.8 + 0.6 * k), _fire(0.35, intercept), 0.9 * (1.0 - k))
@@ -1202,7 +1233,7 @@ func _draw_boom(f: Dictionary, ppu: float) -> void:
 		_overlay.draw_circle(c, rr, Color(1, 0.95, 0.85, 0.1 * (1.0 - kr)), true, -1.0, true)
 		_overlay.draw_arc(c, rr, 0.0, TAU, 64, Color(1, 0.97, 0.88, 0.85 * (1.0 - kr)), 1.0 + 5.0 * (1.0 - kr), true)
 	# Bola de fogo: bolhas mais distantes primeiro, o miolo quente por cima.
-	var n := (5 if intercept else 7 + mini(dmg / 10, 6))
+	var n := (6 if is_icp else 7 + mini(dmg / 10, 6))
 	var e := 1.0 - pow(1.0 - minf(k / 0.28, 1.0), 3.0)
 	var grow := e + 0.4 * maxf(k - 0.28, 0.0)
 	var order: Array = []
@@ -1247,10 +1278,107 @@ func _draw_boom(f: Dictionary, ppu: float) -> void:
 	var bounce := -30.0 - 50.0 * k + 12.0 * absf(sin(k * 9.0)) * (1.0 - k)
 	var sp := c + Vector2(0, bounce - R * 0.4)
 	var ta := clampf((1.0 - k) * 1.6, 0.0, 1.0)
-	if intercept:
+	if is_icp:
 		_shadow_text(sp, "INTERCEPTADO", 18, Color(0.6, 1, 1, ta), ta)
 	elif dmg > 0:
 		_shadow_text(sp, "-%d" % dmg, 28 + mini(dmg / 4, 14), Color(1.0, 0.88, 0.3, ta), ta)
+
+
+## Impacto em superfície (estilo anime): esfera de explosão branca com franja cromática e brilho,
+## coluna de luz saindo da superfície, anel de poeira com volume na base, onda de choque,
+## estilhaços e respingos lançados para fora da superfície e, no fim, a cratera em brasa.
+func _draw_surface_boom(f: Dictionary, ppu: float) -> void:
+	var p3 := w3(f["pos"])
+	if camera.is_position_behind(p3):
+		return
+	var c := camera.unproject_position(p3)
+	var k := float(f["age"]) / SURF_TIME
+	var sd: float = f["seed"]
+	var dmg := int(f["damage"])
+	var dust: Color = f["dust"]
+	var nuw: Vector2 = f["normal"]
+	var n := (camera.unproject_position(w3(f["pos"] + nuw * 10.0)) - c).normalized()
+	var R := ppu * clampf(0.26 + float(dmg) * 0.008, 0.26, 0.7)
+	# Raio da esfera: abre rápido, segura pulsando e colapsa.
+	var open := 1.0 - pow(1.0 - minf(k / 0.1, 1.0), 3.0)
+	var hold := 1.0 + 0.1 * clampf((k - 0.1) / 0.32, 0.0, 1.0) + 0.025 * sin(k * 70.0)
+	var collapse := 1.0 - smoothstep(0.42, 0.58, k)
+	var rs := R * 1.15 * open * hold * collapse
+	var bright := 1.0 - smoothstep(0.3, 0.6, k)
+	# Brilho difuso (bloom) em volta.
+	_glow(c, R * (2.6 + 0.6 * k), Color(0.75, 0.9, 1.0), 1.3 * pow(1.0 - k, 2.0))
+	# Onda de choque rasante.
+	if k < 0.35:
+		var kr := k / 0.35
+		var rr := R * (1.2 + 2.6 * (1.0 - pow(1.0 - kr, 2.0)))
+		_overlay.draw_arc(c, rr, 0.0, TAU, 72, Color(0.9, 0.97, 1.0, 0.75 * (1.0 - kr)), 1.0 + 4.0 * (1.0 - kr), true)
+	# Anel de poeira na base: bolhas com volume que se espalham e assentam.
+	if k > 0.05:
+		var kd := (k - 0.05) / 0.95
+		var ed := 1.0 - pow(1.0 - minf(kd / 0.5, 1.0), 2.0)
+		var ad := 1.0 - smoothstep(0.6, 1.0, k)
+		var count := 11 + mini(dmg / 10, 6)
+		for i in count:
+			var ang := sd * 3.0 + TAU * (float(i) + 0.4 * _h(sd + float(i))) / float(count)
+			var dirv := Vector2.from_angle(ang)
+			var side_w := 0.75 + 0.45 * maxf(dirv.dot(n), 0.0)   # mais poeira do lado de fora
+			var pc := c + dirv * R * (0.9 + 0.65 * ed * side_w + 0.12 * _h(sd + float(i) * 4.4))
+			var pr := R * (0.2 + 0.14 * _h(sd + float(i) * 6.1)) * (0.5 + 0.7 * ed)
+			var dc := dust.lerp(Color(1.0, 0.7, 0.4), clampf(0.5 - kd * 1.5, 0.0, 0.5))
+			_puff(pc, pr, dc, ad)
+	# Esfera de explosão: corpo branco-azulado com miolo branco e franja vermelha/ciano.
+	if rs > 1.0:
+		_overlay.draw_circle(c, rs, Color(0.72, 0.88, 1.0, 0.95), true, -1.0, true)
+		_overlay.draw_circle(c, rs * 0.9, Color(0.93, 0.97, 1.0, 1.0), true, -1.0, true)
+		_overlay.draw_circle(c, rs * 0.62, Color(1, 1, 1, 1.0), true, -1.0, true)
+		_overlay.draw_arc(c, rs * 1.05, 0.0, TAU, 64, Color(1.0, 0.25, 0.35, 0.75 * bright + 0.2), 3.0, true)
+		_overlay.draw_arc(c, rs * 0.97, 0.0, TAU, 64, Color(0.35, 0.95, 1.0, 0.8 * bright + 0.2), 2.0, true)
+	# Coluna de luz para fora da superfície e risco de lente horizontal.
+	if k < 0.4:
+		var kb := k / 0.4
+		var tipd := R * (1.1 + 2.4 * open)
+		var w0 := R * 0.34 * (1.0 - kb)
+		for j in 3:
+			var wj := w0 * (1.0 - 0.3 * float(j))
+			var cj: Color = [Color(0.5, 0.85, 1.0, 0.35), Color(0.85, 0.95, 1.0, 0.7), Color(1, 1, 1, 0.95)][j]
+			_overlay.draw_line(c, c + n * tipd * (1.0 - 0.15 * float(j)), Color(cj.r, cj.g, cj.b, cj.a * (1.0 - kb)), maxf(wj, 1.0), true)
+		var flare := R * 4.2 * (1.0 - 0.5 * kb)
+		var tang := n.orthogonal()
+		_overlay.draw_line(c - tang * flare, c + tang * flare, Color(1, 1, 1, 0.8 * (1.0 - kb)), 2.5 * (1.0 - kb) + 0.8, true)
+		_overlay.draw_line(c - tang * flare * 0.7 + n * 3.0, c + tang * flare * 0.7 + n * 3.0, Color(0.4, 0.9, 1.0, 0.5 * (1.0 - kb)), 1.5, true)
+	# Estilhaços e respingos: gotas alongadas lançadas num leque para fora da superfície.
+	if k < 0.85:
+		var ke := k / 0.85
+		var ee := 1.0 - pow(1.0 - ke, 2.4)
+		var ae := 1.0 - smoothstep(0.6, 1.0, ke)
+		var base_ang := n.angle()
+		for i in 18:
+			var spread := (_h(sd + float(i) * 2.7) - 0.5) * 2.6
+			var dirv := Vector2.from_angle(base_ang + spread)
+			var spd := 0.6 + 0.9 * _h(sd + float(i) * 8.3)
+			var head := c + dirv * R * (0.5 + 3.4 * spd * ee)
+			var tail := head - dirv * R * (0.25 + 0.6 * spd) * (1.0 - 0.6 * ke)
+			var sz := R * (0.035 + 0.05 * _h(sd + float(i) * 1.9)) * (1.0 - 0.4 * ke)
+			var hot := clampf(1.0 - ke * 3.0, 0.0, 1.0)
+			var cc := dust.darkened(0.25).lerp(Color(1.0, 0.8, 0.35), hot)
+			var side := dirv.orthogonal() * sz
+			var drop := PackedVector2Array([head + side, tail, head - side])
+			_overlay.draw_colored_polygon(drop, Color(cc.r, cc.g, cc.b, ae * 0.85))
+			_overlay.draw_circle(head, sz, Color(cc.r, cc.g, cc.b, ae), true, -1.0, true)
+			_overlay.draw_circle(head - side * 0.35, sz * 0.4, Color(1, 1, 1, ae * 0.45), true, -1.0, true)
+	# Cratera em brasa depois do colapso.
+	if k > 0.45:
+		var kc := (k - 0.45) / 0.55
+		_glow(c, R * 0.9, Color(1.0, 0.5, 0.15), 1.4 * (1.0 - kc))
+		_overlay.draw_circle(c, R * 0.22 * (1.0 - 0.5 * kc), Color(1.0, 0.85, 0.45, 1.0 - kc), true, -1.0, true)
+		for i in 8:
+			var ang := sd * 5.0 + TAU * _h(sd + float(i) * 3.3)
+			var pc := c + Vector2.from_angle(ang) * R * (0.5 + 1.0 * _h(sd + float(i)) + 0.6 * kc)
+			_overlay.draw_circle(pc, 1.2 + 1.5 * (1.0 - kc), Color(1.0, 0.6, 0.2, 1.0 - kc), true, -1.0, true)
+	if dmg > 0:
+		var bounce := -34.0 - 50.0 * k + 12.0 * absf(sin(k * 9.0)) * (1.0 - k)
+		var ta := clampf((1.0 - k) * 1.6, 0.0, 1.0)
+		_shadow_text(c + Vector2(0, bounce - R * 0.6), "-%d" % dmg, 28 + mini(dmg / 4, 14), Color(1.0, 0.88, 0.3, ta), ta)
 
 
 func _shadow_text(sp: Vector2, text: String, size: int, col: Color, a: float) -> void:

@@ -785,6 +785,24 @@ As texturas trocaram o aspecto realista por um visual de desenho animado:
   - todos os círculos, arcos e linhas do overlay 2D são desenhados com antialiasing.
 - Captura de conferência: `tests/tools/screenshot_fx.gd` (15 armas e explosões em fases).
 
+### Explosão de impacto em superfície e explosão no ar
+
+![Explosão de impacto em superfície, em 6 fases](img/explosao_superficie.png)
+
+Há duas variações de explosão:
+
+- **No ar** (interceptações, ou impacto sem corpo atingido): a bola de fogo de bolhas com volume, sempre na paleta de fogo.
+- **Em superfície** (`_draw_surface_boom`, 1,7 s): usada quando o impacto traz o corpo atingido (`body_id`), seja planeta, lua, asteroide ou estrela. O estilo é de anime:
+  1. **Esfera de explosão** branca e azulada, com miolo branco e franja cromática vermelha e ciano. Abre rápido, segura pulsando e colapsa.
+  2. **Bloom** em volta, **coluna de luz** saindo da superfície (na direção da normal) e um **risco de lente** atravessado.
+  3. **Onda de choque** rasante.
+  4. **Anel de poeira** na base, com bolhas que se espalham mais para o lado de fora. A cor vem da paleta procedural do planeta atingido.
+  5. **Estilhaços e respingos** em gotas alongadas, lançados num leque para fora da superfície. Saem incandescentes e esfriam para a cor do solo.
+  6. **Cratera em brasa** com fagulhas depois do colapso, e o número de dano.
+
+A captura `tests/tools/screenshot_fx.gd` gera `fx.png` (armas e explosões no ar) e `fx_s0..5.png` (as fases da explosão de superfície).
+
+
 ## 11. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).

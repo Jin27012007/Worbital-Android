@@ -8,6 +8,8 @@ var _frames := 0
 var _stage := 0
 var _t0 := 0
 var _view: Node = null
+var _phase := 0
+const SURF_AGES := [0.04, 0.12, 0.3, 0.55, 0.8, 1.15]
 
 
 func _initialize() -> void:
@@ -41,11 +43,44 @@ func _process(_delta: float) -> bool:
 				_stage = 3
 		3:
 			if _frames - _t0 == 3:
-				var img := root.get_viewport().get_texture().get_image()
-				img.save_png(_out.path_join("fx.png"))
-				print("captura: fx")
-				return true
+				_save("fx")
+				_stage_surface()
+				_t0 = _frames
+				_stage = 4
+		4:
+			if _frames - _t0 == 3:
+				_save("fx_s%d" % _phase)
+				_phase += 1
+				if _phase >= SURF_AGES.size():
+					return true
+				_stage_surface()
+				_t0 = _frames
 	return false
+
+
+func _save(name: String) -> void:
+	var img := root.get_viewport().get_texture().get_image()
+	img.save_png(_out.path_join(name + ".png"))
+	print("captura: ", name)
+
+
+## Sequência da explosão de superfície: 6 fases em volta do planeta do jogador.
+func _stage_surface() -> void:
+	(_view.get("_proj_pos") as Dictionary).clear()
+	(_view.get("_trails") as Dictionary).clear()
+	(_view.get("_flashes") as Array).clear()
+	var session: MatchSession = current_scene.get("session")
+	var me := session.state.home_planet(session.state.participants[0].entity_id)
+	var bp: Dictionary = _view.get("_body_pos")
+	var c: Vector2 = bp[me.entity_id]
+	_view.set("_target", Vector3(c.x * 0.01, 0, c.y * 0.01))
+	_view.set("_dist", float(_view.get("_home_dist")) * 0.62)
+	_view.call("_update_camera")
+	var ang := -PI * 0.25
+	_view.call("add_flash", c + Vector2.from_angle(ang) * me.radius_uw, 40, "impact", me.entity_id)
+	var fl: Array = _view.get("_flashes")
+	fl[-1]["age"] = SURF_AGES[_phase]
+	fl[-1]["frozen"] = true
 
 
 func _stage_fx() -> void:

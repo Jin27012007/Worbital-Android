@@ -313,7 +313,7 @@ func _advance_playback(delta: float) -> void:
 
 
 func _show_impact(imp: Dictionary) -> void:
-	view.add_flash(imp["position"], int(imp["damage"]), String(imp.get("kind", "impact")))
+	view.add_flash(imp["position"], int(imp["damage"]), String(imp.get("kind", "impact")), StringName(imp.get("body_id", "")))
 
 
 func _finish_playback() -> void:
