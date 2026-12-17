@@ -5,12 +5,15 @@ extends Node3D
 signal aim_changed(angle_rad: float, power: float)
 
 const S: float = 0.01  # unidades de mundo 3D por UW
+const ATMOSPHERE_SHADER := preload("res://shaders/atmosphere.gdshader")
+const SHIELD_SHADER := preload("res://shaders/shield.gdshader")
+const DEBRIS_LIFETIME := 7.0
 const AIM_MAX_DRAG_PX: float = 220.0
 const TRAIL_LEN: int = 40
 ## Câmera fixa em ¾: sem girar nem inclinar. Enquadra o sistema inteiro; o dedo arrasta a vista
 ## pelo sistema e a pinça (ou a roda do mouse) aproxima até ZOOM_MIN_FRACTION do enquadramento.
 const PITCH_DEFAULT: float = deg_to_rad(56.0)
-const ZOOM_MIN_FRACTION: float = 0.3
+const ZOOM_MIN_FRACTION: float = 0.05
 const HUD_RIGHT_PX: float = 384.0
 const HUD_TOP_PX: float = 56.0
 const HUD_BOTTOM_PX: float = 166.0
@@ -92,6 +95,7 @@ var _star_glow_color: Color = Color.WHITE
 var _star_glow_px: float = 0.01
 var _star_light: OmniLight3D
 var _flare_rings: Array[MeshInstance3D] = []
+var _debris: Array = []
 var _pinch_start_dist: float = 0.0
 var _pinch_start_zoom: float = 14.0
 var _fit_dist: float = 14.0
@@ -106,7 +110,7 @@ func _ready() -> void:
 	e.background_color = Color(0.01, 0.012, 0.03)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.35, 0.4, 0.6)
-	e.ambient_light_energy = 0.35
+	e.ambient_light_energy = 0.6
 	e.glow_enabled = true
 	e.glow_intensity = 0.9
 	e.glow_bloom = 0.15
@@ -247,7 +251,7 @@ func _build_static() -> void:
 	var light := OmniLight3D.new()
 	light.position = star.position
 	light.light_color = sdef.core_color.lerp(Color.WHITE, 0.6)
-	light.light_energy = 2.2
+	light.light_energy = 2.8
 	light.omni_range = 60.0
 	light.omni_attenuation = 0.4
 	add_child(light)
@@ -271,30 +275,17 @@ func _build_static() -> void:
 		var pdef := catalog.planet(p.definition_id)
 		var root := Node3D.new()
 		add_child(root)
-		var sphere := MeshInstance3D.new()
-		var pm := SphereMesh.new()
-		pm.radius = p.radius_uw * S
-		pm.height = pm.radius * 2.0
-		pm.radial_segments = 48
-		pm.rings = 24
-		sphere.mesh = pm
-		var mat := StandardMaterial3D.new()
-		mat.albedo_texture = _planet_texture(pdef.base_color, pdef.accent_color, hash(p.entity_id))
-		mat.roughness = 0.85
-		mat.rim_enabled = true
-		mat.rim = 0.4
-		sphere.material_override = mat
+		# Planeta em voxels destrutíveis: crosta texturizada, manto e núcleo (expostos pelas crateras).
+		var sphere := VoxelPlanet.new()
+		sphere.setup(p.radius_uw * S, pdef, hash(p.entity_id))
 		root.add_child(sphere)
 		var shield := MeshInstance3D.new()
 		var shm := SphereMesh.new()
 		shm.radius = p.radius_uw * S + 0.06
 		shm.height = shm.radius * 2.0
 		shield.mesh = shm
-		var shmat := StandardMaterial3D.new()
-		shmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		shmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		shmat.albedo_color = Color(0.4, 0.85, 1.0, 0.2)
-		shmat.cull_mode = BaseMaterial3D.CULL_BACK
+		var shmat := ShaderMaterial.new()
+		shmat.shader = SHIELD_SHADER
 		shield.material_override = shmat
 		root.add_child(shield)
 		# Atmosfera: casca translúcida até a altura em que o arrasto atua (FISICA_PLANETARIA §4).
@@ -304,11 +295,10 @@ func _build_static() -> void:
 			am.radius = p.radius_uw * (1.0 + PlanetDefinition.ATMOSPHERE_HEIGHT_FRACTION) * S
 			am.height = am.radius * 2.0
 			atm.mesh = am
-			var amat := StandardMaterial3D.new()
-			amat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			amat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			amat.albedo_color = Color(pdef.accent_color.lerp(Color(0.6, 0.8, 1.0), 0.5), clampf(0.04 + 0.05 * pdef.atmosphere_pressure_atm, 0.04, 0.16))
-			amat.cull_mode = BaseMaterial3D.CULL_FRONT
+			var amat := ShaderMaterial.new()
+			amat.shader = ATMOSPHERE_SHADER
+			amat.set_shader_parameter("tint", pdef.accent_color.lerp(Color(0.55, 0.78, 1.0), 0.55))
+			amat.set_shader_parameter("strength", clampf(0.35 + 0.35 * pdef.atmosphere_pressure_atm, 0.35, 1.1))
 			atm.material_override = amat
 			root.add_child(atm)
 		var structs := Node3D.new()
@@ -531,37 +521,73 @@ func _sync_structures() -> void:
 
 ## Crateras: manchas escuras no referencial do planeta (giram com ele).
 func _sync_craters(p: PlanetState, nodes: Dictionary) -> void:
-	var sig := str(p.craters.size()) + (str(p.craters[-1]) if p.craters.size() > 0 else "")
-	if sig == nodes["crater_sig"]:
-		return
-	nodes["crater_sig"] = sig
-	var holder: Node3D = nodes["craters"]
-	for c in holder.get_children():
-		c.queue_free()
-	var r := p.radius_uw * S
-	var i := 0
-	for c in p.craters:
-		var lon := float(c["angle"])
-		var lat := deg_to_rad(float((i * 37) % 50) - 25.0)
-		i += 1
-		var n := Vector3(cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon))
-		var mi := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		var size := 0.018 + 0.012 * float(c["size"])
-		cm.top_radius = size
-		cm.bottom_radius = size * 0.8
-		cm.height = 0.006
-		cm.radial_segments = 12
-		mi.mesh = cm
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.08, 0.06, 0.05)
-		m.roughness = 1.0
-		mi.material_override = m
-		holder.add_child(mi)
-		mi.position = n * (r + 0.001)
-		mi.look_at_from_position(mi.position, mi.position + n, Vector3.UP if absf(n.y) < 0.99 else Vector3.FORWARD)
-		mi.rotate_object_local(Vector3.RIGHT, -PI * 0.5)
+	var vp: VoxelPlanet = nodes["sphere"]
+	var frac := float(p.combat.core) / float(maxi(p.combat.core_max, 1))
+	var destroyed := p.combat.core <= 0
+	var first := String(nodes["crater_sig"]).is_empty()
+	nodes["crater_sig"] = "x"
+	if vp.apply_damage(p.craters, frac, destroyed) and not first and vp.last_removed.size() > 0:
+		_spawn_debris(vp, destroyed)
 
+
+## Voxels arrancados viram destroços que voam do planeta e somem (a explosão final é bem maior).
+func _spawn_debris(vp: VoxelPlanet, destroyed: bool) -> void:
+	var count := mini(vp.last_removed.size(), 260 if destroyed else 70)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.instance_count = count
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE * vp.voxel
+	mm.mesh = box
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.emission_enabled = true
+	m.emission_energy_multiplier = 1.4
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mi.material_override = m
+	add_child(mi)
+	var origin := vp.global_transform
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(vp.get_instance_id()) + vp.last_removed.size()
+	var parts := []
+	var step := float(vp.last_removed.size()) / float(count)
+	for k in count:
+		var src := int(float(k) * step)
+		var local: Vector3 = vp.last_removed[src]
+		var layer: int = vp.last_removed_layers[src]
+		var pos := origin * local
+		var out := (pos - origin.origin).normalized()
+		var speed := rng.randf_range(0.15, 0.6) * (2.2 if destroyed else 1.0)
+		var vel := (out + Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4))) * speed
+		var col: Color = [Color(0.55, 0.48, 0.4), Color(1.0, 0.45, 0.15), Color(1.0, 0.7, 0.25), Color(1.0, 0.95, 0.75)][layer]
+		parts.append({"pos": pos, "vel": vel, "spin": Vector3(rng.randf(), rng.randf(), rng.randf()).normalized(), "rate": rng.randf_range(2.0, 7.0), "col": col})
+		mm.set_instance_color(k, col)
+	_debris.append({"node": mi, "mm": mm, "parts": parts, "age": 0.0})
+
+
+func _update_debris(delta: float) -> void:
+	for i in range(_debris.size() - 1, -1, -1):
+		var d: Dictionary = _debris[i]
+		d["age"] = float(d["age"]) + delta
+		var age: float = d["age"]
+		if age > DEBRIS_LIFETIME:
+			(d["node"] as Node).queue_free()
+			_debris.remove_at(i)
+			continue
+		var mm: MultiMesh = d["mm"]
+		var fade := clampf(1.0 - age / DEBRIS_LIFETIME, 0.0, 1.0)
+		var parts: Array = d["parts"]
+		for k in parts.size():
+			var pt: Dictionary = parts[k]
+			pt["pos"] = (pt["pos"] as Vector3) + (pt["vel"] as Vector3) * delta
+			pt["vel"] = (pt["vel"] as Vector3) * (1.0 - 0.25 * delta)
+			var basis := Basis(pt["spin"], age * float(pt["rate"])).scaled(Vector3.ONE * (0.4 + 0.6 * fade))
+			mm.set_instance_transform(k, Transform3D(basis, pt["pos"]))
+			var c: Color = pt["col"]
+			mm.set_instance_color(k, Color(c.r, c.g, c.b, fade))
 
 func _owner_color(owner_id: StringName) -> Color:
 	var s := session.state
@@ -621,6 +647,7 @@ func _process(delta: float) -> void:
 	if session == null:
 		return
 	_update_solar_fury()
+	_update_debris(delta)
 	# Planetas
 	for p in session.state.planets:
 		var nodes: Dictionary = _planet_nodes.get(p.entity_id, {})
@@ -637,7 +664,7 @@ func _process(delta: float) -> void:
 		shield.visible = c.shield > 0 and c.shield_max > 0
 		if shield.visible:
 			var frac := float(c.shield) / float(c.shield_max)
-			(nodes["shield_mat"] as StandardMaterial3D).albedo_color = Color(0.4, 0.85, 1.0, 0.08 + 0.22 * frac)
+			(nodes["shield_mat"] as ShaderMaterial).set_shader_parameter("color", Color(0.4, 0.85, 1.0, 0.25 + 0.55 * frac))
 	# Corpos menores
 	for id in _minor_nodes:
 		var mn: MeshInstance3D = _minor_nodes[id]

@@ -112,3 +112,13 @@ func test_fury_supercharges_projectiles_more_each_round() -> void:
 	check_eq(session._make_projectile(a.entity_id, wdef, 1.0, 1.0, &"", &"p2").damage, int(round(base * 2.0)), "+0,5 por rodada")
 	s.round_number = s.solar_fury_round + 20
 	check_eq(session._make_projectile(a.entity_id, wdef, 1.0, 1.0, &"", &"p3").damage, int(round(base * 4.0)), "teto ×4")
+
+
+func test_survival_mode_has_no_clock_or_fury() -> void:
+	var bel := &"faction.archetype.belligerent"
+	var session := new_session(87, {0: bel, 1: bel, 2: bel}, &"scenario.arena.procedural",
+		{"participants": 3, "arena_seed": 87, "mode_id": "mode.survival"})
+	check_eq(session.state.clock_limit_ms, 0, "sobrevivência sem relógio")
+	session.advance_clock(30 * 60 * 1000)
+	_pass_round(session)
+	check(not session.state.is_solar_fury(), "sem fúria na sobrevivência")

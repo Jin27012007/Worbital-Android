@@ -26,6 +26,9 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 	assert(catalog.mode(s.mode_id) != null, "modo inexistente")
 	s.ai_coalition = catalog.mode(s.mode_id).ai_coalition
 	s.clock_limit_ms = int(options.get("clock_limit_ms", MatchState.DEFAULT_CLOCK_LIMIT_MS))
+	# Sobrevivência já tem relógio próprio (resistir N rodadas): fica fora da fúria solar.
+	if catalog.mode(s.mode_id).victory_kind == MatchModeDefinition.VICTORY_SURVIVAL:
+		s.clock_limit_ms = 0
 	s.root_seed = root_seed
 	s.turn_physics_ticks = scenario.turn_physics_ticks
 
