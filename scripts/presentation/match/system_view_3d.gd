@@ -792,6 +792,8 @@ func add_flash(pos: Vector2, damage: int, kind: String = "impact", body_id: Stri
 			f["dust"] = surf["dust"]
 			f["dur"] = SURF_TIME * clampf(0.6 + 0.35 * float(prof["scale"]), 0.6, 1.4)
 			_make_boom_sphere(f)
+		else:
+			_make_air_boom(f)
 		_flashes.append(f)
 
 
@@ -858,6 +860,9 @@ func _make_boom_sphere(f: Dictionary) -> void:
 func _update_boom_sphere(f: Dictionary) -> void:
 	if not f.has("mesh"):
 		return
+	if f.has("air"):
+		_update_air_boom(f)
+		return
 	var mi: MeshInstance3D = f["mesh"]
 	var k := float(f["age"]) / float(f["dur"])
 	var r := _boom_r3(f) * 1.1 * (_boom_curve(k) if k >= 0.0 else 0.0)
@@ -870,6 +875,126 @@ func _update_boom_sphere(f: Dictionary) -> void:
 	mat.set_shader_parameter("fringe", 0.25 + 0.75 * (1.0 - smoothstep(0.3, 0.6, k)))
 	mat.set_shader_parameter("alpha", 0.96)
 	mat.set_shader_parameter("wobble", 0.035 * (1.0 - smoothstep(0.1, 0.5, k)))
+
+
+## Raio (unidades 3D) da explosão no ar.
+func _air_r3(f: Dictionary) -> float:
+	var pscale := float((f.get("prof", {}) as Dictionary).get("scale", 1.0))
+	var r := 0.22 if f["kind"] == "intercept" else clampf(0.16 + float(f["damage"]) * 0.005, 0.16, 0.45)
+	return r * clampf(pscale, 0.4, 1.8)
+
+
+func _puff_part(root: Node3D, mode: int, segs: int = 20) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 1.0
+	sm.height = 2.0
+	sm.radial_segments = segs
+	sm.rings = segs / 2
+	mi.mesh = sm
+	var mat := ShaderMaterial.new()
+	mat.shader = PUFF_SHADER
+	mat.set_shader_parameter("mode", mode)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	return mi
+
+
+## Explosão no ar em 3D: bolhas de fogo espalhadas em volume em volta do centro, casca da onda de
+## choque, clarão, faíscas e brasas voando em todas as direções (inclusive para cima e para baixo).
+func _make_air_boom(f: Dictionary) -> void:
+	var root := Node3D.new()
+	root.visible = false
+	add_child(root)
+	var sd: float = f["seed"]
+	var dmg := int(f["damage"])
+	var n := 6 if f["kind"] == "intercept" else 7 + mini(dmg / 10, 6)
+	var puffs: Array = []
+	for i in n:
+		var u := _h(sd + float(i) * 3.1)
+		var ang := sd * 2.0 + TAU * float(i) / float(n) + 0.6 * _h(sd + float(i))
+		var el := (_h(sd + float(i) * 4.3) - 0.5) * 1.6
+		var dir := Vector3(cos(ang) * cos(el), sin(el), sin(ang) * cos(el)).normalized()
+		puffs.append({"node": _puff_part(root, 0), "dir": dir, "q": 0.12 + 0.62 * u, "rs": 0.34 + 0.26 * _h(sd + float(i) * 7.7)})
+	var sparks: Array = []
+	for i in 14:
+		var ang := sd * 4.0 + TAU * (float(i) + 0.5 * _h(sd + float(i))) / 14.0
+		var el := (_h(sd + float(i) * 6.1) - 0.5) * 1.8
+		var dir := Vector3(cos(ang) * cos(el), sin(el), sin(ang) * cos(el)).normalized()
+		sparks.append({"node": _puff_part(root, 2, 8), "dir": dir, "spd": 0.6 + 0.8 * _h(sd + float(i) * 5.3)})
+	var embers: Array = []
+	for i in 10:
+		var ang := sd * 6.0 + TAU * _h(sd + float(i) * 9.1)
+		var el := (_h(sd + float(i) * 1.3) - 0.5) * 1.4
+		var dir := Vector3(cos(ang) * cos(el), sin(el), sin(ang) * cos(el)).normalized()
+		embers.append({"node": _puff_part(root, 2, 8), "dir": dir, "d": 0.6 + 1.2 * _h(sd + float(i) * 2.9)})
+	var shell := _puff_part(root, 1, 40)
+	var flash := _puff_part(root, 2, 24)
+	(flash.material_override as ShaderMaterial).render_priority = 2
+	f["mesh"] = root
+	f["air"] = {"puffs": puffs, "sparks": sparks, "embers": embers, "shell": shell, "flash": flash}
+	_update_air_boom(f)
+
+
+func _set_part(mi: MeshInstance3D, pos: Vector3, r: float, col: Color, a: float) -> void:
+	mi.visible = a > 0.01 and r > 0.0005
+	if not mi.visible:
+		return
+	mi.position = pos
+	mi.basis = Basis.from_scale(Vector3.ONE * r)
+	var m: ShaderMaterial = mi.material_override
+	m.set_shader_parameter("color", col)
+	m.set_shader_parameter("alpha", a)
+
+
+func _update_air_boom(f: Dictionary) -> void:
+	var root: Node3D = f["mesh"]
+	var k := float(f["age"]) / float(f.get("dur", BOOM_TIME))
+	root.visible = k >= 0.0
+	if k < 0.0:
+		return
+	root.position = w3(f["pos"])
+	var air: Dictionary = f["air"]
+	var R := _air_r3(f)
+	# As bolhas encolhem ao esfriar (em vez de ficarem translúcidas) e só somem no fim.
+	var fade := 1.0 - smoothstep(0.82, 0.96, k)
+	var e := 1.0 - pow(1.0 - minf(k / 0.28, 1.0), 3.0)
+	var grow := e + 0.4 * maxf(k - 0.28, 0.0)
+	for p in air["puffs"]:
+		var q: float = p["q"]
+		var pr: float = R * float(p["rs"]) * (0.3 + 0.8 * e) * (1.0 - 0.8 * smoothstep(0.45, 0.95, k + 0.15 * q))
+		_set_part(p["node"], (p["dir"] as Vector3) * R * q * (0.45 + grow), pr, _fire(k * 1.35 + 0.3 * q - 0.08, false), fade)
+	# Onda de choque: casca esférica que se expande.
+	var kr := k / 0.4
+	_set_part(air["shell"], Vector3.ZERO, R * (0.8 + 2.2 * (1.0 - pow(1.0 - minf(kr, 1.0), 2.0))), Color(1, 0.97, 0.88), 0.85 * (1.0 - kr))
+	# Clarão inicial, por cima das bolhas.
+	var kf := k / 0.2
+	_set_part(air["flash"], Vector3.ZERO, R * 0.55 * (1.0 - minf(kf, 1.0) * 0.6), Color(1, 1, 1), 1.0 - kf)
+	# Faíscas: gotas alongadas na direção do voo.
+	var ks := k / 0.6
+	for s in air["sparks"]:
+		var mi: MeshInstance3D = s["node"]
+		var spd: float = s["spd"]
+		var dir: Vector3 = s["dir"]
+		var a := 1.0 - ks
+		mi.visible = a > 0.01
+		if not mi.visible:
+			continue
+		var d := R * (0.4 + 2.4 * spd * (1.0 - pow(1.0 - ks, 2.0)))
+		var ln := R * (0.06 + 0.45 * spd * (1.0 - ks))
+		var wd := R * 0.03 * (1.0 + 1.5 * (1.0 - ks))
+		var up := Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT
+		mi.position = dir * (d - ln * 0.5)
+		mi.basis = Basis.looking_at(dir, up) * Basis.from_scale(Vector3(wd, wd, ln * 0.5 + wd))
+		var m: ShaderMaterial = mi.material_override
+		m.set_shader_parameter("color", _fire(0.15 + 0.5 * ks, false))
+		m.set_shader_parameter("alpha", a)
+	# Brasas que flutuam depois.
+	var kb := (k - 0.25) / 0.75
+	for b in air["embers"]:
+		var a2 := (1.0 - kb) * 0.9 if k > 0.25 else 0.0
+		_set_part(b["node"], (b["dir"] as Vector3) * R * (float(b["d"]) + 0.5 * maxf(kb, 0.0)), R * 0.03 * (1.0 + (1.0 - kb)), _fire(0.45 + 0.3 * kb, false), a2)
 
 
 ## Apaga todas as explosões em andamento (e as reações nos planetas).
@@ -1201,6 +1326,7 @@ func _draw_overlay() -> void:
 
 const PROJ_SHADER := preload("res://shaders/projectile_toon.gdshader")
 const BOOM_SHADER := preload("res://shaders/boom_sphere.gdshader")
+const PUFF_SHADER := preload("res://shaders/fire_puff.gdshader")
 
 
 func _px_per_unit() -> float:
@@ -1404,8 +1530,7 @@ func _fire(t: float, intercept: bool) -> Color:
 	return (ramp[i] as Color).lerp(ramp[i + 1], x - float(i))
 
 
-## Explosão: clarão com brilho, bola de fogo de várias bolhas com volume que esfriam de branco a
-## brasa, onda de choque, faíscas em rastro, brasas e o número de dano com sombra.
+## Explosão no ar, parte 2D: só o brilho difuso e o número de dano (o resto é 3D).
 func _draw_boom(f: Dictionary, ppu: float) -> void:
 	if f.get("surface", false):
 		_draw_surface_boom(f, ppu)
@@ -1417,64 +1542,16 @@ func _draw_boom(f: Dictionary, ppu: float) -> void:
 	var k := float(f["age"]) / float(f.get("dur", BOOM_TIME))
 	if k < 0.0:
 		return
-	var sd: float = f["seed"]
-	var intercept: bool = f["kind"] == "intercept"
 	var dmg := int(f["damage"])
-	var pscale := float((f.get("prof", {}) as Dictionary).get("scale", 1.0))
-	var R := ppu * (0.22 if intercept else clampf(0.16 + float(dmg) * 0.005, 0.16, 0.45)) * clampf(pscale, 0.4, 1.8)
-	intercept = false  # explosão no ar usa sempre a paleta de fogo; só o rótulo muda
+	var R := ppu * _air_r3(f)
 	var is_icp: bool = f["kind"] == "intercept"
-	var fade := 1.0 - smoothstep(0.5, 0.9, k)
-	# Brilho no chão.
-	_glow(c, R * (1.8 + 0.6 * k), _fire(0.35, intercept), 0.9 * (1.0 - k))
-	# Onda de choque.
-	if k < 0.4:
-		var kr := k / 0.4
-		var rr := R * (0.8 + 2.2 * (1.0 - pow(1.0 - kr, 2.0)))
-		_overlay.draw_circle(c, rr, Color(1, 0.95, 0.85, 0.1 * (1.0 - kr)), true, -1.0, true)
-		_overlay.draw_arc(c, rr, 0.0, TAU, 64, Color(1, 0.97, 0.88, 0.85 * (1.0 - kr)), 1.0 + 5.0 * (1.0 - kr), true)
-	# Bola de fogo: bolhas mais distantes primeiro, o miolo quente por cima.
-	var n := (6 if is_icp else 7 + mini(dmg / 10, 6))
-	var e := 1.0 - pow(1.0 - minf(k / 0.28, 1.0), 3.0)
-	var grow := e + 0.4 * maxf(k - 0.28, 0.0)
-	var order: Array = []
-	for i in n:
-		order.append([_h(sd + float(i) * 3.1), i])
-	order.sort_custom(func(a, b): return a[0] > b[0])
-	for o in order:
-		var q: float = 0.12 + 0.62 * float(o[0])
-		var i: int = o[1]
-		var ang := sd * 2.0 + TAU * float(i) / float(n) + 0.6 * _h(sd + float(i))
-		var pc := c + Vector2.from_angle(ang) * R * q * (0.45 + grow)
-		var pr := R * (0.34 + 0.26 * _h(sd + float(i) * 7.7)) * (0.3 + 0.8 * e) * (1.0 - 0.3 * smoothstep(0.55, 1.0, k))
-		var col := _fire(k * 1.35 + 0.3 * q - 0.08, intercept)
-		_puff(pc, pr, col, fade)
+	# Brilho difuso em volta.
+	_glow(c, R * (1.8 + 0.6 * k), _fire(0.35, false), 0.9 * (1.0 - k))
 	# Clarão inicial.
 	if k < 0.2:
 		var kf := k / 0.2
 		_glow(c, R * (1.0 + 0.8 * kf), Color(1, 1, 0.9), 1.6 * (1.0 - kf))
-		_overlay.draw_circle(c, R * 0.55 * (1.0 - kf * 0.6), Color(1, 1, 1, 1.0 - kf), true, -1.0, true)
-	# Faíscas com rastro.
-	if k < 0.6:
-		var ks := k / 0.6
-		for i in 14:
-			var spd := 0.6 + 0.8 * _h(sd + float(i) * 5.3)
-			var ang := sd * 4.0 + TAU * (float(i) + 0.5 * _h(sd + float(i))) / 14.0
-			var dirv := Vector2.from_angle(ang)
-			var d := R * (0.4 + 2.4 * spd * (1.0 - pow(1.0 - ks, 2.0)))
-			var head := c + dirv * d
-			var tail := head - dirv * R * 0.45 * spd * (1.0 - ks)
-			var sc := _fire(0.15 + 0.5 * ks, intercept)
-			_overlay.draw_line(tail, head, Color(sc.r, sc.g, sc.b, 1.0 - ks), 1.0 + 2.5 * (1.0 - ks), true)
-			_overlay.draw_circle(head, 1.0 + 1.6 * (1.0 - ks), Color(1, 1, 0.9, 1.0 - ks), true, -1.0, true)
-	# Brasas que flutuam depois.
-	if k > 0.25:
-		var kb := (k - 0.25) / 0.75
-		for i in 10:
-			var ang := sd * 6.0 + TAU * _h(sd + float(i) * 9.1)
-			var pc := c + Vector2.from_angle(ang) * R * (0.6 + 1.2 * _h(sd + float(i) * 2.9) + 0.5 * kb)
-			var bc := _fire(0.45 + 0.3 * kb, intercept)
-			_overlay.draw_circle(pc, 1.2 + 1.6 * (1.0 - kb), Color(bc.r, bc.g, bc.b, (1.0 - kb) * 0.9), true, -1.0, true)
+	# Bola de fogo, onda de choque, faíscas e brasas são 3D (_make_air_boom).
 	# Texto saltando, com sombra (sem contorno).
 	var bounce := -30.0 - 50.0 * k + 12.0 * absf(sin(k * 9.0)) * (1.0 - k)
 	var sp := c + Vector2(0, bounce - R * 0.4)

@@ -771,13 +771,13 @@ As texturas trocaram o aspecto realista por um visual de desenho animado:
   - **Carga sísmica:** broca girando.
   - **Perfurador de núcleo:** espeto longo.
 - **Rastros** voltaram ao mesh 3D, por baixo do projétil (`_ribbon_taper`). São uma faixa na cor da arma que afina para trás, com miolo claro. Os mísseis deixam só uma chama curta de motor, sem fumaça (no vácuo ela não faria sentido).
-- **Explosões** (`_draw_boom`, 1,3 s, tamanho conforme o dano), sem contorno:
-  - clarão branco com brilho difuso;
-  - bola de fogo de 7 a 13 bolhas com sombra e brilho, que esfriam de branco para amarelo, laranja e vermelho escuro e somem, sem fumaça;
-  - onda de choque e faíscas com rastro;
-  - brasas flutuando no fim;
-  - número de dano com sombra.
-  - As interceptações usam a mesma explosão, menor e em azul.
+- **Explosões no ar** (1,3 s, tamanho conforme o dano), sem contorno, em 3D (`_make_air_boom`, `shaders/fire_puff.gdshader`):
+  - clarão branco (esfera desenhada por cima das bolhas);
+  - bola de fogo de 7 a 13 esferas espalhadas em volume (também para cima e para baixo), com três faixas de luz chapadas vindas de uma luz fixa no mundo. Elas esfriam de branco para amarelo, laranja e vermelho escuro e encolhem até sumir, sem fumaça;
+  - onda de choque como casca esférica que se expande (só a borda aparece);
+  - faíscas em gotas alongadas na direção do voo, e brasas flutuando no fim;
+  - em 2D ficam só o brilho difuso e o número de dano com sombra.
+  - As interceptações usam a mesma explosão, menor.
 - **Sem contornos:** saíram os traços dos planetas, das luas e dos efeitos. O volume vem só da luz em bandas e de uma borda levemente sombreada.
 - **Antisserrilhado:**
   - MSAA 4× na vista 3D (`anti_aliasing/quality/msaa_3d`);
@@ -791,7 +791,7 @@ As texturas trocaram o aspecto realista por um visual de desenho animado:
 
 Há duas variações de explosão:
 
-- **No ar** (interceptações, ou impacto sem corpo atingido): a bola de fogo de bolhas com volume, sempre na paleta de fogo.
+- **No ar** (interceptações, ou impacto sem corpo atingido): a bola de fogo 3D de esferas, sempre na paleta de fogo.
 - **Em superfície** (`_draw_surface_boom`, 1,7 s): usada quando o impacto traz o corpo atingido (`body_id`), seja planeta, lua, asteroide ou estrela. O estilo é de anime:
   1. **Esfera de explosão em 3D** (`shaders/boom_sphere.gdshader`): uma malha esférica centrada no ponto atingido, com miolo branco, corpo na cor da arma e franja cromática na borda. Abre rápido, segura pulsando e colapsa. Metade fica dentro do planeta e o teste de profundidade a esconde, então de qualquer ângulo de câmera ela aparece como uma cúpula saindo da superfície. A franja vem do ângulo entre a normal e a visão, e por isso não depende da câmera.
   2. **Bloom** em volta, **coluna de luz** saindo da superfície (na direção da normal) e um **risco de lente** atravessado.
