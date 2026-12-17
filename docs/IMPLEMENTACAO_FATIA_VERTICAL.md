@@ -770,10 +770,10 @@ As texturas trocaram o aspecto realista por um visual de desenho animado:
   - **EMP:** anel pulsante com núcleo.
   - **Carga sísmica:** broca girando.
   - **Perfurador de núcleo:** espeto longo.
-- **Rastros** voltaram ao mesh 3D, por baixo do projétil (`_ribbon_taper`). São uma faixa na cor da arma que afina para trás, com miolo claro. Os mísseis deixam fumaça em bolhas, que começa depois da chama.
+- **Rastros** voltaram ao mesh 3D, por baixo do projétil (`_ribbon_taper`). São uma faixa na cor da arma que afina para trás, com miolo claro. Os mísseis deixam só uma chama curta de motor, sem fumaça (no vácuo ela não faria sentido).
 - **Explosões** (`_draw_boom`, 1,3 s, tamanho conforme o dano), sem contorno:
   - clarão branco com brilho difuso;
-  - bola de fogo de 7 a 13 bolhas com sombra e brilho, que esfriam de branco para amarelo, laranja, vermelho e fumaça;
+  - bola de fogo de 7 a 13 bolhas com sombra e brilho, que esfriam de branco para amarelo, laranja e vermelho escuro e somem, sem fumaça;
   - onda de choque e faíscas com rastro;
   - brasas flutuando no fim;
   - número de dano com sombra.
@@ -796,7 +796,7 @@ Há duas variações de explosão:
   1. **Esfera de explosão** branca e azulada, com miolo branco e franja cromática vermelha e ciano. Abre rápido, segura pulsando e colapsa.
   2. **Bloom** em volta, **coluna de luz** saindo da superfície (na direção da normal) e um **risco de lente** atravessado.
   3. **Onda de choque** rasante.
-  4. **Anel de poeira** na base, com bolhas que se espalham mais para o lado de fora. A cor vem da paleta procedural do planeta atingido.
+  4. **Reação do planeta** (ver abaixo): cratera aberta no instante do impacto, calor, onda de choque na superfície e tranco.
   5. **Estilhaços e respingos** em gotas alongadas, lançados num leque para fora da superfície. Saem incandescentes e esfriam para a cor do solo.
   6. **Cratera em brasa** com fagulhas depois do colapso, e o número de dano.
 
@@ -809,28 +809,41 @@ A captura `tests/tools/screenshot_fx.gd` gera `fx.png` (armas e explosões no ar
 
 A esfera de impacto foi reduzida para cerca de metade do tamanho anterior, para o planeta continuar visível. O raio vem do dano e é multiplicado pela escala de cada arma.
 
-Cada arma tem um perfil (`_boom_profile`) com escala, cores da esfera e da franja, brilho, poeira, estilhaços, coluna de luz e efeito especial:
+Cada arma tem um perfil (`_boom_profile`) com escala, cores da esfera e da franja, brilho, tranco no planeta, estilhaços, coluna de luz e efeito especial:
 
 | Arma | Explosão |
 |---|---|
 | Canhão cinético | Pequena, em tons de fogo |
-| Canhão pesado | Maior, com mais poeira e estilhaços |
+| Canhão pesado | Maior, com mais estilhaços e tranco mais forte |
 | Fragmentação | Cacho de 6 explosões pequenas em sequência pela superfície |
-| Morteiro orbital | **Imensa** (1,9×), com muita poeira e anéis de tremor |
+| Morteiro orbital | **Imensa** (1,9×), com tranco forte e anéis de tremor |
 | Míssil guiado e foguete | Fogo laranja |
 | Míssil perfurante | Fogo laranja e lança de luz para dentro do planeta |
 | Enxame de micromísseis | **Cacho de 5 explosões pequenas** em sequência |
 | Torpedo gravitacional | **Implosão violeta**: anéis que se fecham, braços em espiral e núcleo escuro no fim |
 | Laser e lança de partículas | **Brilho energético** (2,4×): halo largo, clarão branco e estrela de quatro pontas, em ciano ou verde |
 | Plasma | Esfera rosa-alaranjada muito brilhante, com respingos derretidos |
-| EMP | Anéis elétricos em sequência e raios em zigue-zague tremulando, sem poeira |
-| Carga sísmica | Rachaduras incandescentes em zigue-zague, tremores em anéis e muita poeira |
+| EMP | Anéis elétricos em sequência e raios em zigue-zague tremulando, sem tranco físico |
+| Carga sísmica | Rachaduras incandescentes em zigue-zague, tremores em anéis e o maior tranco |
 | Perfurador de núcleo | Lança de luz vermelha até o núcleo e coluna longa |
 
 A explosão no ar (interceptação) também respeita a escala e o cacho da arma.
 
 A captura `tests/tools/screenshot_fx.gd` gera `fx_w00..14.png`, um quadro por arma.
 
+
+### Planeta reagindo ao impacto e sem fumaça
+
+![Reação do planeta ao impacto, fase a fase](img/reacao_planeta.png)
+
+A explosão de superfície agora mexe no próprio planeta, no instante em que o projétil chega:
+
+- **Cratera na hora.** Antes as crateras só apareciam na sincronização do fim do turno. Agora `begin_playback` conta os impactos de cada planeta e esconde as crateras novas; cada impacto revela a sua (`_reveal_crater`), escava os voxels e solta os detritos naquele momento.
+- **Calor e clarão no shader** (`voxel_planet.gdshader`, uniforms `imp_dir`/`imp_col`, até 4 impactos ao mesmo tempo). O ponto atingido fica branco e esfria para a cor da arma e depois para brasa. O hemisfério voltado para a explosão recebe um clarão rápido.
+- **Onda de choque na superfície.** Um anel sai do ponto de impacto e corre pelo globo. Ele brilha e levanta os vértices de leve, enquanto o centro afunda. A idade da onda segue a da explosão (`link_impact_age`), então as duas andam juntas mesmo em câmera lenta.
+- **Tranco.** O planeta é empurrado na direção do golpe e volta oscilando em 0,8 s. A força vem da escala e do campo `jolt` do perfil da arma: morteiro e carga sísmica sacodem muito, EMP não sacode.
+
+Toda a fumaça foi retirada: o anel de poeira da explosão de superfície, as bolhas de fumaça atrás dos mísseis e a fase cinza da bola de fogo no ar. No vácuo ela não se sustentaria e quebrava a leitura do impacto.
 
 ## 11. Pendências conhecidas
 

@@ -33,6 +33,13 @@ uniform float band_freq = 8.0;
 uniform float impact_marks = 0.0;    // crateras antigas decorativas
 uniform float clouds = 0.0;
 uniform vec3 cloud_color : source_color = vec3(1.0);
+// Impactos ativos (até 4): xyz = direção no referencial do planeta, w = idade em s (< 0 = livre);
+// imp_col: rgb = cor da arma, a = força. A superfície reage: clarão no hemisfério, calor no
+// ponto atingido e uma onda de choque que percorre o planeta deformando a malha.
+uniform vec4 imp_dir[4];
+uniform vec4 imp_col[4];
+
+const float RIPPLE_SPEED = 2.4;   // rad/s ao longo da superfície
 
 const float CRUST = 0.78;
 const float MANTLE = 0.42;
@@ -43,7 +50,24 @@ varying vec3 onrm;
 varying vec3 wpos;
 varying vec3 wnrm;
 
+float ripple(vec3 d, vec4 id, float strength) {
+	if (id.w < 0.0 || id.w > 1.6) return 0.0;
+	float ang = acos(clamp(dot(d, id.xyz), -1.0, 1.0));
+	float x = (ang - id.w * RIPPLE_SPEED) / 0.09;
+	return exp(-x * x) * exp(-id.w * 1.8) * strength;
+}
+
 void vertex() {
+	// Onda de choque: a superfície sobe e desce quando a frente passa; no ponto atingido, afunda.
+	vec3 d0 = normalize(VERTEX);
+	float disp = 0.0;
+	for (int i = 0; i < 4; i++) {
+		if (imp_dir[i].w < 0.0) continue;
+		disp += ripple(d0, imp_dir[i], imp_col[i].a) * 0.06;
+		float ang = acos(clamp(dot(d0, imp_dir[i].xyz), -1.0, 1.0));
+		disp -= exp(-ang * ang / 0.03) * exp(-imp_dir[i].w * 2.5) * imp_col[i].a * 0.08 * min(imp_dir[i].w * 8.0, 1.0);
+	}
+	VERTEX += d0 * disp * radius;
 	opos = VERTEX / radius;
 	onrm = NORMAL;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -160,5 +184,21 @@ void fragment() {
 	// Volume sem contorno: a borda escurece suavemente (sombra de esfera), sem traço.
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	col *= mix(0.78, 1.0, smoothstep(0.0, 0.45, facing));
+	// Reação ao impacto (emissiva, por cima de tudo).
+	vec3 dn = normalize(opos);
+	for (int i = 0; i < 4; i++) {
+		vec4 id = imp_dir[i];
+		if (id.w < 0.0) continue;
+		vec3 ic = imp_col[i].rgb;
+		float st = imp_col[i].a;
+		float ang = acos(clamp(dot(dn, id.xyz), -1.0, 1.0));
+		float spr = 0.02 + 0.08 * min(id.w, 0.6);
+		float iheat = exp(-ang * ang / spr) * exp(-id.w * 1.1) * st;
+		float flash = max(dot(dn, id.xyz), 0.0) * exp(-id.w * 7.0) * st;
+		float ring = ripple(dn, id, st);
+		// Calor: branco no centro, cor da arma em volta, esfriando para brasa.
+		vec3 hot = mix(ic, vec3(1.0, 0.97, 0.9), exp(-id.w * 4.0));
+		emit += hot * iheat * 1.8 + mix(ic, vec3(1.0), 0.6) * ring * 0.9 + vec3(1.0, 0.97, 0.92) * flash * 0.45;
+	}
 	ALBEDO = col + emit;
 }

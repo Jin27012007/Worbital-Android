@@ -93,6 +93,7 @@ var _proj_pos: Dictionary = {}  # id -> Vector2 (UW)
 var _proj_nodes: Dictionary = {}  # id -> Node3D (modelo 3D do projétil)
 var _trails: Dictionary = {}  # id -> PackedVector2Array
 var _body_pos: Dictionary = {}  # id -> Vector2 (UW)
+var _crater_pending: Dictionary = {}  # planeta -> crateras do turno ainda não mostradas (aparecem no impacto)
 var _moon_host: Dictionary = {}  # lua -> [planeta hospedeiro, afastamento extra de desenho (UW)]
 var _flashes: Array[Dictionary] = []
 var _time: float = 0.0
@@ -488,6 +489,7 @@ func sync_from_state() -> void:
 	var s := session.state
 	_body_pos.clear()
 	_view_tick = float(s.simulation_tick)
+	_crater_pending.clear()
 	for p in s.planets:
 		_body_pos[p.entity_id] = s.planet_position(p.entity_id, s.simulation_tick)
 	for b in s.minor_bodies:
@@ -502,6 +504,31 @@ func sync_from_state() -> void:
 			_proj_pos.erase(id)
 			_trails.erase(id)
 	_sync_structures()
+
+
+## Início da animação de um turno: as crateras dos impactos que ainda vão acontecer ficam
+## escondidas e são escavadas uma a uma, no instante de cada impacto.
+func begin_playback(impacts: Array) -> void:
+	_crater_pending.clear()
+	for imp in impacts:
+		if String(imp.get("kind", "")) != "impact":
+			continue
+		var bid := StringName(imp.get("body_id", ""))
+		if session.state.get_planet(bid) != null:
+			_crater_pending[bid] = int(_crater_pending.get(bid, 0)) + 1
+	for pid in _crater_pending:
+		var p := session.state.get_planet(pid)
+		if p != null and _planet_nodes.has(pid):
+			_sync_craters(p, _planet_nodes[pid])
+
+
+func _reveal_crater(pid: StringName) -> void:
+	if not _crater_pending.has(pid):
+		return
+	_crater_pending[pid] = maxi(int(_crater_pending[pid]) - 1, 0)
+	var p := session.state.get_planet(pid)
+	if p != null and _planet_nodes.has(pid):
+		_sync_craters(p, _planet_nodes[pid])
 
 
 func _sync_structures() -> void:
@@ -569,13 +596,16 @@ func _sync_structures() -> void:
 
 
 ## Crateras: manchas escuras no referencial do planeta (giram com ele).
+## Durante a animação do turno, as crateras novas só aparecem quando o projétil chega.
 func _sync_craters(p: PlanetState, nodes: Dictionary) -> void:
 	var vp: VoxelPlanet = nodes["sphere"]
 	var frac := float(p.combat.core) / float(maxi(p.combat.core_max, 1))
-	var destroyed := p.combat.core <= 0
+	var pending := int(_crater_pending.get(p.entity_id, 0))
+	var shown := p.craters.slice(0, maxi(p.craters.size() - pending, 0))
+	var destroyed := p.combat.core <= 0 and pending == 0
 	var first := String(nodes["crater_sig"]).is_empty()
 	nodes["crater_sig"] = "x"
-	if vp.apply_damage(p.craters, frac, destroyed) and not first and vp.last_removed.size() > 0:
+	if vp.apply_damage(shown, frac, destroyed) and not first and vp.last_removed.size() > 0:
 		_spawn_debris(vp, destroyed)
 
 
@@ -671,13 +701,13 @@ func show_frame(a: Dictionary, b: Dictionary, t: float) -> void:
 			_trails.erase(id)
 
 
-## Perfil visual da explosão por arma: tamanho, cores da esfera, brilho, poeira, estilhaços,
+## Perfil visual da explosão por arma: tamanho, cores da esfera, brilho, tranco no planeta, estilhaços,
 ## coluna de luz, cachos de explosões menores e um efeito especial ("extra").
 func _boom_profile(wid: StringName) -> Dictionary:
 	var w := String(wid)
 	var p := {"scale": 1.0, "body": Color(0.72, 0.88, 1.0), "mid": Color(0.93, 0.97, 1.0), "core": Color(1, 1, 1),
 		"fr_out": Color(1.0, 0.25, 0.35), "fr_in": Color(0.35, 0.95, 1.0), "bloom": Color(0.75, 0.9, 1.0),
-		"bright": 1.0, "dust": 1.0, "ejecta": 16, "beam": 1.0, "flare": 1.0, "cluster": 1, "extra": "",
+		"bright": 1.0, "jolt": 1.0, "ejecta": 16, "beam": 1.0, "flare": 1.0, "cluster": 1, "extra": "",
 		"hot": Color(1.0, 0.8, 0.35)}
 	var fire := {"body": Color(1.0, 0.8, 0.5), "mid": Color(1.0, 0.95, 0.82), "fr_out": Color(1.0, 0.38, 0.15),
 		"fr_in": Color(1.0, 0.9, 0.45), "bloom": Color(1.0, 0.75, 0.45)}
@@ -685,15 +715,15 @@ func _boom_profile(wid: StringName) -> Dictionary:
 		"shell":
 			p.merge(fire, true)
 			if w.contains("heavy"):
-				p.merge({"scale": 1.25, "ejecta": 22, "dust": 1.4, "beam": 0.9}, true)
+				p.merge({"scale": 1.25, "ejecta": 22, "jolt": 1.4, "beam": 0.9}, true)
 			else:
 				p.merge({"scale": 0.75, "ejecta": 12, "beam": 0.6, "flare": 0.5}, true)
 		"frag":
 			p.merge(fire, true)
-			p.merge({"scale": 0.42, "cluster": 6, "dust": 0.5, "ejecta": 7, "beam": 0.3, "flare": 0.3}, true)
+			p.merge({"scale": 0.42, "cluster": 6, "jolt": 0.5, "ejecta": 7, "beam": 0.3, "flare": 0.3}, true)
 		"mortar":
 			p.merge(fire, true)
-			p.merge({"scale": 1.9, "dust": 2.2, "ejecta": 34, "beam": 1.1, "extra": "quake_ring"}, true)
+			p.merge({"scale": 1.9, "jolt": 2.2, "ejecta": 34, "beam": 1.1, "extra": "quake_ring"}, true)
 		"missile":
 			p.merge({"scale": 0.95, "body": Color(1.0, 0.72, 0.38), "mid": Color(1.0, 0.92, 0.66), "fr_out": Color(1.0, 0.28, 0.12),
 				"fr_in": Color(1.0, 0.85, 0.3), "bloom": Color(1.0, 0.65, 0.3), "ejecta": 18}, true)
@@ -701,35 +731,35 @@ func _boom_profile(wid: StringName) -> Dictionary:
 				p.merge({"extra": "pierce", "beam": 1.6, "fr_out": Color(1.0, 0.2, 0.55)}, true)
 		"swarm":
 			p.merge({"scale": 0.36, "body": Color(1.0, 0.72, 0.38), "mid": Color(1.0, 0.92, 0.66), "fr_out": Color(1.0, 0.35, 0.6),
-				"fr_in": Color(1.0, 0.85, 0.3), "bloom": Color(1.0, 0.65, 0.45), "cluster": 5, "dust": 0.35, "ejecta": 5,
+				"fr_in": Color(1.0, 0.85, 0.3), "bloom": Color(1.0, 0.65, 0.45), "cluster": 5, "jolt": 0.35, "ejecta": 5,
 				"beam": 0.25, "flare": 0.25}, true)
 		"torpedo":
 			p.merge({"scale": 1.25, "body": Color(0.5, 0.32, 0.95), "mid": Color(0.78, 0.62, 1.0), "core": Color(1.0, 0.95, 1.0),
 				"fr_out": Color(1.0, 0.3, 0.85), "fr_in": Color(0.5, 0.9, 1.0), "bloom": Color(0.6, 0.4, 1.0),
-				"bright": 1.2, "dust": 0.8, "extra": "implode", "hot": Color(0.85, 0.6, 1.0)}, true)
+				"bright": 1.2, "jolt": 0.8, "extra": "implode", "hot": Color(0.85, 0.6, 1.0)}, true)
 		"bolt":
 			var c := Color(0.75, 1.0, 0.5) if w.contains("lance") else Color(0.45, 1.0, 1.0)
 			p.merge({"scale": 0.7, "body": c, "mid": c.lerp(Color(1, 1, 1), 0.7), "fr_out": c.darkened(0.2), "fr_in": Color(1, 1, 1),
-				"bloom": c, "bright": 2.4, "flare": 2.4, "beam": 1.8, "dust": 0.3, "ejecta": 10, "extra": "energy", "hot": c.lightened(0.4)}, true)
+				"bloom": c, "bright": 2.4, "flare": 2.4, "beam": 1.8, "jolt": 0.3, "ejecta": 10, "extra": "energy", "hot": c.lightened(0.4)}, true)
 		"plasma":
 			p.merge({"scale": 1.0, "body": Color(1.0, 0.5, 0.3), "mid": Color(1.0, 0.82, 0.62), "fr_out": Color(1.0, 0.2, 0.55),
-				"fr_in": Color(1.0, 0.92, 0.4), "bloom": Color(1.0, 0.45, 0.25), "bright": 1.8, "dust": 0.6, "ejecta": 24,
+				"fr_in": Color(1.0, 0.92, 0.4), "bloom": Color(1.0, 0.45, 0.25), "bright": 1.8, "jolt": 0.6, "ejecta": 24,
 				"extra": "energy", "hot": Color(1.0, 0.6, 0.25)}, true)
 		"emp":
 			p.merge({"scale": 0.7, "body": Color(0.5, 0.72, 1.0), "mid": Color(0.85, 0.93, 1.0), "fr_out": Color(0.6, 0.4, 1.0),
-				"fr_in": Color(0.6, 1.0, 1.0), "bloom": Color(0.45, 0.7, 1.0), "bright": 1.5, "dust": 0.0, "ejecta": 0,
+				"fr_in": Color(0.6, 1.0, 1.0), "bloom": Color(0.45, 0.7, 1.0), "bright": 1.5, "jolt": 0.0, "ejecta": 0,
 				"beam": 0.4, "extra": "emp"}, true)
 		"drill":
 			p.merge(fire, true)
-			p.merge({"scale": 0.6, "dust": 2.4, "ejecta": 28, "beam": 0.3, "flare": 0.4, "extra": "quake"}, true)
+			p.merge({"scale": 0.6, "jolt": 2.4, "ejecta": 28, "beam": 0.3, "flare": 0.4, "extra": "quake"}, true)
 		"spike":
 			p.merge({"scale": 0.6, "body": Color(1.0, 0.62, 0.55), "mid": Color(1.0, 0.9, 0.88), "fr_out": Color(1.0, 0.15, 0.2),
-				"fr_in": Color(1.0, 0.85, 0.5), "bloom": Color(1.0, 0.4, 0.35), "beam": 2.4, "dust": 0.7, "extra": "pierce"}, true)
+				"fr_in": Color(1.0, 0.85, 0.5), "bloom": Color(1.0, 0.4, 0.35), "beam": 2.4, "jolt": 0.7, "extra": "pierce"}, true)
 	return p
 
 
 ## Impacto na tela. Com `body_id` de um corpo atingido, vira explosão de superfície (esfera de
-## explosão, anel de poeira e estilhaços para fora da superfície); sem corpo, ou interceptação,
+## explosão, reação do planeta e estilhaços para fora da superfície); sem corpo, ou interceptação,
 ## é a explosão no ar (bola de fogo). O visual segue o perfil da arma (`projectile_id`).
 func add_flash(pos: Vector2, damage: int, kind: String = "impact", body_id: StringName = &"", projectile_id: StringName = &"") -> void:
 	var prof := _boom_profile(playback_weapons.get(projectile_id, &""))
@@ -755,11 +785,30 @@ func add_flash(pos: Vector2, damage: int, kind: String = "impact", body_id: Stri
 			"seed": base_seed + float(i) * 1.37, "dur": BOOM_TIME * (0.7 + 0.3 * minf(float(prof["scale"]), 1.6)), "prof": prof}
 		if center != Vector2.INF:
 			var nrm := p - center
+			if i == 0 and kind == "impact":
+				_planet_react(body_id, nrm, prof, f)
 			f["surface"] = true
 			f["normal"] = nrm.normalized() if nrm.length() > 0.001 else Vector2.RIGHT
 			f["dust"] = surf["dust"]
 			f["dur"] = SURF_TIME * clampf(0.6 + 0.35 * float(prof["scale"]), 0.6, 1.4)
 		_flashes.append(f)
+
+
+## Reação do planeta ao impacto: escava a cratera agora (com destroços), registra o impacto no
+## shader (clarão, calor e onda de choque que deforma a superfície) e dá um tranco no planeta.
+func _planet_react(body_id: StringName, nrm_uw: Vector2, prof: Dictionary, f: Dictionary) -> void:
+	if not _planet_nodes.has(body_id):
+		return
+	_reveal_crater(body_id)
+	var nodes: Dictionary = _planet_nodes[body_id]
+	var vp: VoxelPlanet = nodes["sphere"]
+	var world_n := Vector3(nrm_uw.x, 0.0, nrm_uw.y).normalized()
+	var local_n := (vp.global_transform.basis.inverse() * world_n).normalized()
+	var strength := clampf(0.45 + 0.5 * float(prof["scale"]), 0.4, 1.6) * clampf(0.8 + 0.2 * float(prof["bright"]), 0.8, 1.4)
+	vp.add_impact(local_n, prof["bloom"], strength)
+	f["vp"] = vp
+	f["vp_dir"] = local_n
+	nodes["shake"] = {"t": 0.0, "dir": world_n, "amp": 0.03 * clampf(float(prof["scale"]), 0.4, 1.9) * float(prof["jolt"])}
 
 
 func _surface_of(body_id: StringName) -> Dictionary:
@@ -791,6 +840,19 @@ func _process(delta: float) -> void:
 			continue
 		var root: Node3D = nodes["root"]
 		root.position = w3(_body_pos.get(p.entity_id, Vector2.ZERO))
+		# Tranco do impacto: o planeta recua na direção do golpe e volta oscilando.
+		var sphere_n: Node3D = nodes["sphere"]
+		if nodes.has("shake"):
+			var sh: Dictionary = nodes["shake"]
+			sh["t"] = float(sh["t"]) + delta
+			var t := float(sh["t"])
+			if t > 0.8:
+				nodes.erase("shake")
+				sphere_n.position = Vector3.ZERO
+			else:
+				var off := -float(sh["amp"]) * exp(-t * 7.0) * cos(t * 38.0)
+				sphere_n.position = (sh["dir"] as Vector3) * off
+		(sphere_n as VoxelPlanet).tick_impacts(delta)
 		# Rotação determinística: os slots giram com o planeta (o impacto escolhe o slot pela posição).
 		var period := session.catalog.planet(p.definition_id).rotation_period_ticks
 		var whole := int(floor(_view_tick))
@@ -869,6 +931,8 @@ func _process(delta: float) -> void:
 	for f in _flashes:
 		if not f.get("frozen", false):  # "frozen": só nas capturas de teste
 			f["age"] = float(f["age"]) + delta
+		if f.has("vp") and is_instance_valid(f["vp"]):
+			(f["vp"] as VoxelPlanet).link_impact_age(f["vp_dir"], float(f["age"]))
 		if float(f["age"]) < float(f.get("dur", BOOM_TIME)):
 			alive.append(f)
 	_flashes = alive
@@ -914,10 +978,15 @@ func _rebuild_dynamic() -> void:
 		for v in trail:
 			pts.append(w3(_vis(v), 0.0))
 		var col: Color = WEAPON_COLORS.get(wid, Color(1, 0.85, 0.5))
-		var w := float(WEAPON_SIZES.get(wid, 0.05)) * (1.4 if _is_missile(wid) else 1.8)
-		_ribbon_taper(_dyn_mesh, pts, w, Color(col.r, col.g, col.b, 0.0), Color(col.r, col.g, col.b, 0.75 if not _is_missile(wid) else 0.35))
-		if not _is_missile(wid):
-			_ribbon_taper(_dyn_mesh, pts, w * 0.35, Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.85))
+		var w := float(WEAPON_SIZES.get(wid, 0.05)) * 1.8
+		if _is_missile(wid):
+			# Jato do motor (sem fumaça no vácuo): laranja quente com miolo amarelo, curto.
+			var n_keep := mini(pts.size(), 14)
+			pts = pts.slice(pts.size() - n_keep)
+			col = Color(1.0, 0.55, 0.18)
+			w *= 0.9
+		_ribbon_taper(_dyn_mesh, pts, w, Color(col.r, col.g, col.b, 0.0), Color(col.r, col.g, col.b, 0.8))
+		_ribbon_taper(_dyn_mesh, pts, w * 0.35, Color(1, 1, 1, 0.0), Color(1, 0.97, 0.75, 0.9))
 		any = true
 	# Prévia de mira
 	if preview != null and aim_enabled and preview.points.size() >= 2:
@@ -1052,7 +1121,7 @@ func _draw_overlay() -> void:
 
 # ---------------------------------------------------------------- Efeitos
 # Projéteis são modelos 3D pequenos (uma silhueta por família de arma), com luz em bandas e sem
-# contorno. Rastros vão no mesh dinâmico, por baixo deles. Explosões e fumaça são desenhadas em 2D
+# contorno. Rastros vão no mesh dinâmico, por baixo deles. Explosões são desenhadas em 2D
 # sobre a vista de cima, com volume (sombra e brilho em cada bolha) e bordas suavizadas.
 
 const PROJ_SHADER := preload("res://shaders/projectile_toon.gdshader")
@@ -1223,26 +1292,6 @@ func _animate_projectile(node: Node3D, wid: String) -> void:
 
 func _draw_fx() -> void:
 	var ppu := _px_per_unit()
-	# Fumaça dos mísseis (bolhas com volume), começando um pouco atrás do motor.
-	for id in _proj_pos:
-		var wid: StringName = playback_weapons.get(id, &"")
-		if not _is_missile(wid):
-			continue
-		var trail: PackedVector2Array = _trails.get(id, PackedVector2Array())
-		var n := trail.size()
-		var r := maxf(float(WEAPON_SIZES.get(wid, 0.05)) * 2.2 * ppu, 4.0)
-		var sd := float(absi(hash(id)) % 97)
-		if n < 2:
-			continue
-		# Começa depois do comprimento do míssil + chama, para não cobrir o motor.
-		var clear_uw := float(WEAPON_SIZES.get(wid, 0.05)) * 2.2 / S * 3.6
-		for i in range(0, n - 1, 2):
-			if trail[i].distance_to(trail[n - 1]) < clear_uw:
-				continue
-			var t := float(i) / float(maxi(n - 1, 1))
-			var sp := _screen_of(_vis(trail[i]))
-			var jit := Vector2(sin(sd + float(i) * 1.7), cos(sd + float(i) * 2.3)) * r * 0.45 * (1.0 - t)
-			_puff(sp + jit, r * (0.35 + 0.6 * (1.0 - t)), Color(0.88, 0.88, 0.95), t * 0.7)
 	for f in _flashes:
 		_draw_boom(f, ppu)
 
@@ -1269,9 +1318,9 @@ static func _h(x: float) -> float:
 	return fposmod(sin(x * 12.9898) * 43758.5453, 1.0)
 
 
-## Rampa de cor do fogo: branco → amarelo → laranja → vermelho → fumaça.
+## Rampa de cor do fogo: branco → amarelo → laranja → vermelho → brasa (no vácuo não há fumaça).
 func _fire(t: float, intercept: bool) -> Color:
-	var ramp: Array = [Color(1, 1, 0.92), Color(1.0, 0.86, 0.3), Color(1.0, 0.52, 0.14), Color(0.85, 0.24, 0.16), Color(0.36, 0.3, 0.42)]
+	var ramp: Array = [Color(1, 1, 0.92), Color(1.0, 0.86, 0.3), Color(1.0, 0.52, 0.14), Color(0.9, 0.24, 0.16), Color(0.55, 0.08, 0.14)]
 	if intercept:
 		ramp = [Color(1, 1, 1), Color(0.7, 0.97, 1.0), Color(0.3, 0.75, 1.0), Color(0.25, 0.42, 0.95), Color(0.4, 0.45, 0.68)]
 	var x := clampf(t, 0.0, 1.0) * 4.0
@@ -1280,7 +1329,7 @@ func _fire(t: float, intercept: bool) -> Color:
 
 
 ## Explosão: clarão com brilho, bola de fogo de várias bolhas com volume que esfriam de branco a
-## fumaça, onda de choque, faíscas em rastro, brasas e o número de dano com sombra.
+## brasa, onda de choque, faíscas em rastro, brasas e o número de dano com sombra.
 func _draw_boom(f: Dictionary, ppu: float) -> void:
 	if f.get("surface", false):
 		_draw_surface_boom(f, ppu)
@@ -1299,7 +1348,7 @@ func _draw_boom(f: Dictionary, ppu: float) -> void:
 	var R := ppu * (0.22 if intercept else clampf(0.16 + float(dmg) * 0.005, 0.16, 0.45)) * clampf(pscale, 0.4, 1.8)
 	intercept = false  # explosão no ar usa sempre a paleta de fogo; só o rótulo muda
 	var is_icp: bool = f["kind"] == "intercept"
-	var fade := 1.0 - smoothstep(0.72, 1.0, k)
+	var fade := 1.0 - smoothstep(0.5, 0.9, k)
 	# Brilho no chão.
 	_glow(c, R * (1.8 + 0.6 * k), _fire(0.35, intercept), 0.9 * (1.0 - k))
 	# Onda de choque.
@@ -1361,7 +1410,7 @@ func _draw_boom(f: Dictionary, ppu: float) -> void:
 
 
 ## Impacto em superfície (estilo anime), conforme o perfil da arma: esfera de explosão com franja
-## cromática e brilho, coluna de luz saindo da superfície, anel de poeira com volume na base, onda
+## cromática e brilho, coluna de luz saindo da superfície, onda
 ## de choque, estilhaços em leque para fora e cratera em brasa. Extras por arma: implosão
 ## gravitacional, anéis e raios do EMP, rachaduras sísmicas, perfuração até o núcleo, energia.
 func _draw_surface_boom(f: Dictionary, ppu: float) -> void:
@@ -1408,20 +1457,6 @@ func _draw_surface_boom(f: Dictionary, ppu: float) -> void:
 			_fx_emp(c, R, k, sd)
 		"implode":
 			_fx_implode(c, R, k, sd)
-	# Anel de poeira na base.
-	var dust_amt: float = pf["dust"]
-	if k > 0.05 and dust_amt > 0.0:
-		var kd := (k - 0.05) / 0.95
-		var ed := 1.0 - pow(1.0 - minf(kd / 0.5, 1.0), 2.0)
-		var ad := (1.0 - smoothstep(0.6, 1.0, k)) * clampf(dust_amt, 0.0, 1.0)
-		var count := int(float(9 + mini(dmg / 12, 6)) * maxf(dust_amt, 0.4))
-		for i in count:
-			var ang := sd * 3.0 + TAU * (float(i) + 0.4 * _h(sd + float(i))) / float(count)
-			var dirv := Vector2.from_angle(ang)
-			var side_w := 0.75 + 0.45 * maxf(dirv.dot(n), 0.0)
-			var pc := c + dirv * R * (0.9 + 0.65 * ed * side_w * (0.8 + 0.2 * dust_amt) + 0.12 * _h(sd + float(i) * 4.4))
-			var pr := R * (0.2 + 0.14 * _h(sd + float(i) * 6.1)) * (0.5 + 0.7 * ed) * (0.8 + 0.2 * minf(dust_amt, 2.0))
-			_puff(pc, pr, dust.lerp(pf["hot"], clampf(0.5 - kd * 1.5, 0.0, 0.5)), ad)
 	# Esfera de explosão.
 	if rs > 1.0:
 		var body: Color = pf["body"]

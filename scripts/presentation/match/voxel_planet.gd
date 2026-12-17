@@ -74,6 +74,7 @@ func setup(p_radius: float, pdef: PlanetDefinition, p_seed: int) -> void:
 	_mat.shader = SHADER
 	_mat.set_shader_parameter("radius", radius)
 	_mat.set_shader_parameter("seed", float(absi(p_seed) % 997) * 0.37)
+	_upload_impacts_init()
 	apply_palette(_mat, pdef, p_seed)
 	material_override = _mat
 	# Relevo: a superfície varia ±0,8 ponto por ruído determinístico (montanhas e vales).
@@ -94,6 +95,64 @@ func setup(p_radius: float, pdef: PlanetDefinition, p_seed: int) -> void:
 
 
 ## Posição da luz no shader (a estrela, em coordenadas do mundo).
+## Impactos ativos na superfície (até 4), espelhados nos uniforms imp_dir/imp_col do shader.
+var _imp: Array = []
+
+
+## Registra um impacto: `local_dir` no referencial do planeta. Devolve o slot (para a vista
+## sincronizar a idade com a explosão).
+func add_impact(local_dir: Vector3, col: Color, strength: float) -> int:
+	if _imp.size() >= 4:
+		_imp.pop_front()
+	_imp.append({"dir": local_dir.normalized(), "col": col, "str": strength, "age": 0.0, "linked": -1.0})
+	_upload_impacts()
+	return _imp.size() - 1
+
+
+## Avança as idades (ou usa a idade da explosão ligada, se houver) e apaga os que esfriaram.
+func tick_impacts(delta: float) -> void:
+	if _imp.is_empty():
+		return
+	for i in range(_imp.size() - 1, -1, -1):
+		var d: Dictionary = _imp[i]
+		if float(d["linked"]) >= 0.0:
+			d["age"] = d["linked"]
+			d["linked"] = -1.0
+		else:
+			d["age"] = float(d["age"]) + delta
+		if float(d["age"]) > 3.0:
+			_imp.remove_at(i)
+	_upload_impacts()
+
+
+func link_impact_age(dir: Vector3, age: float) -> void:
+	for d in _imp:
+		if (d["dir"] as Vector3).distance_to(dir) < 0.001:
+			d["linked"] = maxf(age, 0.0)
+
+
+func _upload_impacts_init() -> void:
+	_imp = []
+	_upload_impacts()
+
+
+func _upload_impacts() -> void:
+	var dirs: Array[Vector4] = []
+	var cols: Array[Vector4] = []
+	for i in 4:
+		if i < _imp.size():
+			var d: Dictionary = _imp[i]
+			var v: Vector3 = d["dir"]
+			var c: Color = d["col"]
+			dirs.append(Vector4(v.x, v.y, v.z, float(d["age"])))
+			cols.append(Vector4(c.r, c.g, c.b, float(d["str"])))
+		else:
+			dirs.append(Vector4(0, 1, 0, -1.0))
+			cols.append(Vector4(0, 0, 0, 0))
+	_mat.set_shader_parameter("imp_dir", dirs)
+	_mat.set_shader_parameter("imp_col", cols)
+
+
 func set_light_position(p: Vector3) -> void:
 	_mat.set_shader_parameter("light_pos", p)
 

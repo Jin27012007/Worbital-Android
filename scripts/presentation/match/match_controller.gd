@@ -282,6 +282,7 @@ func _after_result(res: CommandResult) -> void:
 	_playback = res.playback
 	for id in _playback.projectile_weapons:
 		view.playback_weapons[id] = _playback.projectile_weapons[id]
+	view.begin_playback(_playback.impacts)
 	_pb_time = 0.0
 	_pb_impacts_shown = 0
 	mode = Mode.PLAYBACK
