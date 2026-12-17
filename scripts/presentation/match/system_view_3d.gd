@@ -210,9 +210,9 @@ func _build_static() -> void:
 	var smat := ShaderMaterial.new()
 	smat.shader = STAR_SHADER
 	smat.set_shader_parameter("core_color", sdef.core_color)
-	smat.set_shader_parameter("hot_color", sdef.core_color.lerp(Color.WHITE, 0.65))
+	smat.set_shader_parameter("hot_color", sdef.core_color.lerp(Color.WHITE, 0.4))
 	smat.set_shader_parameter("seed", float(hash(s.star.definition_id) % 97))
-	smat.set_shader_parameter("intensity", 1.0)
+	smat.set_shader_parameter("intensity", 1.15)
 	star.material_override = smat
 	star.position = w3(s.star.position_uw)
 	add_child(star)
@@ -286,6 +286,7 @@ func _build_static() -> void:
 		# Planeta em voxels destrutíveis: crosta texturizada, manto e núcleo (expostos pelas crateras).
 		var sphere := VoxelPlanet.new()
 		sphere.setup(p.radius_uw * S, pdef, hash(p.entity_id))
+		sphere.set_light_position(w3(s.star.position_uw))
 		root.add_child(sphere)
 		var shield := MeshInstance3D.new()
 		var shm := SphereMesh.new()
@@ -1036,7 +1037,7 @@ func _update_solar_fury() -> void:
 			_corona_mat.set_shader_parameter("fury", 0.0)
 			_star_glow.scale = Vector3.ONE
 			_star_mat.set_shader_parameter("fury", 0.0)
-			_star_mat.set_shader_parameter("intensity", 1.0)
+			_star_mat.set_shader_parameter("intensity", 1.15)
 			_star_light.light_color = _star_core.lerp(Color.WHITE, 0.6)
 			for r in _flare_rings:
 				r.visible = false

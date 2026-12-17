@@ -628,19 +628,23 @@ Testes: `tests/unit/test_solar_fury.gd` (6): relógio padrão e início no fim d
 
 **Planetas em voxel destrutíveis** (`scripts/presentation/match/voxel_planet.gd`, `shaders/voxel_planet.gdshader`):
 
-- Cada planeta é uma grade de 25³ voxels com relevo leve, em quatro camadas:
+- Cada planeta é um campo de densidade numa grade de 33³ pontos (16 por raio; antes eram 12), com relevo leve, em quatro camadas:
   - crosta (raio > 0,78);
   - manto (0,42–0,78);
   - núcleo externo (0,2–0,42);
   - núcleo interno.
-- A malha só emite as faces expostas.
-- As crateras do estado (`planet.craters`) escavam esferas na superfície. Quanto mais ferido o núcleo (`core / core_max`), mais fundas as crateras.
+- A superfície sai por **Marching Cubes**: malha suave e indexada, com normais por vértice e sem o aspecto de blocos.
+  - A tabela de 256 casos é gerada por algoritmo em `tools/gen_marching_cubes.py`: contornos por face, com a ambiguidade resolvida separando os cantos internos.
+  - O script verifica em grades aleatórias que a malha fecha sem buracos e mantém a orientação.
+  - Uma reconstrução leva cerca de 30 ms no desktop.
+- A camada de cada ponto sai da profundidade do fragmento, com transição suave entre crosta, manto e núcleo.
+- As crateras do estado (`planet.craters`) escavam esferas na superfície com borda suave (mínimo entre densidade e distância). Quanto mais ferido o núcleo (`core / core_max`), mais fundas elas ficam.
 - Abaixo de 40% do núcleo, uma fenda parte da última cratera e expõe o manto e o núcleo incandescentes.
 - Na destruição, o planeta se estilhaça: sobram fragmentos irregulares de crosta e manto.
-- Os voxels removidos viram destroços (MultiMesh de cubos) que voam para fora e somem em 7 s.
+- Os pontos removidos viram destroços (MultiMesh de cubos) que voam para fora e somem em 7 s.
 - Tudo deriva do estado. O domínio segue determinístico e a vista refaz a malha só quando o estado muda.
 
-Texturas procedurais por camada (ruído 3D em `shaders/noise.gdshaderinc`, sem imagens):
+Texturas procedurais por camada (ruído 3D em `shaders/noise.gdshaderinc`, sem imagens). A iluminação é estilizada, não realista: base alta para as texturas ficarem sempre legíveis, o lado voltado para a estrela só um pouco mais claro e um contorno que realça o volume.
 
 - **Crosta:** continentes por fbm, oceano abaixo do nível de água, picos, calotas polares e estratos nas paredes das crateras. A paleta vem da composição do planeta: rochoso, vulcânico (com rachaduras de lava), metálico, gelado, oceânico ou carbonáceo.
 - **Manto:** rocha escura com veios de magma que pulsam.
@@ -653,7 +657,7 @@ Texturas procedurais por camada (ruído 3D em `shaders/noise.gdshaderinc`, sem i
 
 - **Céu** (`shaders/space_sky.gdshader`): procedural, com três camadas de estrelas em cores de temperatura (azul a vermelho) que cintilam, faixa galáctica com poeira escura e nebulosas em duas cores. Paleta, orientação da faixa e intensidade variam por arena (seed), só na decoração.
 - **Estrela** (`shaders/star_surface.gdshader`, `shaders/star_corona.gdshader`):
-  - fotosfera com granulação em convecção, manchas solares, fáculas e escurecimento de borda;
+  - fotosfera com grânulos de alto contraste, supergrânulos, manchas solares com penumbra, fáculas e escurecimento de borda. A cor fica saturada e perto do limite do brilho, para não estourar em branco chapado;
   - coroa em billboard com halo, raios que giram e filamentos;
   - na fúria solar, a superfície ferve mais rápido, fica avermelhada e os raios se intensificam.
 - **Novos tipos de estrela:**
@@ -685,11 +689,11 @@ Texturas procedurais por camada (ruído 3D em `shaders/noise.gdshaderinc`, sem i
 - **Preparação da partida:** três colunas (arquétipos, ficha, configuração). O SpinBox de inimigos e planetas virou um seletor [−] valor [+] do tamanho do polegar, e os campos da partida ficam alinhados num formulário.
 - **Campanha:** a próxima missão disponível aparece em destaque.
 
-Testes: `tests/unit/test_voxel_planet.gd` (2) cobre escavação e camadas expostas, feridas mais fundas com o núcleo baixo, estilhaço e determinismo.
+Testes: `tests/unit/test_voxel_planet.gd` (2) cobre escavação por Marching Cubes e camadas expostas, feridas mais fundas com o núcleo baixo, estilhaço e determinismo.
 
 **Em aberto:**
 
-- Medir em Android real o custo de refazer a malha de voxels; hoje ela só é refeita quando uma cratera nova surge.
+- Medir em Android real o custo de refazer a malha por Marching Cubes (cerca de 30 ms no desktop); hoje ela só é refeita quando uma cratera nova surge.
 - Medir o custo do céu animado em aparelhos fracos. Se pesar, dá para congelar a cintilação.
 
 ## 11. Pendências conhecidas

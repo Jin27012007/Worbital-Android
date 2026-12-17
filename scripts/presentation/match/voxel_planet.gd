@@ -1,24 +1,68 @@
 class_name VoxelPlanet
 extends MeshInstance3D
 ## Planeta visual em voxels, destrutível: crosta, manto, núcleo externo e interno.
-## O estado de dano vem do domínio (crateras + fração do núcleo + eliminado), então a malha é
-## reconstruída de forma determinística a partir do save; nada aqui altera a simulação.
+## O volume é um campo de densidade (positivo = matéria) numa grade de (2N+1)³ pontos; a superfície
+## sai por Marching Cubes, suave, com normais por vértice. O estado de dano vem do domínio
+## (crateras + fração do núcleo + eliminado), então a malha é reconstruída de forma determinística
+## a partir do save; nada aqui altera a simulação.
 
-const N := 12                      # voxels por raio
+const N := 16                      # pontos da grade por raio
 const CRUST := 0.78                # d/R acima disto: crosta
 const MANTLE := 0.42               # manto entre MANTLE e CRUST
 const OUTER_CORE := 0.2            # núcleo externo entre OUTER_CORE e MANTLE; abaixo, interno
 const SHADER := preload("res://shaders/voxel_planet.gdshader")
 
+## Cantos do cubo e arestas (convenção de Bourke) e a tabela de triângulos por caso (256),
+## gerada por algoritmo (contornos por face, ambiguidade resolvida separando cantos internos) e
+## verificada como fechada e com orientação consistente: ver tools/gen_marching_cubes.py.
+const CORNERS: Array[Vector3i] = [Vector3i(0, 0, 0), Vector3i(1, 0, 0), Vector3i(1, 1, 0), Vector3i(0, 1, 0),
+	Vector3i(0, 0, 1), Vector3i(1, 0, 1), Vector3i(1, 1, 1), Vector3i(0, 1, 1)]
+const EDGES: Array[Vector2i] = [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3), Vector2i(3, 0), Vector2i(4, 5), Vector2i(5, 6),
+	Vector2i(6, 7), Vector2i(7, 4), Vector2i(0, 4), Vector2i(1, 5), Vector2i(2, 6), Vector2i(3, 7)]
+const TRI_TABLE: Array = [
+	[], [3, 8, 0], [9, 1, 0], [3, 8, 9, 3, 9, 1], [1, 10, 2], [3, 8, 0, 1, 10, 2], [9, 10, 2, 9, 2, 0], [3, 8, 9, 3, 9, 10, 3, 10, 2],
+	[11, 3, 2], [11, 8, 0, 11, 0, 2], [11, 3, 2, 9, 1, 0], [11, 8, 9, 11, 9, 1, 11, 1, 2], [11, 3, 1, 11, 1, 10], [11, 8, 0, 11, 0, 1, 11, 1, 10], [11, 3, 0, 11, 0, 9, 11, 9, 10], [11, 8, 9, 11, 9, 10],
+	[8, 7, 4], [3, 7, 4, 3, 4, 0], [8, 7, 4, 9, 1, 0], [3, 7, 4, 3, 4, 9, 3, 9, 1], [8, 7, 4, 1, 10, 2], [3, 7, 4, 3, 4, 0, 1, 10, 2], [8, 7, 4, 9, 10, 2, 9, 2, 0], [3, 7, 4, 3, 4, 9, 3, 9, 10, 3, 10, 2],
+	[11, 3, 2, 8, 7, 4], [11, 7, 4, 11, 4, 0, 11, 0, 2], [11, 3, 2, 8, 7, 4, 9, 1, 0], [11, 7, 4, 11, 4, 9, 11, 9, 1, 11, 1, 2], [11, 3, 1, 11, 1, 10, 8, 7, 4], [11, 7, 4, 11, 4, 0, 11, 0, 1, 11, 1, 10], [11, 3, 0, 11, 0, 9, 11, 9, 10, 8, 7, 4], [11, 7, 4, 11, 4, 9, 11, 9, 10],
+	[5, 9, 4], [3, 8, 0, 5, 9, 4], [5, 1, 0, 5, 0, 4], [3, 8, 4, 3, 4, 5, 3, 5, 1], [1, 10, 2, 5, 9, 4], [3, 8, 0, 1, 10, 2, 5, 9, 4], [5, 10, 2, 5, 2, 0, 5, 0, 4], [3, 8, 4, 3, 4, 5, 3, 5, 10, 3, 10, 2],
+	[11, 3, 2, 5, 9, 4], [11, 8, 0, 11, 0, 2, 5, 9, 4], [11, 3, 2, 5, 1, 0, 5, 0, 4], [11, 8, 4, 11, 4, 5, 11, 5, 1, 11, 1, 2], [11, 3, 1, 11, 1, 10, 5, 9, 4], [11, 8, 0, 11, 0, 1, 11, 1, 10, 5, 9, 4], [11, 3, 0, 11, 0, 4, 11, 4, 5, 11, 5, 10], [11, 8, 4, 11, 4, 5, 11, 5, 10],
+	[8, 7, 5, 8, 5, 9], [3, 7, 5, 3, 5, 9, 3, 9, 0], [8, 7, 5, 8, 5, 1, 8, 1, 0], [3, 7, 5, 3, 5, 1], [8, 7, 5, 8, 5, 9, 1, 10, 2], [3, 7, 5, 3, 5, 9, 3, 9, 0, 1, 10, 2], [8, 7, 5, 8, 5, 10, 8, 10, 2, 8, 2, 0], [3, 7, 5, 3, 5, 10, 3, 10, 2],
+	[11, 3, 2, 8, 7, 5, 8, 5, 9], [11, 7, 5, 11, 5, 9, 11, 9, 0, 11, 0, 2], [11, 3, 2, 8, 7, 5, 8, 5, 1, 8, 1, 0], [11, 7, 5, 11, 5, 1, 11, 1, 2], [11, 3, 1, 11, 1, 10, 8, 7, 5, 8, 5, 9], [11, 7, 5, 11, 5, 9, 11, 9, 0, 11, 0, 1, 11, 1, 10], [11, 3, 0, 11, 0, 8, 11, 8, 7, 11, 7, 5, 11, 5, 10], [11, 7, 5, 11, 5, 10],
+	[10, 5, 6], [3, 8, 0, 10, 5, 6], [10, 5, 6, 9, 1, 0], [3, 8, 9, 3, 9, 1, 10, 5, 6], [1, 5, 6, 1, 6, 2], [3, 8, 0, 1, 5, 6, 1, 6, 2], [9, 5, 6, 9, 6, 2, 9, 2, 0], [3, 8, 9, 3, 9, 5, 3, 5, 6, 3, 6, 2],
+	[11, 3, 2, 10, 5, 6], [11, 8, 0, 11, 0, 2, 10, 5, 6], [11, 3, 2, 10, 5, 6, 9, 1, 0], [11, 8, 9, 11, 9, 1, 11, 1, 2, 10, 5, 6], [11, 3, 1, 11, 1, 5, 11, 5, 6], [11, 8, 0, 11, 0, 1, 11, 1, 5, 11, 5, 6], [11, 3, 0, 11, 0, 9, 11, 9, 5, 11, 5, 6], [11, 8, 9, 11, 9, 5, 11, 5, 6],
+	[8, 7, 4, 10, 5, 6], [3, 7, 4, 3, 4, 0, 10, 5, 6], [8, 7, 4, 10, 5, 6, 9, 1, 0], [3, 7, 4, 3, 4, 9, 3, 9, 1, 10, 5, 6], [8, 7, 4, 1, 5, 6, 1, 6, 2], [3, 7, 4, 3, 4, 0, 1, 5, 6, 1, 6, 2], [8, 7, 4, 9, 5, 6, 9, 6, 2, 9, 2, 0], [3, 7, 4, 3, 4, 9, 3, 9, 5, 3, 5, 6, 3, 6, 2],
+	[11, 3, 2, 8, 7, 4, 10, 5, 6], [11, 7, 4, 11, 4, 0, 11, 0, 2, 10, 5, 6], [11, 3, 2, 8, 7, 4, 10, 5, 6, 9, 1, 0], [11, 7, 4, 11, 4, 9, 11, 9, 1, 11, 1, 2, 10, 5, 6], [11, 3, 1, 11, 1, 5, 11, 5, 6, 8, 7, 4], [11, 7, 4, 11, 4, 0, 11, 0, 1, 11, 1, 5, 11, 5, 6], [11, 3, 0, 11, 0, 9, 11, 9, 5, 11, 5, 6, 8, 7, 4], [11, 7, 4, 11, 4, 9, 11, 9, 5, 11, 5, 6],
+	[10, 9, 4, 10, 4, 6], [3, 8, 0, 10, 9, 4, 10, 4, 6], [10, 1, 0, 10, 0, 4, 10, 4, 6], [3, 8, 4, 3, 4, 6, 3, 6, 10, 3, 10, 1], [1, 9, 4, 1, 4, 6, 1, 6, 2], [3, 8, 0, 1, 9, 4, 1, 4, 6, 1, 6, 2], [0, 4, 6, 0, 6, 2], [3, 8, 4, 3, 4, 6, 3, 6, 2],
+	[11, 3, 2, 10, 9, 4, 10, 4, 6], [11, 8, 0, 11, 0, 2, 10, 9, 4, 10, 4, 6], [11, 3, 2, 10, 1, 0, 10, 0, 4, 10, 4, 6], [11, 8, 4, 11, 4, 6, 11, 6, 10, 11, 10, 1, 11, 1, 2], [11, 3, 1, 11, 1, 9, 11, 9, 4, 11, 4, 6], [11, 8, 0, 11, 0, 1, 11, 1, 9, 11, 9, 4, 11, 4, 6], [11, 3, 0, 11, 0, 4, 11, 4, 6], [11, 8, 4, 11, 4, 6],
+	[8, 7, 6, 8, 6, 10, 8, 10, 9], [3, 7, 6, 3, 6, 10, 3, 10, 9, 3, 9, 0], [8, 7, 6, 8, 6, 10, 8, 10, 1, 8, 1, 0], [3, 7, 6, 3, 6, 10, 3, 10, 1], [8, 7, 6, 8, 6, 2, 8, 2, 1, 8, 1, 9], [3, 7, 6, 3, 6, 2, 3, 2, 1, 3, 1, 9, 3, 9, 0], [8, 7, 6, 8, 6, 2, 8, 2, 0], [3, 7, 6, 3, 6, 2],
+	[11, 3, 2, 8, 7, 6, 8, 6, 10, 8, 10, 9], [11, 7, 6, 11, 6, 10, 11, 10, 9, 11, 9, 0, 11, 0, 2], [11, 3, 2, 8, 7, 6, 8, 6, 10, 8, 10, 1, 8, 1, 0], [11, 7, 6, 11, 6, 10, 11, 10, 1, 11, 1, 2], [11, 3, 1, 11, 1, 9, 11, 9, 8, 11, 8, 7, 11, 7, 6], [11, 7, 6, 1, 9, 0], [11, 3, 0, 11, 0, 8, 11, 8, 7, 11, 7, 6], [11, 7, 6],
+	[7, 11, 6], [7, 11, 6, 3, 8, 0], [7, 11, 6, 9, 1, 0], [7, 11, 6, 3, 8, 9, 3, 9, 1], [7, 11, 6, 1, 10, 2], [7, 11, 6, 3, 8, 0, 1, 10, 2], [7, 11, 6, 9, 10, 2, 9, 2, 0], [7, 11, 6, 3, 8, 9, 3, 9, 10, 3, 10, 2],
+	[7, 3, 2, 7, 2, 6], [7, 8, 0, 7, 0, 2, 7, 2, 6], [7, 3, 2, 7, 2, 6, 9, 1, 0], [7, 8, 9, 7, 9, 1, 7, 1, 2, 7, 2, 6], [7, 3, 1, 7, 1, 10, 7, 10, 6], [7, 8, 0, 7, 0, 1, 7, 1, 10, 7, 10, 6], [7, 3, 0, 7, 0, 9, 7, 9, 10, 7, 10, 6], [7, 8, 9, 7, 9, 10, 7, 10, 6],
+	[8, 11, 6, 8, 6, 4], [3, 11, 6, 3, 6, 4, 3, 4, 0], [8, 11, 6, 8, 6, 4, 9, 1, 0], [3, 11, 6, 3, 6, 4, 3, 4, 9, 3, 9, 1], [8, 11, 6, 8, 6, 4, 1, 10, 2], [3, 11, 6, 3, 6, 4, 3, 4, 0, 1, 10, 2], [8, 11, 6, 8, 6, 4, 9, 10, 2, 9, 2, 0], [3, 11, 6, 3, 6, 4, 3, 4, 9, 3, 9, 10, 3, 10, 2],
+	[8, 3, 2, 8, 2, 6, 8, 6, 4], [4, 0, 2, 4, 2, 6], [8, 3, 2, 8, 2, 6, 8, 6, 4, 9, 1, 0], [9, 1, 2, 9, 2, 6, 9, 6, 4], [8, 3, 1, 8, 1, 10, 8, 10, 6, 8, 6, 4], [1, 10, 6, 1, 6, 4, 1, 4, 0], [8, 3, 0, 8, 0, 9, 8, 9, 10, 8, 10, 6, 8, 6, 4], [9, 10, 6, 9, 6, 4],
+	[7, 11, 6, 5, 9, 4], [7, 11, 6, 3, 8, 0, 5, 9, 4], [7, 11, 6, 5, 1, 0, 5, 0, 4], [7, 11, 6, 3, 8, 4, 3, 4, 5, 3, 5, 1], [7, 11, 6, 1, 10, 2, 5, 9, 4], [7, 11, 6, 3, 8, 0, 1, 10, 2, 5, 9, 4], [7, 11, 6, 5, 10, 2, 5, 2, 0, 5, 0, 4], [7, 11, 6, 3, 8, 4, 3, 4, 5, 3, 5, 10, 3, 10, 2],
+	[7, 3, 2, 7, 2, 6, 5, 9, 4], [7, 8, 0, 7, 0, 2, 7, 2, 6, 5, 9, 4], [7, 3, 2, 7, 2, 6, 5, 1, 0, 5, 0, 4], [7, 8, 4, 7, 4, 5, 7, 5, 1, 7, 1, 2, 7, 2, 6], [7, 3, 1, 7, 1, 10, 7, 10, 6, 5, 9, 4], [7, 8, 0, 7, 0, 1, 7, 1, 10, 7, 10, 6, 5, 9, 4], [7, 3, 0, 7, 0, 4, 7, 4, 5, 7, 5, 10, 7, 10, 6], [7, 8, 4, 7, 4, 5, 7, 5, 10, 7, 10, 6],
+	[8, 11, 6, 8, 6, 5, 8, 5, 9], [3, 11, 6, 3, 6, 5, 3, 5, 9, 3, 9, 0], [8, 11, 6, 8, 6, 5, 8, 5, 1, 8, 1, 0], [3, 11, 6, 3, 6, 5, 3, 5, 1], [8, 11, 6, 8, 6, 5, 8, 5, 9, 1, 10, 2], [3, 11, 6, 3, 6, 5, 3, 5, 9, 3, 9, 0, 1, 10, 2], [8, 11, 6, 8, 6, 5, 8, 5, 10, 8, 10, 2, 8, 2, 0], [3, 11, 6, 3, 6, 5, 3, 5, 10, 3, 10, 2],
+	[8, 3, 2, 8, 2, 6, 8, 6, 5, 8, 5, 9], [5, 9, 0, 5, 0, 2, 5, 2, 6], [8, 3, 2, 8, 2, 6, 8, 6, 5, 8, 5, 1, 8, 1, 0], [5, 1, 2, 5, 2, 6], [8, 3, 1, 8, 1, 10, 8, 10, 6, 8, 6, 5, 8, 5, 9], [1, 10, 6, 1, 6, 5, 1, 5, 9, 1, 9, 0], [8, 3, 0, 5, 10, 6], [5, 10, 6],
+	[7, 11, 10, 7, 10, 5], [7, 11, 10, 7, 10, 5, 3, 8, 0], [7, 11, 10, 7, 10, 5, 9, 1, 0], [7, 11, 10, 7, 10, 5, 3, 8, 9, 3, 9, 1], [7, 11, 2, 7, 2, 1, 7, 1, 5], [7, 11, 2, 7, 2, 1, 7, 1, 5, 3, 8, 0], [7, 11, 2, 7, 2, 0, 7, 0, 9, 7, 9, 5], [7, 11, 2, 7, 2, 3, 7, 3, 8, 7, 8, 9, 7, 9, 5],
+	[7, 3, 2, 7, 2, 10, 7, 10, 5], [7, 8, 0, 7, 0, 2, 7, 2, 10, 7, 10, 5], [7, 3, 2, 7, 2, 10, 7, 10, 5, 9, 1, 0], [7, 8, 9, 7, 9, 1, 7, 1, 2, 7, 2, 10, 7, 10, 5], [7, 3, 1, 7, 1, 5], [7, 8, 0, 7, 0, 1, 7, 1, 5], [7, 3, 0, 7, 0, 9, 7, 9, 5], [7, 8, 9, 7, 9, 5],
+	[8, 11, 10, 8, 10, 5, 8, 5, 4], [3, 11, 10, 3, 10, 5, 3, 5, 4, 3, 4, 0], [8, 11, 10, 8, 10, 5, 8, 5, 4, 9, 1, 0], [3, 11, 10, 3, 10, 5, 3, 5, 4, 3, 4, 9, 3, 9, 1], [8, 11, 2, 8, 2, 1, 8, 1, 5, 8, 5, 4], [3, 11, 2, 3, 2, 1, 3, 1, 5, 3, 5, 4, 3, 4, 0], [8, 11, 2, 8, 2, 0, 8, 0, 9, 8, 9, 5, 8, 5, 4], [3, 11, 2, 9, 5, 4],
+	[8, 3, 2, 8, 2, 10, 8, 10, 5, 8, 5, 4], [10, 5, 4, 10, 4, 0, 10, 0, 2], [8, 3, 2, 8, 2, 10, 8, 10, 5, 8, 5, 4, 9, 1, 0], [10, 5, 4, 10, 4, 9, 10, 9, 1, 10, 1, 2], [8, 3, 1, 8, 1, 5, 8, 5, 4], [1, 5, 4, 1, 4, 0], [8, 3, 0, 8, 0, 9, 8, 9, 5, 8, 5, 4], [9, 5, 4],
+	[7, 11, 10, 7, 10, 9, 7, 9, 4], [7, 11, 10, 7, 10, 9, 7, 9, 4, 3, 8, 0], [7, 11, 10, 7, 10, 1, 7, 1, 0, 7, 0, 4], [7, 11, 10, 7, 10, 1, 7, 1, 3, 7, 3, 8, 7, 8, 4], [7, 11, 2, 7, 2, 1, 7, 1, 9, 7, 9, 4], [7, 11, 2, 7, 2, 1, 7, 1, 9, 7, 9, 4, 3, 8, 0], [7, 11, 2, 7, 2, 0, 7, 0, 4], [7, 11, 2, 7, 2, 3, 7, 3, 8, 7, 8, 4],
+	[7, 3, 2, 7, 2, 10, 7, 10, 9, 7, 9, 4], [7, 8, 0, 7, 0, 2, 7, 2, 10, 7, 10, 9, 7, 9, 4], [7, 3, 2, 7, 2, 10, 7, 10, 1, 7, 1, 0, 7, 0, 4], [7, 8, 4, 10, 1, 2], [7, 3, 1, 7, 1, 9, 7, 9, 4], [7, 8, 0, 7, 0, 1, 7, 1, 9, 7, 9, 4], [7, 3, 0, 7, 0, 4], [7, 8, 4],
+	[8, 11, 10, 8, 10, 9], [3, 11, 10, 3, 10, 9, 3, 9, 0], [8, 11, 10, 8, 10, 1, 8, 1, 0], [3, 11, 10, 3, 10, 1], [8, 11, 2, 8, 2, 1, 8, 1, 9], [3, 11, 2, 3, 2, 1, 3, 1, 9, 3, 9, 0], [8, 11, 2, 8, 2, 0], [3, 11, 2],
+	[8, 3, 2, 8, 2, 10, 8, 10, 9], [10, 9, 0, 10, 0, 2], [8, 3, 2, 8, 2, 10, 8, 10, 1, 8, 1, 0], [10, 1, 2], [8, 3, 1, 8, 1, 9], [1, 9, 0], [8, 3, 0], [],
+]
+
 var radius: float = 1.0
 var voxel: float = 1.0
 var seed_value: int = 0
 var _side := 2 * N + 1
-var _solid := PackedByteArray()
-var _base := PackedByteArray()     # sólido intacto (relevo da superfície)
+var _field := PackedFloat32Array()  # densidade atual (em unidades de grade)
+var _base := PackedFloat32Array()   # densidade intacta (relevo da superfície)
 var _mat: ShaderMaterial
 var _sig := ""
-var last_removed: PackedVector3Array = PackedVector3Array()  # centros removidos na última reconstrução
+var last_removed: PackedVector3Array = PackedVector3Array()  # pontos removidos na última reconstrução
 var last_removed_layers: PackedByteArray = PackedByteArray()
 
 
@@ -32,10 +76,10 @@ func setup(p_radius: float, pdef: PlanetDefinition, p_seed: int) -> void:
 	_mat.set_shader_parameter("seed", float(absi(p_seed) % 997) * 0.37)
 	apply_palette(_mat, pdef)
 	material_override = _mat
-	# Relevo: a superfície varia ±0,6 voxel por ruído determinístico (montanhas e vales).
+	# Relevo: a superfície varia ±0,8 ponto por ruído determinístico (montanhas e vales).
 	var noise := FastNoiseLite.new()
 	noise.seed = p_seed
-	noise.frequency = 1.6
+	noise.frequency = 1.4
 	_base.resize(_side * _side * _side)
 	for x in _side:
 		for y in _side:
@@ -43,10 +87,15 @@ func setup(p_radius: float, pdef: PlanetDefinition, p_seed: int) -> void:
 				var c := Vector3(x - N, y - N, z - N)
 				var d := c.length()
 				var dir := c / maxf(d, 0.001)
-				var relief := 0.6 * noise.get_noise_3dv(dir * 1.0)
-				_base[_idx(x, y, z)] = 1 if d <= float(N) - 0.35 + relief else 0
-	_solid = _base.duplicate()
+				var relief := 0.8 * noise.get_noise_3dv(dir)
+				_base[_idx(x, y, z)] = float(N) - 1.2 + relief - d
+	_field = _base.duplicate()
 	_rebuild()
+
+
+## Posição da luz no shader (a estrela, em coordenadas do mundo).
+func set_light_position(p: Vector3) -> void:
+	_mat.set_shader_parameter("light_pos", p)
 
 
 ## Paleta e propriedades de superfície pela composição e ficha física do planeta.
@@ -57,7 +106,7 @@ static func apply_palette(m: ShaderMaterial, pdef: PlanetDefinition) -> void:
 	var land_b := base.lerp(Color(0.45, 0.36, 0.26), 0.5)
 	var peak := Color(0.82, 0.82, 0.8)
 	var water := Color(0.06, 0.22, 0.5)
-	var water_level := clampf(float(pdef.water_coverage_pct) / 100.0, 0.0, 0.9) * 0.62
+	var water_level := 0.3 + clampf(float(pdef.water_coverage_pct) / 100.0, 0.0, 0.9) * 0.32 if pdef.water_coverage_pct > 0 else 0.0
 	var ice := 0.1
 	var metallic := 0.0
 	var lava := 0.0
@@ -129,35 +178,36 @@ func apply_damage(craters: Array, core_frac: float, destroyed: bool) -> bool:
 	if sig == _sig:
 		return false
 	_sig = sig
-	var before := _solid
-	_solid = _base.duplicate()
+	var before := _field
+	_field = _base.duplicate()
 	var wound := 1.0 + 0.9 * (1.0 - clampf(core_frac, 0.0, 1.0))  # crateras mais fundas com o núcleo ferido
+	var scale := float(N) / 12.0
 	var i := 0
 	for c in craters:
 		var dir := crater_dir(float(c["angle"]), i)
 		i += 1
-		var rc := (1.3 + 0.8 * float(c.get("size", 1))) * wound
+		var rc := (1.3 + 0.8 * float(c.get("size", 1))) * wound * scale
 		var center := dir * (float(N) - rc * 0.35)
 		_carve_sphere(center, rc)
 	# Núcleo muito ferido: uma fenda profunda a partir da última cratera expõe o manto e o núcleo.
 	if core_frac < 0.4 and not craters.is_empty():
 		var d := crater_dir(float(craters[-1]["angle"]), craters.size() - 1)
 		var depth := lerpf(float(N) * 0.55, float(N) * 0.15, clampf((0.4 - core_frac) / 0.4, 0.0, 1.0))
-		var steps := 6
+		var steps := 8
 		for k in steps + 1:
 			var r := lerpf(float(N), depth, float(k) / float(steps))
-			_carve_sphere(d * r, 2.2)
+			_carve_sphere(d * r, 2.2 * scale)
 	if destroyed:
 		_shatter()
-	# Voxels que saíram nesta atualização: viram destroços na vista.
+	# Pontos que saíram nesta atualização: viram destroços na vista.
 	last_removed = PackedVector3Array()
 	last_removed_layers = PackedByteArray()
-	if before.size() == _solid.size():
+	if before.size() == _field.size():
 		for x in _side:
 			for y in _side:
 				for z in _side:
 					var k := _idx(x, y, z)
-					if before[k] == 1 and _solid[k] == 0:
+					if before[k] > 0.0 and _field[k] <= 0.0:
 						var c := Vector3(x - N, y - N, z - N)
 						last_removed.append(c * voxel)
 						last_removed_layers.append(_layer_of(c))
@@ -166,32 +216,33 @@ func apply_damage(craters: Array, core_frac: float, destroyed: bool) -> bool:
 	return true
 
 
+## Cratera: a densidade vira o mínimo entre a atual e a distância à esfera escavada (borda suave).
 func _carve_sphere(center: Vector3, r: float) -> void:
-	var lo := Vector3i(floori(center.x - r), floori(center.y - r), floori(center.z - r))
-	var hi := Vector3i(ceili(center.x + r), ceili(center.y + r), ceili(center.z + r))
-	var r2 := r * r
+	var lo := Vector3i(floori(center.x - r - 1.0), floori(center.y - r - 1.0), floori(center.z - r - 1.0))
+	var hi := Vector3i(ceili(center.x + r + 1.0), ceili(center.y + r + 1.0), ceili(center.z + r + 1.0))
 	for x in range(maxi(lo.x, -N), mini(hi.x, N) + 1):
 		for y in range(maxi(lo.y, -N), mini(hi.y, N) + 1):
 			for z in range(maxi(lo.z, -N), mini(hi.z, N) + 1):
-				if Vector3(x, y, z).distance_squared_to(center) <= r2:
-					_solid[_idx(x + N, y + N, z + N)] = 0
+				var k := _idx(x + N, y + N, z + N)
+				var f := Vector3(x, y, z).distance_to(center) - r
+				if f < _field[k]:
+					_field[k] = f
 
 
 ## Planeta destruído: o núcleo explode e sobram fragmentos irregulares da crosta e do manto.
 func _shatter() -> void:
 	var noise := FastNoiseLite.new()
 	noise.seed = seed_value + 7
-	noise.frequency = 0.22
+	noise.frequency = 0.16
+	var hollow := (MANTLE + 0.05) * float(N)
 	for x in _side:
 		for y in _side:
 			for z in _side:
 				var k := _idx(x, y, z)
-				if _solid[k] == 0:
-					continue
 				var c := Vector3(x - N, y - N, z - N)
-				var d := c.length() / float(N)
-				if d < MANTLE + 0.05 or noise.get_noise_3dv(c) > -0.05:
-					_solid[k] = 0
+				var f := minf(_field[k], c.length() - hollow)
+				f = minf(f, (-0.05 - noise.get_noise_3dv(c)) * 12.0)
+				_field[k] = f
 
 
 func _layer_of(c: Vector3) -> int:
@@ -205,61 +256,72 @@ func _layer_of(c: Vector3) -> int:
 	return 3
 
 
-func _is_solid(x: int, y: int, z: int) -> bool:
-	if x < 0 or y < 0 or z < 0 or x >= _side or y >= _side or z >= _side:
-		return false
-	return _solid[_idx(x, y, z)] == 1
-
-
-const _DIRS := [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
-
-
-## Só as faces expostas viram geometria (a malha de um planeta intacto tem ~3 mil quads).
+## Marching Cubes sobre o campo: vértices compartilhados por aresta da grade (malha indexada) e
+## normais suaves pela soma das normais das faces vizinhas.
 func _rebuild() -> void:
 	var verts := PackedVector3Array()
-	var norms := PackedVector3Array()
-	var cols := PackedColorArray()
-	var uvs := PackedVector2Array()
 	var idx := PackedInt32Array()
-	var h := voxel * 0.5
-	for x in _side:
-		for y in _side:
-			for z in _side:
-				if _solid[_idx(x, y, z)] == 0:
+	var cache := {}
+	var f := _field
+	var s := _side
+	var s2 := s * s
+	var cell := N * 2
+	var corner_off := PackedInt32Array()
+	for c in CORNERS:
+		corner_off.append(c.x * s2 + c.y * s + c.z)
+	var vals := PackedFloat32Array()
+	vals.resize(8)
+	for x in cell:
+		for y in cell:
+			var row := x * s2 + y * s
+			for z in cell:
+				var base := row + z
+				var case_i := 0
+				for ci in 8:
+					var v := f[base + corner_off[ci]]
+					vals[ci] = v
+					if v > 0.0:
+						case_i |= 1 << ci
+				if case_i == 0 or case_i == 255:
 					continue
-				var c := Vector3(x - N, y - N, z - N)
-				var layer := _layer_of(c)
-				var rnd := float(((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) & 255) / 255.0
-				var col := Color(float(layer) / 3.0, rnd, 0.0, 1.0)
-				var center := c * voxel
-				for d: Vector3i in _DIRS:
-					if _is_solid(x + d.x, y + d.y, z + d.z):
-						continue
-					var n := Vector3(d)
-					# Dois eixos tangentes da face.
-					var u := Vector3(n.y, n.z, n.x)
-					var v := n.cross(u)
-					var base := verts.size()
-					var fc := center + n * h
-					verts.append(fc + (-u - v) * h)
-					verts.append(fc + (u - v) * h)
-					verts.append(fc + (u + v) * h)
-					verts.append(fc + (-u + v) * h)
-					for q in 4:
-						norms.append(n)
-						cols.append(col)
-					uvs.append(Vector2(0, 0))
-					uvs.append(Vector2(1, 0))
-					uvs.append(Vector2(1, 1))
-					uvs.append(Vector2(0, 1))
-					# Ordem anti-horária vista de fora (Godot: frente = horário na tela, então invertemos).
-					idx.append_array([base, base + 2, base + 1, base, base + 3, base + 2])
+				var tris: Array = TRI_TABLE[case_i]
+				var ids := PackedInt32Array()
+				for e in tris:
+					var ed: Vector2i = EDGES[e]
+					var pa := base + corner_off[ed.x]
+					var pb := base + corner_off[ed.y]
+					var key := mini(pa, pb) * 4 + (0 if absi(pa - pb) == s2 else (1 if absi(pa - pb) == s else 2))
+					var vi: int = cache.get(key, -1)
+					if vi < 0:
+						var va := vals[ed.x]
+						var vb := vals[ed.y]
+						var t := va / (va - vb)
+						var ca: Vector3i = CORNERS[ed.x]
+						var cb: Vector3i = CORNERS[ed.y]
+						var p := Vector3(x, y, z) + Vector3(ca).lerp(Vector3(cb), t) - Vector3(N, N, N)
+						vi = verts.size()
+						verts.append(p * voxel)
+						cache[key] = vi
+					ids.append(vi)
+				# Tabela anti-horária vista de fora; o Godot usa horário como frente.
+				for q in range(0, ids.size(), 3):
+					idx.append(ids[q])
+					idx.append(ids[q + 2])
+					idx.append(ids[q + 1])
+	var norms := PackedVector3Array()
+	norms.resize(verts.size())
+	for q in range(0, idx.size(), 3):
+		var a := verts[idx[q]]
+		var fnrm := (verts[idx[q + 2]] - a).cross(verts[idx[q + 1]] - a)
+		norms[idx[q]] += fnrm
+		norms[idx[q + 1]] += fnrm
+		norms[idx[q + 2]] += fnrm
+	for q in norms.size():
+		norms[q] = norms[q].normalized()
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = norms
-	arrays[Mesh.ARRAY_COLOR] = cols
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = idx
 	var am := ArrayMesh.new()
 	if verts.size() > 0:
@@ -267,8 +329,10 @@ func _rebuild() -> void:
 	mesh = am
 
 
+## Pontos da grade com matéria.
 func solid_count() -> int:
 	var n := 0
-	for b in _solid:
-		n += b
+	for v in _field:
+		if v > 0.0:
+			n += 1
 	return n
