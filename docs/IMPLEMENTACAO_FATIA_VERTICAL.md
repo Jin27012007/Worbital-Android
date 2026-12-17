@@ -709,6 +709,24 @@ Texturas procedurais por camada (ruído 3D em `shaders/noise.gdshaderinc`, sem i
 - **Preparação da partida:** três colunas (arquétipos, ficha, configuração). O SpinBox de inimigos e planetas virou um seletor [−] valor [+] do tamanho do polegar, e os campos da partida ficam alinhados num formulário.
 - **Campanha:** a próxima missão disponível aparece em destaque.
 
+**HUD da partida reorganizado** (`scripts/presentation/match/hud.gd`):
+
+![HUD: mira à esquerda, painel com rodapé fixo à direita](img/hud_aba_acoes.png)
+
+- **DISPARAR sempre à mão:** o botão saiu da aba Ações e virou um rodapé fixo do painel direito, junto com Reparar e Passar turno. Fica visível em todas as abas, perto do polegar direito. A mira fica embaixo à esquerda, no polegar esquerdo.
+- **Mira:** o painel tem largura fixa de 640 px e só mostra ângulo, potência e prévia. O registro e a descrição do modo saíram dele.
+- **Registro:** virou um painel discreto e translúcido no canto superior esquerdo. Não bloqueia o toque na vista e sempre mostra as últimas linhas.
+- **Durante o ataque:** a mira some e "Pular animação" e "Velocidade" ocupam o mesmo lugar. "Está mirando…" aparece centralizado na área livre da vista.
+- **Listas:** construir, pesquisar, lançar naves, comércio e arsenal usam um novo estilo `ListButton`. É um cartão alinhado à esquerda, com o nome na primeira linha e custo, efeito ou motivo do bloqueio na segunda. Tem uma faixa de destaque, e a arma selecionada fica com a borda acesa.
+- **Status dos participantes:** os nomes por extenso ("Núcleo 160 · Escudo 60") substituem as abreviações N e E. No duelo, aparece em duas linhas com o arquétipo.
+- **Abas:** ficaram mais baixas (44 px), para sobrar espaço à lista.
+- **Proposta diplomática:** janela com título e borda acesa, centralizada na área livre e abaixo do registro.
+- **Resultado:** janela modal com o fundo escurecido, e os botões "Menu principal" e "Nova partida" (ou "Voltar à campanha") lado a lado.
+
+![Aba Construir](img/hud_aba_construir.png)
+
+As capturas de cada aba e de cada janela saem de `tests/tools/screenshot_hud.gd`.
+
 Testes: `tests/unit/test_voxel_planet.gd` (3) cobre escavação por Marching Cubes e camadas expostas, feridas mais fundas com o núcleo baixo, estilhaço e determinismo.
 
 **Em aberto:**

@@ -19,7 +19,7 @@ const PITCH_DEFAULT: float = deg_to_rad(56.0)
 const ZOOM_MIN_FRACTION: float = 0.05
 const HUD_RIGHT_PX: float = 384.0
 const HUD_TOP_PX: float = 56.0
-const HUD_BOTTOM_PX: float = 166.0
+const HUD_BOTTOM_PX: float = 172.0
 const MARKER_MIN_PX: float = 15.0
 
 const WEAPON_COLORS: Dictionary = {

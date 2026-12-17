@@ -566,8 +566,6 @@ func _refresh_hud() -> void:
 		if e.entity_id != _human_id:
 			status.append(_planet_status(s.home_planet(e.entity_id), "#" + UiTheme.participant_color(s, e.entity_id, _human_id).to_html(false)) + (" · [color=#889]eliminado[/color]" if e.is_eliminated else "")
 				+ (" · [color=#6ff]aliado[/color]" if s.diplomacy.are_allied(_human_id, e.entity_id) else ""))
-	if s.is_multi():
-		status.append("[color=#889][font_size=13]N = núcleo · E = escudo[/font_size][/color]")
 	hud.status_label.text = "\n".join(status)
 	_refresh_actions(me)
 	_refresh_build(me)
@@ -591,9 +589,7 @@ func _refresh_actions(me: PlanetState) -> void:
 		hud.weapons_box.add_child(l)
 	for w in weapons:
 		var wdef := cat.weapon(w.definition_id)
-		var b := UiTheme.big_button("", 56)
-		b.add_theme_font_size_override("font_size", 15)
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var b := UiTheme.list_button("", 58)
 		b.toggle_mode = true
 		b.button_pressed = w.entity_id == _weapon_id
 		var ready := s.round_number >= w.ready_round
@@ -603,7 +599,7 @@ func _refresh_actions(me: PlanetState) -> void:
 			state_txt += " · " + Loc.t("condition." + String(host.condition()))
 		var dmg := CombatRules.projectile_damage(wdef, me.research, cat)
 		var dmg_txt := ("%d×%d" % [wdef.projectiles_per_shot, dmg]) if wdef.projectiles_per_shot > 1 else str(dmg)
-		b.text = "%s%s · %s dano · %s" % ["» " if w.entity_id == _weapon_id else "", Loc.t(wdef.name_key), dmg_txt, state_txt]
+		b.text = "%s\n%s dano · %s" % [Loc.t(wdef.name_key), dmg_txt, state_txt]
 		var id := w.entity_id
 		b.pressed.connect(func(): hud.weapon_selected.emit(id))
 		hud.weapons_box.add_child(b)
@@ -1101,10 +1097,10 @@ func _planet_status(p: PlanetState, color: String) -> String:
 	var c := p.combat
 	var arch := session.catalog.faction(session.state.archetype_id_of_planet(p.entity_id))
 	if session.state.is_multi():
-		return "[color=%s][b]%s[/b][/color] %s  N %d · E %d" % [color, Loc.def_name(session.catalog, p.definition_id),
-			Loc.t(arch.name_key).substr(0, 4) + ".", c.core, c.shield]
-	return "[color=%s][b]%s[/b][/color] (%s)  Núcleo %d/%d · Escudo %d/%d" % [color, Loc.def_name(session.catalog, p.definition_id),
-		Loc.t(arch.name_key), c.core, c.core_max, c.shield, c.shield_max]
+		return "[color=%s][b]%s[/b][/color]   [color=#f98]Núcleo %d[/color] · [color=#7cf]Escudo %d[/color]" % [color,
+			Loc.def_name(session.catalog, p.definition_id), c.core, c.shield]
+	return "[color=%s][b]%s[/b][/color] [color=#889]%s[/color]\n   [color=#f98]Núcleo %d/%d[/color]  ·  [color=#7cf]Escudo %d/%d[/color]" % [color,
+		Loc.def_name(session.catalog, p.definition_id), Loc.t(arch.name_key), c.core, c.core_max, c.shield, c.shield_max]
 
 
 func _command_label(type: StringName, payload: Dictionary) -> String:

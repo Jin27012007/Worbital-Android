@@ -21,6 +21,7 @@ const V_PRIMARY := &"PrimaryButton"
 const V_DANGER := &"DangerButton"
 const V_GHOST := &"GhostButton"
 const V_TAB := &"TabButton"
+const V_LIST := &"ListButton"
 const V_TITLE := &"TitleLabel"
 const V_CAPTION := &"CaptionLabel"
 const V_CARD := &"CardPanel"
@@ -116,6 +117,37 @@ static func build() -> Theme:
 	th.set_color("font_color", V_TAB, TEXT_DIM)
 	th.set_color("font_pressed_color", V_TAB, Color(1, 1, 1))
 	th.set_color("font_hover_pressed_color", V_TAB, Color(1, 1, 1))
+	# Itens de lista (construir, pesquisar, lançar, comércio, arsenal): cartão alinhado à esquerda
+	# com faixa de destaque; o item selecionado (toggle) ganha a borda acesa.
+	th.set_type_variation(V_LIST, "Button")
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var lb := StyleBoxFlat.new()
+		lb.set_corner_radius_all(10)
+		lb.corner_detail = 8
+		lb.content_margin_left = 16
+		lb.content_margin_right = 12
+		lb.content_margin_top = 8
+		lb.content_margin_bottom = 8
+		lb.border_width_left = 4
+		lb.anti_aliasing = true
+		match st:
+			"normal":
+				lb.bg_color = Color(0.09, 0.13, 0.24, 0.95)
+				lb.border_color = Color(0.3, 0.5, 0.85, 0.7)
+			"hover":
+				lb.bg_color = Color(0.13, 0.19, 0.34)
+				lb.border_color = ACCENT
+			"pressed", "hover_pressed":
+				lb.bg_color = Color(0.12, 0.3, 0.52)
+				lb.border_color = ACCENT
+				lb.set_border_width_all(2)
+				lb.border_width_left = 6
+			"disabled":
+				lb.bg_color = Color(0.06, 0.08, 0.14, 0.75)
+				lb.border_color = Color(0.3, 0.32, 0.4, 0.5)
+		th.set_stylebox(st, V_LIST, lb)
+	th.set_color("font_disabled_color", V_LIST, Color(0.55, 0.6, 0.7))
+	th.set_font_size("font_size", V_LIST, 15)
 	# Listas suspensas e menus.
 	_button_set(th, "OptionButton", BTN_BG, ACCENT)
 	th.set_color("font_color", "OptionButton", TEXT)
@@ -210,6 +242,15 @@ static func backdrop(seed_value: float = 3.0) -> ColorRect:
 static func styled_button(text: String, variation: StringName, min_h: int = 58) -> Button:
 	var b := big_button(text, min_h)
 	b.theme_type_variation = variation
+	return b
+
+
+## Item de lista: primeira linha é o nome, a segunda o custo/efeito ou o motivo do bloqueio.
+static func list_button(text: String, min_h: int = 58) -> Button:
+	var b := big_button(text, min_h)
+	b.theme_type_variation = V_LIST
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return b
 
 
