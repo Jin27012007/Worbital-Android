@@ -770,7 +770,7 @@ As texturas trocaram o aspecto realista por um visual de desenho animado:
   - **EMP:** anel pulsante com núcleo.
   - **Carga sísmica:** broca girando.
   - **Perfurador de núcleo:** espeto longo.
-- **Rastros** voltaram ao mesh 3D, por baixo do projétil (`_ribbon_taper`). São uma faixa na cor da arma que afina para trás, com miolo claro. Os mísseis deixam só uma chama curta de motor, sem fumaça (no vácuo ela não faria sentido).
+- **Rastros** são tubos 3D de oito lados no mesh dinâmico (`_tube_taper`), na cor da arma, afinando para trás e com miolo claro; têm volume de qualquer ângulo de câmera. Projéteis de energia (laser, lança, plasma, EMP, torpedo) ganham um halo 3D de brilho (`glow_halo_depth.gdshader`); os de metal não brilham. Os mísseis deixam só uma chama curta de motor, sem fumaça (no vácuo ela não faria sentido).
 - **Explosões no ar** (1,3 s, tamanho conforme o dano), sem contorno, em 3D (`_make_air_boom`, `shaders/fire_puff.gdshader`):
   - clarão branco (esfera desenhada por cima das bolhas);
   - bola de fogo de 7 a 13 esferas espalhadas em volume (também para cima e para baixo), com três faixas de luz chapadas vindas de uma luz fixa no mundo. Elas esfriam de branco para amarelo, laranja e vermelho escuro e encolhem até sumir, sem fumaça;
@@ -794,11 +794,15 @@ Há duas variações de explosão:
 - **No ar** (interceptações, ou impacto sem corpo atingido): a bola de fogo 3D de esferas, sempre na paleta de fogo.
 - **Em superfície** (`_draw_surface_boom`, 1,7 s): usada quando o impacto traz o corpo atingido (`body_id`), seja planeta, lua, asteroide ou estrela. O estilo é de anime:
   1. **Esfera de explosão em 3D** (`shaders/boom_sphere.gdshader`): uma malha esférica centrada no ponto atingido, com miolo branco, corpo na cor da arma e franja cromática na borda. Abre rápido, segura pulsando e colapsa. Metade fica dentro do planeta e o teste de profundidade a esconde, então de qualquer ângulo de câmera ela aparece como uma cúpula saindo da superfície. A franja vem do ângulo entre a normal e a visão, e por isso não depende da câmera.
-  2. **Bloom** em volta, **coluna de luz** saindo da superfície (na direção da normal) e um **risco de lente** atravessado.
+  2. **Brilho** em volta (halo 3D, `glow_halo.gdshader`: esfera translúcida sem teste de profundidade, porque luz espalhada não é tapada pela superfície), **coluna de luz** 3D saindo da superfície na direção da normal, em três camadas, e um **risco de lente** atravessado (esse fica em 2D, por ser um efeito da lente da câmera).
   3. **Onda de choque** na própria superfície do planeta, com alcance definido pela arma (ver abaixo).
   4. **Reação do planeta** (ver abaixo): cratera aberta no instante do impacto, calor, onda de choque na superfície e tranco.
-  5. **Estilhaços e respingos** em gotas alongadas, lançados num leque para fora da superfície. Saem incandescentes e esfriam para a cor do solo.
-  6. **Cratera em brasa** com fagulhas depois do colapso, e o número de dano.
+  5. **Estilhaços e respingos** em 3D: gotas alongadas lançadas em todas as direções do hemisfério em volta da normal, que caem de volta de leve. Saem incandescentes e esfriam para a cor do solo.
+  6. **Cratera em brasa** (halo e miolo 3D) depois do colapso, e o número de dano (2D).
+
+A esfera fica com só um terço dentro do planeta: enterrada pela metade, vista de cima, ela virava um meio disco de corte reto. O brilho é misturado, não somado: somar estourava para branco nas regiões claras do planeta e mostrava as bordas duras das cores cartoon.
+
+Em 2D continuam só os números de dano, o risco de lente e os extras desenhados por arma (anéis do EMP, rachaduras sísmicas, implosão e perfuração).
 
 A captura `tests/tools/screenshot_fx.gd` gera `fx.png` (armas e explosões no ar) e `fx_s0..5.png` (as fases da explosão de superfície).
 

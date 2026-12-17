@@ -387,24 +387,38 @@ func _ribbon(im: ImmediateMesh, pts: PackedVector3Array, width: float, c0: Color
 
 
 ## Faixa que afina do fim (largura cheia) para o começo (zero), sem sobreposição de segmentos.
-func _ribbon_taper(im: ImmediateMesh, pts: PackedVector3Array, width: float, c0: Color, c1: Color) -> void:
+## Tubo 3D que afina para trás (seção de 8 lados): o rastro tem volume de qualquer ângulo.
+func _tube_taper(im: ImmediateMesh, pts: PackedVector3Array, width: float, c0: Color, c1: Color, sides: int = 8) -> void:
 	var n := pts.size()
-	for i in range(1, n):
-		var a := pts[i - 1]
-		var b := pts[i]
-		var d := Vector3(b.x - a.x, 0.0, b.z - a.z)
-		if d.length_squared() < 1e-10:
+	var prev_ring := PackedVector3Array()
+	var prev_col := c0
+	for i in n:
+		var a := pts[i]
+		var d := (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)])
+		if d.length_squared() < 1e-12:
 			continue
-		var side := Vector3(-d.z, 0.0, d.x).normalized()
-		var ta := float(i - 1) / float(n - 1)
-		var tb := float(i) / float(n - 1)
-		var na := side * width * 0.5 * ta
-		var nb := side * width * 0.5 * tb
-		var ca := c0.lerp(c1, ta)
-		var cb := c0.lerp(c1, tb)
-		for v in [[a + na, ca], [a - na, ca], [b + nb, cb], [b + nb, cb], [a - na, ca], [b - nb, cb]]:
-			im.surface_set_color(v[1])
-			im.surface_add_vertex(v[0])
+		d = d.normalized()
+		var side := d.cross(Vector3.UP)
+		if side.length_squared() < 1e-6:
+			side = d.cross(Vector3.RIGHT)
+		side = side.normalized()
+		var up := side.cross(d)
+		var t := float(i) / float(n - 1)
+		var r := width * 0.5 * t
+		var ring := PackedVector3Array()
+		for j in sides:
+			var th := TAU * float(j) / float(sides)
+			ring.append(a + (side * cos(th) + up * sin(th)) * r)
+		var col := c0.lerp(c1, t)
+		if prev_ring.size() == sides:
+			for j in sides:
+				var j2 := (j + 1) % sides
+				for v in [[prev_ring[j], prev_col], [prev_ring[j2], prev_col], [ring[j], col],
+						[ring[j], col], [prev_ring[j2], prev_col], [ring[j2], col]]:
+					im.surface_set_color(v[1])
+					im.surface_add_vertex(v[0])
+		prev_ring = ring
+		prev_col = col
 
 
 # ---------------------------------------------------------------- Câmera
@@ -831,8 +845,8 @@ static func _boom_curve(k: float) -> float:
 	return open * hold * collapse
 
 
-## Esfera de explosão 3D centrada no ponto atingido. Metade fica dentro do planeta e some pelo
-## teste de profundidade, então de qualquer ângulo ela aparece como uma cúpula saindo da superfície.
+## Esfera de explosão 3D no ponto atingido. A parte que fica dentro do planeta some pelo teste de
+## profundidade, então de qualquer ângulo ela aparece como uma cúpula saindo da superfície.
 func _make_boom_sphere(f: Dictionary) -> void:
 	var pf: Dictionary = f["prof"]
 	var mi := MeshInstance3D.new()
@@ -851,9 +865,30 @@ func _make_boom_sphere(f: Dictionary) -> void:
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visible = false
-	add_child(mi)
-	f["mesh"] = mi
+	var root := Node3D.new()
+	add_child(root)
+	root.add_child(mi)
+	f["mesh"] = root
+	f["sphere"] = mi
 	f["mat"] = mat
+	# Brilho, coluna de luz, estilhaços e cratera em brasa, todos em 3D.
+	var sd: float = f["seed"]
+	var parts := {"halo": _halo_part(root), "halo_wide": _halo_part(root), "halo_white": _halo_part(root),
+		"ember": _halo_part(root), "ember_core": _puff_part(root, 2, 12), "beam": [], "ejecta": []}
+	for j in 3:
+		var b := _puff_part(root, 2, 12)
+		(b.material_override as ShaderMaterial).render_priority = 1 + j
+		parts["beam"].append(b)
+	var n3 := Vector3(f["normal"].x, 0.0, f["normal"].y).normalized()
+	var t2 := n3.cross(Vector3.UP).normalized()
+	for i in int(pf["ejecta"]):
+		var a := (_h(sd + float(i) * 2.7) - 0.5) * 2.6
+		var phi := TAU * _h(sd + float(i) * 4.9)
+		var dir := (n3 * cos(a) + (t2 * cos(phi) + Vector3.UP * sin(phi)) * sin(a)).normalized()
+		parts["ejecta"].append({"node": _puff_part(root, 2, 8), "dir": dir, "spd": 0.6 + 0.9 * _h(sd + float(i) * 8.3),
+			"sz": 0.035 + 0.05 * _h(sd + float(i) * 1.9)})
+	f["parts"] = parts
+	f["n3"] = n3
 	_update_boom_sphere(f)
 
 
@@ -863,13 +898,21 @@ func _update_boom_sphere(f: Dictionary) -> void:
 	if f.has("air"):
 		_update_air_boom(f)
 		return
-	var mi: MeshInstance3D = f["mesh"]
+	var root: Node3D = f["mesh"]
+	var mi: MeshInstance3D = f["sphere"]
 	var k := float(f["age"]) / float(f["dur"])
-	var r := _boom_r3(f) * 1.1 * (_boom_curve(k) if k >= 0.0 else 0.0)
+	root.visible = k >= 0.0
+	if k < 0.0:
+		return
+	root.position = w3(f["pos"])
+	_update_surface_parts(f, k)
+	var r := _boom_r3(f) * 1.1 * _boom_curve(k)
 	mi.visible = r > 0.002
 	if not mi.visible:
 		return
-	mi.position = w3(f["pos"])
+	# Centro um pouco para fora da superfície: só um terço enterrado, para a cúpula não virar um
+	# meio disco de corte reto quando vista de cima.
+	mi.position = (f["n3"] as Vector3) * r * 0.4
 	mi.scale = Vector3.ONE * r
 	var mat: ShaderMaterial = f["mat"]
 	mat.set_shader_parameter("fringe", 0.25 + 0.75 * (1.0 - smoothstep(0.3, 0.6, k)))
@@ -882,6 +925,112 @@ func _air_r3(f: Dictionary) -> float:
 	var pscale := float((f.get("prof", {}) as Dictionary).get("scale", 1.0))
 	var r := 0.22 if f["kind"] == "intercept" else clampf(0.16 + float(f["damage"]) * 0.005, 0.16, 0.45)
 	return r * clampf(pscale, 0.4, 1.8)
+
+
+func _halo_part(root: Node3D) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 1.0
+	sm.height = 2.0
+	sm.radial_segments = 32
+	sm.rings = 16
+	mi.mesh = sm
+	var mat := ShaderMaterial.new()
+	mat.shader = HALO_SHADER
+	mat.render_priority = -1  # antes das esferas e bolhas, que ficam por cima do brilho
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	root.add_child(mi)
+	return mi
+
+
+func _set_halo(mi: MeshInstance3D, pos: Vector3, r: float, col: Color, inten: float, falloff: float = 2.0) -> void:
+	mi.visible = inten > 0.01 and r > 0.0005
+	if not mi.visible:
+		return
+	mi.position = pos
+	mi.basis = Basis.from_scale(Vector3.ONE * r)
+	var m: ShaderMaterial = mi.material_override
+	m.set_shader_parameter("color", col)
+	m.set_shader_parameter("intensity", inten)
+	m.set_shader_parameter("falloff", falloff)
+
+
+## Gota alongada: centro em `pos`, eixo longo na direção `dir`.
+func _set_streak(mi: MeshInstance3D, pos: Vector3, dir: Vector3, half_len: float, wd: float, col: Color, a: float) -> void:
+	mi.visible = a > 0.01 and wd > 0.0002
+	if not mi.visible:
+		return
+	var up := Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT
+	mi.position = pos
+	mi.basis = Basis.looking_at(dir, up) * Basis.from_scale(Vector3(wd, wd, maxf(half_len, wd)))
+	var m: ShaderMaterial = mi.material_override
+	m.set_shader_parameter("color", col)
+	m.set_shader_parameter("alpha", a)
+
+
+## Partes 3D do impacto em superfície (posições relativas ao ponto atingido).
+func _update_surface_parts(f: Dictionary, k: float) -> void:
+	var pf: Dictionary = f["prof"]
+	var parts: Dictionary = f["parts"]
+	var R := _boom_r3(f)
+	var n3: Vector3 = f["n3"]
+	var bright: float = pf["bright"]
+	var bloom: Color = pf["bloom"]
+	var extra: String = pf["extra"]
+	var open := 1.0 - pow(1.0 - minf(k / 0.1, 1.0), 3.0)
+	# Brilho em volta do ponto (o planeta tapa a parte de trás).
+	_set_halo(parts["halo"], Vector3.ZERO, R * (2.0 + 0.6 * k) * (0.8 + 0.25 * bright), bloom, 0.9 * bright * pow(1.0 - k, 2.0), 1.6)
+	if extra == "energy":
+		_set_halo(parts["halo_wide"], Vector3.ZERO, R * 3.6, bloom, 0.6 * bright * pow(1.0 - k, 1.5), 1.3)
+		_set_halo(parts["halo_white"], Vector3.ZERO, R * 2.2, Color(1, 1, 1), 0.9 * bright * pow(1.0 - minf(k / 0.5, 1.0), 2.0), 2.2)
+	else:
+		(parts["halo_wide"] as Node3D).visible = false
+		(parts["halo_white"] as Node3D).visible = false
+	# Coluna de luz saindo da superfície, em três camadas (a mais clara por dentro).
+	var beam: float = pf["beam"]
+	var kb := k / 0.4
+	for j in 3:
+		var b: MeshInstance3D = parts["beam"][j]
+		if kb >= 1.0 or beam <= 0.0:
+			b.visible = false
+			continue
+		var ln := R * (1.1 + 2.4 * open) * beam * (1.0 - 0.15 * float(j))
+		var wd := R * 0.17 * (1.0 - kb) * (0.6 + 0.4 * minf(beam, 1.5)) * (1.0 - 0.3 * float(j))
+		var cj: Color = [bloom.lerp(Color(1, 1, 1), 0.2), bloom.lerp(Color(1, 1, 1), 0.65), Color(1, 1, 1)][j]
+		var aj: float = [0.35, 0.7, 0.95][j] * (1.0 - kb)
+		_set_streak(b, n3 * ln * 0.5, n3, ln * 0.5, wd, cj, aj)
+	# Estilhaços e respingos: gotas que saem em leque em volta da normal, em todas as direções
+	# do hemisfério, e caem de volta de leve.
+	var ke := k / 0.85
+	var ee := 1.0 - pow(1.0 - minf(ke, 1.0), 2.4)
+	var ae := 1.0 - smoothstep(0.6, 1.0, ke)
+	var hotc: Color = pf["hot"]
+	var dust: Color = f["dust"]
+	for e in parts["ejecta"]:
+		var mi: MeshInstance3D = e["node"]
+		if ke >= 1.0:
+			mi.visible = false
+			continue
+		var spd: float = e["spd"]
+		var dir: Vector3 = e["dir"]
+		var d := R * (0.5 + 3.2 * spd * ee)
+		var head := dir * d - n3 * R * 0.9 * ke * ke
+		var ln := R * (0.25 + 0.6 * spd) * (1.0 - 0.6 * ke)
+		var sz := R * float(e["sz"]) * (1.0 - 0.4 * ke)
+		var hot := clampf(1.0 - ke * (3.0 if extra != "energy" else 1.6), 0.0, 1.0)
+		var cc := dust.darkened(0.25).lerp(hotc, hot)
+		_set_streak(mi, head - dir * ln * 0.5, dir, ln * 0.5, sz, cc, ae)
+	# Cratera em brasa depois do colapso.
+	var ember := Color(1.0, 0.5, 0.15) if extra != "implode" and extra != "emp" else bloom
+	if k > 0.45:
+		var kc := (k - 0.45) / 0.55
+		_set_halo(parts["ember"], Vector3.ZERO, R * 0.9, ember, 1.3 * (1.0 - kc), 1.8)
+		_set_part(parts["ember_core"], Vector3.ZERO, R * 0.22 * (1.0 - 0.5 * kc), ember.lightened(0.5), 1.0 - kc)
+	else:
+		(parts["ember"] as Node3D).visible = false
+		(parts["ember_core"] as Node3D).visible = false
 
 
 func _puff_part(root: Node3D, mode: int, segs: int = 20) -> MeshInstance3D:
@@ -933,7 +1082,8 @@ func _make_air_boom(f: Dictionary) -> void:
 	var flash := _puff_part(root, 2, 24)
 	(flash.material_override as ShaderMaterial).render_priority = 2
 	f["mesh"] = root
-	f["air"] = {"puffs": puffs, "sparks": sparks, "embers": embers, "shell": shell, "flash": flash}
+	f["air"] = {"puffs": puffs, "sparks": sparks, "embers": embers, "shell": shell, "flash": flash,
+		"halo": _halo_part(root), "halo_flash": _halo_part(root)}
 	_update_air_boom(f)
 
 
@@ -965,6 +1115,9 @@ func _update_air_boom(f: Dictionary) -> void:
 		var q: float = p["q"]
 		var pr: float = R * float(p["rs"]) * (0.3 + 0.8 * e) * (1.0 - 0.8 * smoothstep(0.45, 0.95, k + 0.15 * q))
 		_set_part(p["node"], (p["dir"] as Vector3) * R * q * (0.45 + grow), pr, _fire(k * 1.35 + 0.3 * q - 0.08, false), fade)
+	# Brilho em volta e clarão inicial.
+	_set_halo(air["halo"], Vector3.ZERO, R * (1.8 + 0.6 * k), _fire(0.35, false), 1.0 * (1.0 - k), 1.6)
+	_set_halo(air["halo_flash"], Vector3.ZERO, R * (1.0 + 0.8 * minf(k / 0.2, 1.0)), Color(1, 1, 0.9), 1.6 * maxf(1.0 - k / 0.2, 0.0), 1.8)
 	# Onda de choque: casca esférica que se expande.
 	var kr := k / 0.4
 	_set_part(air["shell"], Vector3.ZERO, R * (0.8 + 2.2 * (1.0 - pow(1.0 - minf(kr, 1.0), 2.0))), Color(1, 0.97, 0.88), 0.85 * (1.0 - kr))
@@ -1168,7 +1321,7 @@ func _rebuild_dynamic() -> void:
 			route.append(w3(from.lerp(ship.end_uw, float(k) / 12.0), 0.015))
 		_ribbon(_dyn_mesh, route, 0.02, Color(oc.r, oc.g, oc.b, 0.7), Color(oc.r, oc.g, oc.b, 0.25), true)
 		any = true
-	# Rastros: faixa na cor da arma com miolo claro, afinando para trás (abaixo do projétil).
+	# Rastros: tubo 3D na cor da arma com miolo claro, afinando para trás.
 	for id in _trails:
 		var trail: PackedVector2Array = _trails[id]
 		if trail.size() < 2:
@@ -1185,8 +1338,8 @@ func _rebuild_dynamic() -> void:
 			pts = pts.slice(pts.size() - n_keep)
 			col = Color(1.0, 0.55, 0.18)
 			w *= 0.9
-		_ribbon_taper(_dyn_mesh, pts, w, Color(col.r, col.g, col.b, 0.0), Color(col.r, col.g, col.b, 0.8))
-		_ribbon_taper(_dyn_mesh, pts, w * 0.35, Color(1, 1, 1, 0.0), Color(1, 0.97, 0.75, 0.9))
+		_tube_taper(_dyn_mesh, pts, w, Color(col.r, col.g, col.b, 0.0), Color(col.r, col.g, col.b, 0.55))
+		_tube_taper(_dyn_mesh, pts, w * 0.35, Color(1, 1, 1, 0.0), Color(1, 0.97, 0.75, 0.9))
 		any = true
 	# Prévia de mira
 	if preview != null and aim_enabled and preview.points.size() >= 2:
@@ -1320,13 +1473,16 @@ func _draw_overlay() -> void:
 
 
 # ---------------------------------------------------------------- Efeitos
-# Projéteis são modelos 3D pequenos (uma silhueta por família de arma), com luz em bandas e sem
-# contorno. Rastros vão no mesh dinâmico, por baixo deles. Explosões são desenhadas em 2D
-# sobre a vista de cima, com volume (sombra e brilho em cada bolha) e bordas suavizadas.
+# Projéteis são modelos 3D pequenos (uma silhueta por família de arma), com luz em bandas, sem
+# contorno e com halo 3D de brilho. Rastros são tubos 3D no mesh dinâmico. Explosões são 3D
+# (esferas, halos, faíscas e estilhaços); no overlay 2D ficam só números, risco de lente e os
+# extras desenhados por arma.
 
 const PROJ_SHADER := preload("res://shaders/projectile_toon.gdshader")
 const BOOM_SHADER := preload("res://shaders/boom_sphere.gdshader")
 const PUFF_SHADER := preload("res://shaders/fire_puff.gdshader")
+const HALO_SHADER := preload("res://shaders/glow_halo.gdshader")
+const HALO_DEPTH_SHADER := preload("res://shaders/glow_halo_depth.gdshader")
 
 
 func _px_per_unit() -> float:
@@ -1475,6 +1631,12 @@ func _make_projectile(wid: StringName) -> Node3D:
 			_ppart(root, _cyl(0.3 * u, 0.0, 2.6 * u), Color(0.97, 0.98, 1.0), 0.0, 1.3 * u)
 			_ppart(root, _cyl(0.3 * u, 0.3 * u, 0.8 * u), col.darkened(0.3), 0.0, -0.4 * u)
 			_ppart(root, _sph(0.26 * u), Color(0.8, 0.95, 1.0), 1.0, -0.85 * u, 0, "flame")
+	# Projéteis de energia ganham um halo 3D de brilho (os de metal não brilham).
+	if kind in ["bolt", "plasma", "emp", "torpedo"]:
+		var halo := _halo_part(root)
+		halo.name = "halo"
+		(halo.material_override as ShaderMaterial).shader = HALO_DEPTH_SHADER
+		_set_halo(halo, Vector3.ZERO, u * 1.9, col.lerp(Color(1, 1, 1), 0.15), 0.6, 2.4)
 	return root
 
 
@@ -1498,17 +1660,6 @@ func _draw_fx() -> void:
 		_draw_boom(f, ppu)
 
 
-## Bolha com volume: sombra deslocada, corpo e brilho, sem contorno.
-func _puff(c: Vector2, r: float, col: Color, a: float) -> void:
-	if a <= 0.01 or r < 0.5:
-		return
-	var sh := col.darkened(0.32)
-	_overlay.draw_circle(c + Vector2(r, r) * 0.16, r, Color(sh.r, sh.g, sh.b, a), true, -1.0, true)
-	_overlay.draw_circle(c, r * 0.94, Color(col.r, col.g, col.b, a), true, -1.0, true)
-	var hl := col.lightened(0.4)
-	_overlay.draw_circle(c - Vector2(r, r) * 0.26, r * 0.5, Color(hl.r, hl.g, hl.b, a * 0.9), true, -1.0, true)
-
-
 ## Brilho difuso: discos concêntricos de alfa baixo (degradê radial).
 func _glow(c: Vector2, r: float, col: Color, a: float) -> void:
 	for j in 6:
@@ -1530,7 +1681,7 @@ func _fire(t: float, intercept: bool) -> Color:
 	return (ramp[i] as Color).lerp(ramp[i + 1], x - float(i))
 
 
-## Explosão no ar, parte 2D: só o brilho difuso e o número de dano (o resto é 3D).
+## Explosão no ar, parte 2D: só o número de dano (o resto é 3D).
 func _draw_boom(f: Dictionary, ppu: float) -> void:
 	if f.get("surface", false):
 		_draw_surface_boom(f, ppu)
@@ -1545,13 +1696,7 @@ func _draw_boom(f: Dictionary, ppu: float) -> void:
 	var dmg := int(f["damage"])
 	var R := ppu * _air_r3(f)
 	var is_icp: bool = f["kind"] == "intercept"
-	# Brilho difuso em volta.
-	_glow(c, R * (1.8 + 0.6 * k), _fire(0.35, false), 0.9 * (1.0 - k))
-	# Clarão inicial.
-	if k < 0.2:
-		var kf := k / 0.2
-		_glow(c, R * (1.0 + 0.8 * kf), Color(1, 1, 0.9), 1.6 * (1.0 - kf))
-	# Bola de fogo, onda de choque, faíscas e brasas são 3D (_make_air_boom).
+	# Bola de fogo, brilho, onda de choque, faíscas e brasas são 3D (_make_air_boom).
 	# Texto saltando, com sombra (sem contorno).
 	var bounce := -30.0 - 50.0 * k + 12.0 * absf(sin(k * 9.0)) * (1.0 - k)
 	var sp := c + Vector2(0, bounce - R * 0.4)
@@ -1577,20 +1722,13 @@ func _draw_surface_boom(f: Dictionary, ppu: float) -> void:
 		return
 	var sd: float = f["seed"]
 	var dmg := int(f["damage"])
-	var dust: Color = f["dust"]
 	var nuw: Vector2 = f["normal"]
 	var n := (camera.unproject_position(w3(f["pos"] + nuw * 10.0)) - c).normalized()
-	var bright: float = pf["bright"]
 	var extra: String = pf["extra"]
 	var R := ppu * _boom_r3(f)
-	# A esfera de explosão é 3D (_make_boom_sphere); aqui ficam o brilho, a luz e os estilhaços.
-	var open := 1.0 - pow(1.0 - minf(k / 0.1, 1.0), 3.0)
+	# Esfera, brilho, coluna de luz, estilhaços e brasa são 3D (_make_boom_sphere). Aqui ficam os
+	# extras por arma, o risco de lente e o número de dano.
 	var bloom: Color = pf["bloom"]
-	_glow(c, R * (2.0 + 0.6 * k) * (0.8 + 0.25 * bright), bloom, 0.75 * bright * pow(1.0 - k, 2.0))
-	if extra == "energy":
-		# Armas energéticas: halo largo e intenso, clarão branco no centro.
-		_glow(c, R * 5.5, bloom, 0.55 * bright * pow(1.0 - k, 1.5))
-		_glow(c, R * 2.2, Color(1, 1, 1), 0.6 * bright * pow(1.0 - minf(k / 0.5, 1.0), 2.0))
 	match extra:
 		"quake", "quake_ring":
 			_fx_quake(c, R, k, sd, extra == "quake")
@@ -1598,17 +1736,11 @@ func _draw_surface_boom(f: Dictionary, ppu: float) -> void:
 			_fx_emp(c, R, k, sd)
 		"implode":
 			_fx_implode(c, R, k, sd)
-	# Coluna de luz para fora da superfície e risco de lente.
+	# Risco de lente e estrela de quatro pontas: efeitos da lente da câmera, por isso em 2D.
+	# (A coluna de luz, o brilho, os estilhaços e a brasa são 3D: _update_surface_parts.)
 	var beam: float = pf["beam"]
 	if k < 0.4 and beam > 0.0:
 		var kb := k / 0.4
-		var tipd := R * (1.1 + 2.4 * open) * beam
-		var w0 := R * 0.34 * (1.0 - kb) * (0.6 + 0.4 * minf(beam, 1.5))
-		for j in 3:
-			var wj := w0 * (1.0 - 0.3 * float(j))
-			var cj: Color = [bloom.lerp(Color(1, 1, 1), 0.2), bloom.lerp(Color(1, 1, 1), 0.65), Color(1, 1, 1)][j]
-			var aj: float = [0.35, 0.7, 0.95][j] * (1.0 - kb)
-			_overlay.draw_line(c, c + n * tipd * (1.0 - 0.15 * float(j)), Color(cj.r, cj.g, cj.b, aj), maxf(wj, 1.0), true)
 		var flare := R * 3.6 * (1.0 - 0.5 * kb) * float(pf["flare"])
 		var tang := n.orthogonal()
 		_overlay.draw_line(c - tang * flare, c + tang * flare, Color(1, 1, 1, 0.8 * (1.0 - kb)), 2.0 * (1.0 - kb) + 0.8, true)
@@ -1621,32 +1753,6 @@ func _draw_surface_boom(f: Dictionary, ppu: float) -> void:
 			_overlay.draw_line(c - n * flare * 0.9, c + n * flare * 0.9, Color(1, 1, 1, 0.6 * (1.0 - kb)), 1.5, true)
 	if extra == "pierce":
 		_fx_pierce(c, n, R, k, pf)
-	# Estilhaços e respingos.
-	var n_ej: int = pf["ejecta"]
-	if k < 0.85 and n_ej > 0:
-		var ke := k / 0.85
-		var ee := 1.0 - pow(1.0 - ke, 2.4)
-		var ae := 1.0 - smoothstep(0.6, 1.0, ke)
-		var base_ang := n.angle()
-		var hotc: Color = pf["hot"]
-		for i in n_ej:
-			var spread := (_h(sd + float(i) * 2.7) - 0.5) * 2.6
-			var dirv := Vector2.from_angle(base_ang + spread)
-			var spd := 0.6 + 0.9 * _h(sd + float(i) * 8.3)
-			var head := c + dirv * R * (0.5 + 3.2 * spd * ee)
-			var tail := head - dirv * R * (0.25 + 0.6 * spd) * (1.0 - 0.6 * ke)
-			var sz := maxf(R * (0.035 + 0.05 * _h(sd + float(i) * 1.9)) * (1.0 - 0.4 * ke), 1.0)
-			var hot := clampf(1.0 - ke * (3.0 if extra != "energy" else 1.6), 0.0, 1.0)
-			var cc := dust.darkened(0.25).lerp(hotc, hot)
-			var side := dirv.orthogonal() * sz
-			_overlay.draw_colored_polygon(PackedVector2Array([head + side, tail, head - side]), Color(cc.r, cc.g, cc.b, ae * 0.85))
-			_overlay.draw_circle(head, sz, Color(cc.r, cc.g, cc.b, ae), true, -1.0, true)
-	# Cratera em brasa.
-	if k > 0.45:
-		var kc := (k - 0.45) / 0.55
-		var ember := Color(1.0, 0.5, 0.15) if extra != "implode" and extra != "emp" else bloom
-		_glow(c, R * 0.9, ember, 1.2 * (1.0 - kc))
-		_overlay.draw_circle(c, R * 0.22 * (1.0 - 0.5 * kc), Color(ember.lightened(0.5).r, ember.lightened(0.5).g, ember.lightened(0.5).b, 1.0 - kc), true, -1.0, true)
 	if dmg > 0:
 		var bounce := -34.0 - 50.0 * k + 12.0 * absf(sin(k * 9.0)) * (1.0 - k)
 		var ta := clampf((1.0 - k) * 1.6, 0.0, 1.0)
