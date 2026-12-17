@@ -802,6 +802,35 @@ Há duas variações de explosão:
 
 A captura `tests/tools/screenshot_fx.gd` gera `fx.png` (armas e explosões no ar) e `fx_s0..5.png` (as fases da explosão de superfície).
 
+### Explosão por arma
+
+![Explosões de superfície por arma, no auge](img/explosoes_por_arma.png)
+![As mesmas explosões na metade da duração](img/explosoes_por_arma_fim.png)
+
+A esfera de impacto foi reduzida para cerca de metade do tamanho anterior, para o planeta continuar visível. O raio vem do dano e é multiplicado pela escala de cada arma.
+
+Cada arma tem um perfil (`_boom_profile`) com escala, cores da esfera e da franja, brilho, poeira, estilhaços, coluna de luz e efeito especial:
+
+| Arma | Explosão |
+|---|---|
+| Canhão cinético | Pequena, em tons de fogo |
+| Canhão pesado | Maior, com mais poeira e estilhaços |
+| Fragmentação | Cacho de 6 explosões pequenas em sequência pela superfície |
+| Morteiro orbital | **Imensa** (1,9×), com muita poeira e anéis de tremor |
+| Míssil guiado e foguete | Fogo laranja |
+| Míssil perfurante | Fogo laranja e lança de luz para dentro do planeta |
+| Enxame de micromísseis | **Cacho de 5 explosões pequenas** em sequência |
+| Torpedo gravitacional | **Implosão violeta**: anéis que se fecham, braços em espiral e núcleo escuro no fim |
+| Laser e lança de partículas | **Brilho energético** (2,4×): halo largo, clarão branco e estrela de quatro pontas, em ciano ou verde |
+| Plasma | Esfera rosa-alaranjada muito brilhante, com respingos derretidos |
+| EMP | Anéis elétricos em sequência e raios em zigue-zague tremulando, sem poeira |
+| Carga sísmica | Rachaduras incandescentes em zigue-zague, tremores em anéis e muita poeira |
+| Perfurador de núcleo | Lança de luz vermelha até o núcleo e coluna longa |
+
+A explosão no ar (interceptação) também respeita a escala e o cacho da arma.
+
+A captura `tests/tools/screenshot_fx.gd` gera `fx_w00..14.png`, um quadro por arma.
+
 
 ## 11. Pendências conhecidas
 

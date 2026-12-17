@@ -671,36 +671,109 @@ func show_frame(a: Dictionary, b: Dictionary, t: float) -> void:
 			_trails.erase(id)
 
 
+## Perfil visual da explosão por arma: tamanho, cores da esfera, brilho, poeira, estilhaços,
+## coluna de luz, cachos de explosões menores e um efeito especial ("extra").
+func _boom_profile(wid: StringName) -> Dictionary:
+	var w := String(wid)
+	var p := {"scale": 1.0, "body": Color(0.72, 0.88, 1.0), "mid": Color(0.93, 0.97, 1.0), "core": Color(1, 1, 1),
+		"fr_out": Color(1.0, 0.25, 0.35), "fr_in": Color(0.35, 0.95, 1.0), "bloom": Color(0.75, 0.9, 1.0),
+		"bright": 1.0, "dust": 1.0, "ejecta": 16, "beam": 1.0, "flare": 1.0, "cluster": 1, "extra": "",
+		"hot": Color(1.0, 0.8, 0.35)}
+	var fire := {"body": Color(1.0, 0.8, 0.5), "mid": Color(1.0, 0.95, 0.82), "fr_out": Color(1.0, 0.38, 0.15),
+		"fr_in": Color(1.0, 0.9, 0.45), "bloom": Color(1.0, 0.75, 0.45)}
+	match _proj_kind(w):
+		"shell":
+			p.merge(fire, true)
+			if w.contains("heavy"):
+				p.merge({"scale": 1.25, "ejecta": 22, "dust": 1.4, "beam": 0.9}, true)
+			else:
+				p.merge({"scale": 0.75, "ejecta": 12, "beam": 0.6, "flare": 0.5}, true)
+		"frag":
+			p.merge(fire, true)
+			p.merge({"scale": 0.42, "cluster": 6, "dust": 0.5, "ejecta": 7, "beam": 0.3, "flare": 0.3}, true)
+		"mortar":
+			p.merge(fire, true)
+			p.merge({"scale": 1.9, "dust": 2.2, "ejecta": 34, "beam": 1.1, "extra": "quake_ring"}, true)
+		"missile":
+			p.merge({"scale": 0.95, "body": Color(1.0, 0.72, 0.38), "mid": Color(1.0, 0.92, 0.66), "fr_out": Color(1.0, 0.28, 0.12),
+				"fr_in": Color(1.0, 0.85, 0.3), "bloom": Color(1.0, 0.65, 0.3), "ejecta": 18}, true)
+			if w.contains("piercing"):
+				p.merge({"extra": "pierce", "beam": 1.6, "fr_out": Color(1.0, 0.2, 0.55)}, true)
+		"swarm":
+			p.merge({"scale": 0.36, "body": Color(1.0, 0.72, 0.38), "mid": Color(1.0, 0.92, 0.66), "fr_out": Color(1.0, 0.35, 0.6),
+				"fr_in": Color(1.0, 0.85, 0.3), "bloom": Color(1.0, 0.65, 0.45), "cluster": 5, "dust": 0.35, "ejecta": 5,
+				"beam": 0.25, "flare": 0.25}, true)
+		"torpedo":
+			p.merge({"scale": 1.25, "body": Color(0.5, 0.32, 0.95), "mid": Color(0.78, 0.62, 1.0), "core": Color(1.0, 0.95, 1.0),
+				"fr_out": Color(1.0, 0.3, 0.85), "fr_in": Color(0.5, 0.9, 1.0), "bloom": Color(0.6, 0.4, 1.0),
+				"bright": 1.2, "dust": 0.8, "extra": "implode", "hot": Color(0.85, 0.6, 1.0)}, true)
+		"bolt":
+			var c := Color(0.75, 1.0, 0.5) if w.contains("lance") else Color(0.45, 1.0, 1.0)
+			p.merge({"scale": 0.7, "body": c, "mid": c.lerp(Color(1, 1, 1), 0.7), "fr_out": c.darkened(0.2), "fr_in": Color(1, 1, 1),
+				"bloom": c, "bright": 2.4, "flare": 2.4, "beam": 1.8, "dust": 0.3, "ejecta": 10, "extra": "energy", "hot": c.lightened(0.4)}, true)
+		"plasma":
+			p.merge({"scale": 1.0, "body": Color(1.0, 0.5, 0.3), "mid": Color(1.0, 0.82, 0.62), "fr_out": Color(1.0, 0.2, 0.55),
+				"fr_in": Color(1.0, 0.92, 0.4), "bloom": Color(1.0, 0.45, 0.25), "bright": 1.8, "dust": 0.6, "ejecta": 24,
+				"extra": "energy", "hot": Color(1.0, 0.6, 0.25)}, true)
+		"emp":
+			p.merge({"scale": 0.7, "body": Color(0.5, 0.72, 1.0), "mid": Color(0.85, 0.93, 1.0), "fr_out": Color(0.6, 0.4, 1.0),
+				"fr_in": Color(0.6, 1.0, 1.0), "bloom": Color(0.45, 0.7, 1.0), "bright": 1.5, "dust": 0.0, "ejecta": 0,
+				"beam": 0.4, "extra": "emp"}, true)
+		"drill":
+			p.merge(fire, true)
+			p.merge({"scale": 0.6, "dust": 2.4, "ejecta": 28, "beam": 0.3, "flare": 0.4, "extra": "quake"}, true)
+		"spike":
+			p.merge({"scale": 0.6, "body": Color(1.0, 0.62, 0.55), "mid": Color(1.0, 0.9, 0.88), "fr_out": Color(1.0, 0.15, 0.2),
+				"fr_in": Color(1.0, 0.85, 0.5), "bloom": Color(1.0, 0.4, 0.35), "beam": 2.4, "dust": 0.7, "extra": "pierce"}, true)
+	return p
+
+
 ## Impacto na tela. Com `body_id` de um corpo atingido, vira explosão de superfície (esfera de
 ## explosão, anel de poeira e estilhaços para fora da superfície); sem corpo, ou interceptação,
-## é a explosão no ar (bola de fogo).
-func add_flash(pos: Vector2, damage: int, kind: String = "impact", body_id: StringName = &"") -> void:
-	var raw := pos
-	pos = _vis(pos)
-	var f := {"age": 0.0, "pos": pos, "damage": damage, "kind": kind,
-		"seed": float(absi(hash(pos)) % 1000) * 0.0137, "dur": BOOM_TIME}
+## é a explosão no ar (bola de fogo). O visual segue o perfil da arma (`projectile_id`).
+func add_flash(pos: Vector2, damage: int, kind: String = "impact", body_id: StringName = &"", projectile_id: StringName = &"") -> void:
+	var prof := _boom_profile(playback_weapons.get(projectile_id, &""))
+	var n_cluster: int = prof["cluster"]
+	var surf := {}
 	if kind != "intercept" and String(body_id) != "":
-		var center := Vector2.INF
-		var dust := Color(0.62, 0.55, 0.5)
-		var st := session.state
-		var pl := st.get_planet(body_id)
-		if pl != null and _body_pos.has(body_id):
-			center = _body_pos[body_id]
-			var look := VoxelPlanet.palette(session.catalog.planet(pl.definition_id), hash("%s:%d" % [pl.entity_id, st.root_seed]))
-			dust = (look["land_b"] as Color).lerp(Color(0.7, 0.66, 0.66), 0.18)
-		elif st.get_minor_body(body_id) != null and _body_pos.has(body_id):
-			center = draw_pos(body_id)
-			dust = session.catalog.minor_body(st.get_minor_body(body_id).definition_id).base_color.lerp(Color(0.7, 0.66, 0.66), 0.35)
-		elif body_id == st.star.entity_id:
-			center = st.star.position_uw
-			dust = Color(1.0, 0.75, 0.35)
+		surf = _surface_of(body_id)
+	var center: Vector2 = surf.get("center", Vector2.INF)
+	var base_seed := float(absi(hash(pos)) % 1000) * 0.0137
+	for i in n_cluster:
+		var p := pos
+		var delay := 0.0
+		if i > 0:
+			# Cacho: explosões menores espalhadas em volta do ponto, em sequência.
+			var spread := 34.0 * float(prof["scale"]) * 2.4
+			var jit := Vector2(_h(base_seed + float(i) * 3.7) - 0.5, _h(base_seed + float(i) * 5.1) - 0.5) * 2.0 * spread
+			p = pos + jit
+			if center != Vector2.INF:
+				var r_now := (pos - center).length()
+				p = center + (p - center).normalized() * r_now   # continua na superfície
+			delay = 0.06 * float(i) + 0.05 * _h(base_seed + float(i))
+		var f := {"age": -delay, "pos": _vis(p), "damage": damage if i == 0 else 0, "kind": kind,
+			"seed": base_seed + float(i) * 1.37, "dur": BOOM_TIME * (0.7 + 0.3 * minf(float(prof["scale"]), 1.6)), "prof": prof}
 		if center != Vector2.INF:
-			var nrm := raw - center
+			var nrm := p - center
 			f["surface"] = true
 			f["normal"] = nrm.normalized() if nrm.length() > 0.001 else Vector2.RIGHT
-			f["dust"] = dust
-			f["dur"] = SURF_TIME
-	_flashes.append(f)
+			f["dust"] = surf["dust"]
+			f["dur"] = SURF_TIME * clampf(0.6 + 0.35 * float(prof["scale"]), 0.6, 1.4)
+		_flashes.append(f)
+
+
+func _surface_of(body_id: StringName) -> Dictionary:
+	var st := session.state
+	var pl := st.get_planet(body_id)
+	if pl != null and _body_pos.has(body_id):
+		var look := VoxelPlanet.palette(session.catalog.planet(pl.definition_id), hash("%s:%d" % [pl.entity_id, st.root_seed]))
+		return {"center": _body_pos[body_id], "dust": (look["land_b"] as Color).lerp(Color(0.7, 0.66, 0.66), 0.18)}
+	var mb := st.get_minor_body(body_id)
+	if mb != null and _body_pos.has(body_id):
+		return {"center": draw_pos(body_id), "dust": session.catalog.minor_body(mb.definition_id).base_color.lerp(Color(0.7, 0.66, 0.66), 0.3)}
+	if body_id == st.star.entity_id:
+		return {"center": st.star.position_uw, "dust": Color(1.0, 0.75, 0.35)}
+	return {}
 
 
 # ---------------------------------------------------------------- Quadro
@@ -1216,11 +1289,14 @@ func _draw_boom(f: Dictionary, ppu: float) -> void:
 	if camera.is_position_behind(p3):
 		return
 	var c := camera.unproject_position(p3)
-	var k := float(f["age"]) / BOOM_TIME
+	var k := float(f["age"]) / float(f.get("dur", BOOM_TIME))
+	if k < 0.0:
+		return
 	var sd: float = f["seed"]
 	var intercept: bool = f["kind"] == "intercept"
 	var dmg := int(f["damage"])
-	var R := ppu * (0.3 if intercept else clampf(0.24 + float(dmg) * 0.007, 0.24, 0.62))
+	var pscale := float((f.get("prof", {}) as Dictionary).get("scale", 1.0))
+	var R := ppu * (0.22 if intercept else clampf(0.16 + float(dmg) * 0.005, 0.16, 0.45)) * clampf(pscale, 0.4, 1.8)
 	intercept = false  # explosão no ar usa sempre a paleta de fogo; só o rótulo muda
 	var is_icp: bool = f["kind"] == "intercept"
 	var fade := 1.0 - smoothstep(0.72, 1.0, k)
@@ -1284,101 +1360,218 @@ func _draw_boom(f: Dictionary, ppu: float) -> void:
 		_shadow_text(sp, "-%d" % dmg, 28 + mini(dmg / 4, 14), Color(1.0, 0.88, 0.3, ta), ta)
 
 
-## Impacto em superfície (estilo anime): esfera de explosão branca com franja cromática e brilho,
-## coluna de luz saindo da superfície, anel de poeira com volume na base, onda de choque,
-## estilhaços e respingos lançados para fora da superfície e, no fim, a cratera em brasa.
+## Impacto em superfície (estilo anime), conforme o perfil da arma: esfera de explosão com franja
+## cromática e brilho, coluna de luz saindo da superfície, anel de poeira com volume na base, onda
+## de choque, estilhaços em leque para fora e cratera em brasa. Extras por arma: implosão
+## gravitacional, anéis e raios do EMP, rachaduras sísmicas, perfuração até o núcleo, energia.
 func _draw_surface_boom(f: Dictionary, ppu: float) -> void:
 	var p3 := w3(f["pos"])
 	if camera.is_position_behind(p3):
 		return
+	var pf: Dictionary = f["prof"]
 	var c := camera.unproject_position(p3)
-	var k := float(f["age"]) / SURF_TIME
+	var k := float(f["age"]) / float(f["dur"])
+	if k < 0.0:
+		return
 	var sd: float = f["seed"]
 	var dmg := int(f["damage"])
 	var dust: Color = f["dust"]
 	var nuw: Vector2 = f["normal"]
 	var n := (camera.unproject_position(w3(f["pos"] + nuw * 10.0)) - c).normalized()
-	var R := ppu * clampf(0.26 + float(dmg) * 0.008, 0.26, 0.7)
-	# Raio da esfera: abre rápido, segura pulsando e colapsa.
+	var scl: float = pf["scale"]
+	var bright: float = pf["bright"]
+	var extra: String = pf["extra"]
+	var R := ppu * clampf(0.12 + float(dmg) * 0.0032, 0.12, 0.34) * scl
+	if dmg == 0:
+		R = ppu * 0.15 * scl
+	# Raio da esfera: abre rápido, segura pulsando e colapsa (na implosão, fecha antes de abrir).
 	var open := 1.0 - pow(1.0 - minf(k / 0.1, 1.0), 3.0)
 	var hold := 1.0 + 0.1 * clampf((k - 0.1) / 0.32, 0.0, 1.0) + 0.025 * sin(k * 70.0)
 	var collapse := 1.0 - smoothstep(0.42, 0.58, k)
-	var rs := R * 1.15 * open * hold * collapse
-	var bright := 1.0 - smoothstep(0.3, 0.6, k)
-	# Brilho difuso (bloom) em volta.
-	_glow(c, R * (2.6 + 0.6 * k), Color(0.75, 0.9, 1.0), 1.3 * pow(1.0 - k, 2.0))
+	var rs := R * 1.1 * open * hold * collapse
+	var bk := 1.0 - smoothstep(0.3, 0.6, k)
+	var bloom: Color = pf["bloom"]
+	_glow(c, R * (2.0 + 0.6 * k) * (0.8 + 0.25 * bright), bloom, 0.75 * bright * pow(1.0 - k, 2.0))
+	if extra == "energy":
+		# Armas energéticas: halo largo e intenso, clarão branco no centro.
+		_glow(c, R * 5.5, bloom, 0.55 * bright * pow(1.0 - k, 1.5))
+		_glow(c, R * 2.2, Color(1, 1, 1), 0.6 * bright * pow(1.0 - minf(k / 0.5, 1.0), 2.0))
 	# Onda de choque rasante.
 	if k < 0.35:
 		var kr := k / 0.35
-		var rr := R * (1.2 + 2.6 * (1.0 - pow(1.0 - kr, 2.0)))
-		_overlay.draw_arc(c, rr, 0.0, TAU, 72, Color(0.9, 0.97, 1.0, 0.75 * (1.0 - kr)), 1.0 + 4.0 * (1.0 - kr), true)
-	# Anel de poeira na base: bolhas com volume que se espalham e assentam.
-	if k > 0.05:
+		var rr := R * (1.2 + 2.4 * (1.0 - pow(1.0 - kr, 2.0)))
+		_overlay.draw_arc(c, rr, 0.0, TAU, 72, Color(bloom.lightened(0.6).r, bloom.lightened(0.6).g, bloom.lightened(0.6).b, 0.7 * (1.0 - kr)), 1.0 + 3.5 * (1.0 - kr), true)
+	match extra:
+		"quake", "quake_ring":
+			_fx_quake(c, R, k, sd, extra == "quake")
+		"emp":
+			_fx_emp(c, R, k, sd)
+		"implode":
+			_fx_implode(c, R, k, sd)
+	# Anel de poeira na base.
+	var dust_amt: float = pf["dust"]
+	if k > 0.05 and dust_amt > 0.0:
 		var kd := (k - 0.05) / 0.95
 		var ed := 1.0 - pow(1.0 - minf(kd / 0.5, 1.0), 2.0)
-		var ad := 1.0 - smoothstep(0.6, 1.0, k)
-		var count := 11 + mini(dmg / 10, 6)
+		var ad := (1.0 - smoothstep(0.6, 1.0, k)) * clampf(dust_amt, 0.0, 1.0)
+		var count := int(float(9 + mini(dmg / 12, 6)) * maxf(dust_amt, 0.4))
 		for i in count:
 			var ang := sd * 3.0 + TAU * (float(i) + 0.4 * _h(sd + float(i))) / float(count)
 			var dirv := Vector2.from_angle(ang)
-			var side_w := 0.75 + 0.45 * maxf(dirv.dot(n), 0.0)   # mais poeira do lado de fora
-			var pc := c + dirv * R * (0.9 + 0.65 * ed * side_w + 0.12 * _h(sd + float(i) * 4.4))
-			var pr := R * (0.2 + 0.14 * _h(sd + float(i) * 6.1)) * (0.5 + 0.7 * ed)
-			var dc := dust.lerp(Color(1.0, 0.7, 0.4), clampf(0.5 - kd * 1.5, 0.0, 0.5))
-			_puff(pc, pr, dc, ad)
-	# Esfera de explosão: corpo branco-azulado com miolo branco e franja vermelha/ciano.
+			var side_w := 0.75 + 0.45 * maxf(dirv.dot(n), 0.0)
+			var pc := c + dirv * R * (0.9 + 0.65 * ed * side_w * (0.8 + 0.2 * dust_amt) + 0.12 * _h(sd + float(i) * 4.4))
+			var pr := R * (0.2 + 0.14 * _h(sd + float(i) * 6.1)) * (0.5 + 0.7 * ed) * (0.8 + 0.2 * minf(dust_amt, 2.0))
+			_puff(pc, pr, dust.lerp(pf["hot"], clampf(0.5 - kd * 1.5, 0.0, 0.5)), ad)
+	# Esfera de explosão.
 	if rs > 1.0:
-		_overlay.draw_circle(c, rs, Color(0.72, 0.88, 1.0, 0.95), true, -1.0, true)
-		_overlay.draw_circle(c, rs * 0.9, Color(0.93, 0.97, 1.0, 1.0), true, -1.0, true)
-		_overlay.draw_circle(c, rs * 0.62, Color(1, 1, 1, 1.0), true, -1.0, true)
-		_overlay.draw_arc(c, rs * 1.05, 0.0, TAU, 64, Color(1.0, 0.25, 0.35, 0.75 * bright + 0.2), 3.0, true)
-		_overlay.draw_arc(c, rs * 0.97, 0.0, TAU, 64, Color(0.35, 0.95, 1.0, 0.8 * bright + 0.2), 2.0, true)
-	# Coluna de luz para fora da superfície e risco de lente horizontal.
-	if k < 0.4:
+		var body: Color = pf["body"]
+		var mid: Color = pf["mid"]
+		var fo: Color = pf["fr_out"]
+		var fi: Color = pf["fr_in"]
+		_overlay.draw_circle(c, rs, Color(body.r, body.g, body.b, 0.95), true, -1.0, true)
+		_overlay.draw_circle(c, rs * 0.9, mid, true, -1.0, true)
+		_overlay.draw_circle(c, rs * (0.55 + 0.12 * minf(bright, 2.0)), pf["core"], true, -1.0, true)
+		_overlay.draw_arc(c, rs * 1.05, 0.0, TAU, 64, Color(fo.r, fo.g, fo.b, 0.75 * bk + 0.2), maxf(1.5, rs * 0.07), true)
+		_overlay.draw_arc(c, rs * 0.97, 0.0, TAU, 64, Color(fi.r, fi.g, fi.b, 0.8 * bk + 0.2), maxf(1.0, rs * 0.045), true)
+	# Coluna de luz para fora da superfície e risco de lente.
+	var beam: float = pf["beam"]
+	if k < 0.4 and beam > 0.0:
 		var kb := k / 0.4
-		var tipd := R * (1.1 + 2.4 * open)
-		var w0 := R * 0.34 * (1.0 - kb)
+		var tipd := R * (1.1 + 2.4 * open) * beam
+		var w0 := R * 0.34 * (1.0 - kb) * (0.6 + 0.4 * minf(beam, 1.5))
 		for j in 3:
 			var wj := w0 * (1.0 - 0.3 * float(j))
-			var cj: Color = [Color(0.5, 0.85, 1.0, 0.35), Color(0.85, 0.95, 1.0, 0.7), Color(1, 1, 1, 0.95)][j]
-			_overlay.draw_line(c, c + n * tipd * (1.0 - 0.15 * float(j)), Color(cj.r, cj.g, cj.b, cj.a * (1.0 - kb)), maxf(wj, 1.0), true)
-		var flare := R * 4.2 * (1.0 - 0.5 * kb)
+			var cj: Color = [bloom.lerp(Color(1, 1, 1), 0.2), bloom.lerp(Color(1, 1, 1), 0.65), Color(1, 1, 1)][j]
+			var aj: float = [0.35, 0.7, 0.95][j] * (1.0 - kb)
+			_overlay.draw_line(c, c + n * tipd * (1.0 - 0.15 * float(j)), Color(cj.r, cj.g, cj.b, aj), maxf(wj, 1.0), true)
+		var flare := R * 3.6 * (1.0 - 0.5 * kb) * float(pf["flare"])
 		var tang := n.orthogonal()
-		_overlay.draw_line(c - tang * flare, c + tang * flare, Color(1, 1, 1, 0.8 * (1.0 - kb)), 2.5 * (1.0 - kb) + 0.8, true)
-		_overlay.draw_line(c - tang * flare * 0.7 + n * 3.0, c + tang * flare * 0.7 + n * 3.0, Color(0.4, 0.9, 1.0, 0.5 * (1.0 - kb)), 1.5, true)
-	# Estilhaços e respingos: gotas alongadas lançadas num leque para fora da superfície.
-	if k < 0.85:
+		_overlay.draw_line(c - tang * flare, c + tang * flare, Color(1, 1, 1, 0.8 * (1.0 - kb)), 2.0 * (1.0 - kb) + 0.8, true)
+		if extra == "energy":
+			# Estrela de quatro pontas e segundo risco: brilho de arma energética.
+			var diag := (n + tang).normalized()
+			var diag2 := (n - tang).normalized()
+			for dv in [diag, diag2]:
+				_overlay.draw_line(c - dv * flare * 0.6, c + dv * flare * 0.6, Color(bloom.r, bloom.g, bloom.b, 0.7 * (1.0 - kb)), 1.5, true)
+			_overlay.draw_line(c - n * flare * 0.9, c + n * flare * 0.9, Color(1, 1, 1, 0.6 * (1.0 - kb)), 1.5, true)
+	if extra == "pierce":
+		_fx_pierce(c, n, R, k, pf)
+	# Estilhaços e respingos.
+	var n_ej: int = pf["ejecta"]
+	if k < 0.85 and n_ej > 0:
 		var ke := k / 0.85
 		var ee := 1.0 - pow(1.0 - ke, 2.4)
 		var ae := 1.0 - smoothstep(0.6, 1.0, ke)
 		var base_ang := n.angle()
-		for i in 18:
+		var hotc: Color = pf["hot"]
+		for i in n_ej:
 			var spread := (_h(sd + float(i) * 2.7) - 0.5) * 2.6
 			var dirv := Vector2.from_angle(base_ang + spread)
 			var spd := 0.6 + 0.9 * _h(sd + float(i) * 8.3)
-			var head := c + dirv * R * (0.5 + 3.4 * spd * ee)
+			var head := c + dirv * R * (0.5 + 3.2 * spd * ee)
 			var tail := head - dirv * R * (0.25 + 0.6 * spd) * (1.0 - 0.6 * ke)
-			var sz := R * (0.035 + 0.05 * _h(sd + float(i) * 1.9)) * (1.0 - 0.4 * ke)
-			var hot := clampf(1.0 - ke * 3.0, 0.0, 1.0)
-			var cc := dust.darkened(0.25).lerp(Color(1.0, 0.8, 0.35), hot)
+			var sz := maxf(R * (0.035 + 0.05 * _h(sd + float(i) * 1.9)) * (1.0 - 0.4 * ke), 1.0)
+			var hot := clampf(1.0 - ke * (3.0 if extra != "energy" else 1.6), 0.0, 1.0)
+			var cc := dust.darkened(0.25).lerp(hotc, hot)
 			var side := dirv.orthogonal() * sz
-			var drop := PackedVector2Array([head + side, tail, head - side])
-			_overlay.draw_colored_polygon(drop, Color(cc.r, cc.g, cc.b, ae * 0.85))
+			_overlay.draw_colored_polygon(PackedVector2Array([head + side, tail, head - side]), Color(cc.r, cc.g, cc.b, ae * 0.85))
 			_overlay.draw_circle(head, sz, Color(cc.r, cc.g, cc.b, ae), true, -1.0, true)
-			_overlay.draw_circle(head - side * 0.35, sz * 0.4, Color(1, 1, 1, ae * 0.45), true, -1.0, true)
-	# Cratera em brasa depois do colapso.
+	# Cratera em brasa.
 	if k > 0.45:
 		var kc := (k - 0.45) / 0.55
-		_glow(c, R * 0.9, Color(1.0, 0.5, 0.15), 1.4 * (1.0 - kc))
-		_overlay.draw_circle(c, R * 0.22 * (1.0 - 0.5 * kc), Color(1.0, 0.85, 0.45, 1.0 - kc), true, -1.0, true)
-		for i in 8:
-			var ang := sd * 5.0 + TAU * _h(sd + float(i) * 3.3)
-			var pc := c + Vector2.from_angle(ang) * R * (0.5 + 1.0 * _h(sd + float(i)) + 0.6 * kc)
-			_overlay.draw_circle(pc, 1.2 + 1.5 * (1.0 - kc), Color(1.0, 0.6, 0.2, 1.0 - kc), true, -1.0, true)
+		var ember := Color(1.0, 0.5, 0.15) if extra != "implode" and extra != "emp" else bloom
+		_glow(c, R * 0.9, ember, 1.2 * (1.0 - kc))
+		_overlay.draw_circle(c, R * 0.22 * (1.0 - 0.5 * kc), Color(ember.lightened(0.5).r, ember.lightened(0.5).g, ember.lightened(0.5).b, 1.0 - kc), true, -1.0, true)
 	if dmg > 0:
 		var bounce := -34.0 - 50.0 * k + 12.0 * absf(sin(k * 9.0)) * (1.0 - k)
 		var ta := clampf((1.0 - k) * 1.6, 0.0, 1.0)
 		_shadow_text(c + Vector2(0, bounce - R * 0.6), "-%d" % dmg, 28 + mini(dmg / 4, 14), Color(1.0, 0.88, 0.3, ta), ta)
+
+
+## Sísmica: rachaduras em zigue-zague que se abrem e brilham, e tremores em anéis repetidos.
+## `cracks` falso (morteiro): só os anéis de tremor, sem rachaduras.
+func _fx_quake(c: Vector2, R: float, k: float, sd: float, cracks: bool) -> void:
+	for j in 3:
+		var kq := (k - 0.12 * float(j)) / 0.5
+		if kq <= 0.0 or kq >= 1.0:
+			continue
+		_overlay.draw_arc(c, R * (1.0 + 3.0 * kq), 0.0, TAU, 72, Color(1.0, 0.85, 0.6, 0.55 * (1.0 - kq)), 2.0 + 3.0 * (1.0 - kq), true)
+	if not cracks:
+		return
+	var grow := minf(k / 0.35, 1.0)
+	var a := 1.0 - smoothstep(0.7, 1.0, k)
+	for i in 7:
+		var ang := sd * 2.0 + TAU * (float(i) + 0.3 * _h(sd + float(i))) / 7.0
+		var pts := PackedVector2Array([c])
+		var cur := c
+		var segs := 5
+		for s in segs:
+			var t := float(s + 1) / float(segs)
+			if t > grow:
+				break
+			var jit := (_h(sd + float(i * 7 + s)) - 0.5) * 0.9
+			cur = c + Vector2.from_angle(ang + jit * 0.4) * R * 3.4 * t + Vector2.from_angle(ang + PI * 0.5) * R * 0.2 * jit
+			pts.append(cur)
+		if pts.size() >= 2:
+			_overlay.draw_polyline(pts, Color(0.12, 0.08, 0.1, 0.85 * a), 4.0, true)
+			_overlay.draw_polyline(pts, Color(1.0, 0.6, 0.2, 0.95 * a), 2.0, true)
+
+
+## EMP: anéis elétricos em sequência e raios em zigue-zague tremulando.
+func _fx_emp(c: Vector2, R: float, k: float, sd: float) -> void:
+	for j in 4:
+		var ke := (k - 0.1 * float(j)) / 0.55
+		if ke <= 0.0 or ke >= 1.0:
+			continue
+		var rr := R * (1.0 + 3.4 * ke)
+		_overlay.draw_arc(c, rr, 0.0, TAU, 80, Color(0.55, 0.85, 1.0, 0.8 * (1.0 - ke)), 1.5 + 2.5 * (1.0 - ke), true)
+		_overlay.draw_arc(c, rr * 0.96, 0.0, TAU, 80, Color(1, 1, 1, 0.5 * (1.0 - ke)), 1.0, true)
+	if k < 0.7:
+		var a := 1.0 - k / 0.7
+		var tick := floorf(_time * 24.0)
+		for i in 6:
+			var ang := TAU * (float(i) + _h(sd + tick + float(i))) / 6.0
+			var pts := PackedVector2Array([c])
+			for s in 5:
+				var t := float(s + 1) / 5.0
+				var off := (_h(sd + tick * 1.3 + float(i * 11 + s)) - 0.5) * R * 0.7
+				pts.append(c + Vector2.from_angle(ang) * R * 2.6 * t + Vector2.from_angle(ang + PI * 0.5) * off)
+			_overlay.draw_polyline(pts, Color(0.5, 0.8, 1.0, 0.5 * a), 4.0, true)
+			_overlay.draw_polyline(pts, Color(1, 1, 1, 0.95 * a), 1.5, true)
+
+
+## Implosão gravitacional: anéis que se fecham para o centro, braços em espiral girando e um
+## núcleo escuro com borda brilhante no fim.
+func _fx_implode(c: Vector2, R: float, k: float, sd: float) -> void:
+	for j in 3:
+		var ki := (k + 0.12 * float(j)) / 0.4
+		if ki <= 0.0 or ki >= 1.0:
+			continue
+		var rr := R * (3.4 * (1.0 - ki) + 0.3)
+		_overlay.draw_arc(c, rr, 0.0, TAU, 72, Color(0.75, 0.55, 1.0, 0.75 * ki), 1.5 + 2.0 * ki, true)
+	var a := 1.0 - smoothstep(0.6, 1.0, k)
+	for i in 4:
+		var start := sd + TAU * float(i) / 4.0 + _time * 5.0
+		var rr := R * (2.2 - 1.2 * k)
+		_overlay.draw_arc(c, rr, start, start + 1.4, 24, Color(0.85, 0.65, 1.0, 0.8 * a), 2.5, true)
+		_overlay.draw_arc(c, rr * 0.7, start + 0.7, start + 1.8, 20, Color(1.0, 0.45, 0.9, 0.6 * a), 1.8, true)
+	if k > 0.5:
+		var kh := (k - 0.5) / 0.5
+		_overlay.draw_circle(c, R * 0.45 * (1.0 - kh), Color(0.08, 0.02, 0.14, 0.9 * (1.0 - kh)), true, -1.0, true)
+		_overlay.draw_arc(c, R * 0.45 * (1.0 - kh), 0.0, TAU, 48, Color(0.9, 0.7, 1.0, 1.0 - kh), 2.0, true)
+
+
+## Perfuração: lança de luz para dentro do planeta, rumo ao núcleo, com brilho vermelho.
+func _fx_pierce(c: Vector2, n: Vector2, R: float, k: float, pf: Dictionary) -> void:
+	if k > 0.65:
+		return
+	var kp := k / 0.65
+	var depth := R * 3.0 * minf(k / 0.15, 1.0)
+	var fo: Color = pf["fr_out"]
+	var w := R * 0.28 * (1.0 - kp)
+	_overlay.draw_line(c, c - n * depth, Color(fo.r, fo.g, fo.b, 0.6 * (1.0 - kp)), maxf(w * 1.8, 1.0), true)
+	_overlay.draw_line(c, c - n * depth, Color(1, 0.9, 0.85, 0.95 * (1.0 - kp)), maxf(w * 0.6, 1.0), true)
+	_glow(c - n * depth, R * 0.7, fo, 1.1 * (1.0 - kp))
 
 
 func _shadow_text(sp: Vector2, text: String, size: int, col: Color, a: float) -> void:

@@ -10,6 +10,12 @@ var _t0 := 0
 var _view: Node = null
 var _phase := 0
 const SURF_AGES := [0.04, 0.12, 0.3, 0.55, 0.8, 1.15]
+## Um quadro por arma, na fase em que a explosão está cheia (fração da duração).
+const WEAPONS := [&"weapon.kinetic_cannon", &"weapon.heavy_cannon", &"weapon.fragmentation_cannon", &"weapon.orbital_mortar",
+	&"weapon.guided_missile", &"weapon.piercing_missile", &"weapon.micro_missile_swarm", &"weapon.gravity_torpedo",
+	&"weapon.pulse_laser", &"weapon.particle_lance", &"weapon.plasma_cannon", &"weapon.emp_pulse", &"weapon.seismic_charge",
+	&"weapon.core_piercer", &"weapon.unguided_rocket"]
+var _impact_px := Vector2.ZERO
 
 
 func _initialize() -> void:
@@ -49,9 +55,12 @@ func _process(_delta: float) -> bool:
 				_stage = 4
 		4:
 			if _frames - _t0 == 3:
-				_save("fx_s%d" % _phase)
+				if _phase < SURF_AGES.size():
+					_save("fx_s%d" % _phase)
+				else:
+					_save_crop("fx_w%02d" % (_phase - SURF_AGES.size()))
 				_phase += 1
-				if _phase >= SURF_AGES.size():
+				if _phase >= SURF_AGES.size() + WEAPONS.size():
 					return true
 				_stage_surface()
 				_t0 = _frames
@@ -77,10 +86,30 @@ func _stage_surface() -> void:
 	_view.set("_dist", float(_view.get("_home_dist")) * 0.62)
 	_view.call("_update_camera")
 	var ang := -PI * 0.25
-	_view.call("add_flash", c + Vector2.from_angle(ang) * me.radius_uw, 40, "impact", me.entity_id)
-	var fl: Array = _view.get("_flashes")
-	fl[-1]["age"] = SURF_AGES[_phase]
-	fl[-1]["frozen"] = true
+	var wid: StringName = &"weapon.heavy_cannon"
+	var frac := -1.0
+	if _phase >= SURF_AGES.size():
+		wid = WEAPONS[_phase - SURF_AGES.size()]
+		frac = 0.26
+	(_view.get("playback_weapons") as Dictionary)[&"fx_test"] = wid
+	var dmg := int(session.catalog.weapon(wid).base_damage) if session.catalog.weapon(wid) != null else 40
+	var hit := c + Vector2.from_angle(ang) * me.radius_uw
+	_view.call("add_flash", hit, dmg, "impact", me.entity_id, &"fx_test")
+	for f in (_view.get("_flashes") as Array):
+		f["frozen"] = true
+		if frac >= 0.0:
+			f["age"] = float(f["age"]) + frac * float(f["dur"])
+		else:
+			f["age"] = float(f["age"]) + SURF_AGES[_phase]
+	_impact_px = (_view.get("camera") as Camera3D).unproject_position(_view.call("w3", _view.call("_vis", hit)))
+
+
+func _save_crop(name: String) -> void:
+	var img := root.get_viewport().get_texture().get_image()
+	var r := Rect2i(Vector2i(_impact_px) - Vector2i(170, 170), Vector2i(340, 340))
+	r = r.intersection(Rect2i(Vector2i.ZERO, img.get_size()))
+	img.get_region(r).save_png(_out.path_join(name + ".png"))
+	print("captura: ", name)
 
 
 func _stage_fx() -> void:
