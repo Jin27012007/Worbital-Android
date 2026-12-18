@@ -354,12 +354,13 @@ func _build_static() -> void:
 			amat.set_shader_parameter("strength", clampf(0.35 + 0.35 * pdef.atmosphere_pressure_atm, 0.35, 1.1))
 			atm.material_override = amat
 			root.add_child(atm)
+		var atm_node: Node3D = root.get_child(root.get_child_count() - 1) if pdef.atmosphere_pressure_atm > 0.0 else null
 		var structs := Node3D.new()
 		sphere.add_child(structs)
 		var craters := Node3D.new()
 		sphere.add_child(craters)
 		_planet_nodes[p.entity_id] = {"root": root, "sphere": sphere, "shield": shield, "shield_mat": shmat,
-			"structs": structs, "sig": "", "craters": craters, "crater_sig": ""}
+			"structs": structs, "sig": "", "craters": craters, "crater_sig": "", "atm": atm_node}
 
 	_build_rift()
 
@@ -1241,10 +1242,19 @@ func _update_air_boom(f: Dictionary) -> void:
 	var fade := 1.0 - smoothstep(0.82, 0.96, k)
 	var e := 1.0 - pow(1.0 - minf(k / 0.28, 1.0), 3.0)
 	var grow := e + 0.4 * maxf(k - 0.28, 0.0)
+	# Bolas de fogo planetárias ("calm"): encolhem e se dissolvem cedo e não chegam ao vermelho
+	# escuro, para não virarem balões grandes e opacos sobre os destroços.
+	var calm := bool(f.get("calm", false))
 	for p in air["puffs"]:
 		var q: float = p["q"]
-		var pr: float = R * float(p["rs"]) * (0.3 + 0.8 * e) * (1.0 - 0.8 * smoothstep(0.45, 0.95, k + 0.15 * q))
-		_set_part(p["node"], (p["dir"] as Vector3) * R * q * (0.45 + grow), pr, _fire(k * 1.35 + 0.3 * q - 0.08, false), fade)
+		var shrink := smoothstep(0.25, 0.7, k + 0.15 * q) if calm else smoothstep(0.45, 0.95, k + 0.15 * q)
+		var pr: float = R * float(p["rs"]) * (0.3 + 0.8 * e) * (1.0 - (0.95 if calm else 0.8) * shrink)
+		var heat_t := k * 1.35 + 0.3 * q - 0.08
+		var pa := fade
+		if calm:
+			heat_t = minf(heat_t, 0.5)
+			pa *= 1.0 - 0.7 * smoothstep(0.2, 0.6, k)
+		_set_part(p["node"], (p["dir"] as Vector3) * R * q * (0.45 + grow), pr, _fire(heat_t, false), pa)
 	# Brilho em volta e clarão inicial.
 	_set_halo(air["halo"], Vector3.ZERO, R * (1.8 + 0.6 * k), _fire(0.35, false), 1.0 * (1.0 - k), 1.6)
 	_set_halo(air["halo_flash"], Vector3.ZERO, R * (1.0 + 0.8 * minf(k / 0.2, 1.0)), Color(1, 1, 0.9), 1.6 * maxf(1.0 - k / 0.2, 0.0), 1.8)
@@ -1592,6 +1602,10 @@ func _draw_overlay() -> void:
 			continue
 		var sp := camera.unproject_position(c3)
 		var rad_px := maxf(MARKER_MIN_PX, camera.unproject_position(c3 + Vector3(p.radius_uw * PLANET_VIS_SCALE * S, 0, 0)).distance_to(sp) + 6.0)
+		# Planeta explodindo ou já em pedaços: sem anel por cima dos destroços.
+		var pn: Dictionary = _planet_nodes.get(p.entity_id, {})
+		if pn.has("frags") or pn.has("blast") or (p.combat.core <= 0 and not _shatter_pending.has(p.entity_id) and int(_crater_pending.get(p.entity_id, 0)) == 0):
+			continue
 		if p.is_neutral():
 			_overlay.draw_arc(sp, rad_px, 0.0, TAU, 40, Color(0.7, 0.72, 0.8, 0.45), 1.5, true)
 			continue
@@ -2275,7 +2289,7 @@ func _collision_flash(pos: Vector2, other_id: StringName, invader_id: StringName
 	for i in spec.size():
 		var jit := Vector2(_h(7.1 + float(i)) - 0.5, _h(3.3 + float(i)) - 0.5) * 24.0 * float(i)
 		var f := {"age": -float(spec[i][0]), "pos": mid + jit, "damage": 120, "kind": "impact", "seed": 3.1 + float(i) * 1.7,
-			"dur": BOOM_TIME * float(spec[i][2]), "prof": prof, "r3": rv * float(spec[i][1])}
+			"dur": BOOM_TIME * float(spec[i][2]), "prof": prof, "r3": rv * float(spec[i][1]), "calm": true}
 		_make_air_boom(f)
 		_flashes.append(f)
 
@@ -2443,6 +2457,9 @@ func _fracture(nodes: Dictionary, vp: VoxelPlanet, axis: Vector3) -> void:
 			"rate": rng.randf_range(1.5, 4.0), "age": 0.0})
 	vp.visible = false
 	(nodes["structs"] as Node3D).visible = false
+	# Sem planeta, sem atmosfera: a casca translúcida viraria um anel sobre os destroços.
+	if nodes.get("atm") != null:
+		(nodes["atm"] as Node3D).visible = false
 	nodes["frags"] = frags
 
 
@@ -2472,7 +2489,7 @@ func _detonate(pid: StringName, nodes: Dictionary, axis: Vector3 = Vector3.ZERO)
 	prof.merge({"scale": 1.8, "extra": "", "cluster": 1}, true)
 	var pos := _body_pos.get(pid, Vector2.ZERO) as Vector2
 	var f := {"age": 0.0, "pos": pos, "damage": 120, "kind": "impact", "seed": 5.3 + float(absi(hash(pid)) % 97) * 0.1,
-		"dur": BOOM_TIME * 1.8, "prof": prof, "r3": rv * 1.15}
+		"dur": BOOM_TIME * 1.8, "prof": prof, "r3": rv * 1.15, "calm": true}
 	_make_air_boom(f)
 	_flashes.append(f)
 

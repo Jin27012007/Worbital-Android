@@ -919,7 +919,7 @@ Quando o núcleo de um planeta chega a zero, ele não vira casca de repente: toc
 
 1. **Carga (0,6 s):** o golpe final abre a cratera e o planeta incha, treme e brilha cada vez mais. No choque da incursão, os planetas se achatam na direção do contato.
 2. **Detonação:** clarão branco, núcleo incandescente, onda de choque em anel no plano da órbita e uma casca esférica, todos em 3D, mais uma bola de fogo do tamanho do planeta.
-3. **Fragmentação:** a casca que sobra do voxel é cortada em até 18 blocos (cada triângulo vai para o bloco da direção mais próxima) com as texturas de crosta, manto e núcleo. Os blocos voam para fora girando, desaceleram e ficam à deriva no lugar do planeta, junto de uma chuva de até 420 destroços.
+3. **Fragmentação:** a casca que sobra do voxel é cortada em até 18 blocos (cada triângulo vai para o bloco da direção mais próxima) com as texturas de crosta, manto e núcleo. Os blocos voam para fora girando, desaceleram e ficam à deriva no lugar do planeta, junto de uma chuva de até 420 destroços. A atmosfera e o anel de dono do planeta somem na detonação, e as bolas de fogo planetárias ficam laranja, translúcidas e encolhem cedo, para não cobrirem os destroços.
 
 O golpe final é detectado no `add_flash` do impacto que zera o núcleo: a última cratera pendente de um planeta com núcleo 0. Até a detonação, `_blast_hold` segura o estado de destruído. Captura: `tests/tools/screenshot_blast.gd`.
 
