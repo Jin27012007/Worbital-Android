@@ -130,7 +130,7 @@ func test_explosive_damage_splashes_neighbors() -> void:
 	_rich(p)
 	p.combat.shield = 0
 	ScenarioBuilder.install_structure(s, catalog, session.scenario, p, catalog.structure(&"structure.basic_mine"), 1)
-	ScenarioBuilder.install_structure(s, catalog, session.scenario, p, catalog.structure(&"structure.basic_reactor"), 5)
+	ScenarioBuilder.install_structure(s, catalog, session.scenario, p, catalog.structure(&"structure.basic_reactor"), p.build_slots - 1)  # vizinho do slot 0 (a pizza dá a volta)
 	var res := CombatRules.resolve_planet_impact(catalog, s, p, 40, &"explosive", 0, 0, 0, 0)
 	check_eq((res["structures"] as Array).size(), 3, "explosivo atinge o slot e os dois vizinhos")
 

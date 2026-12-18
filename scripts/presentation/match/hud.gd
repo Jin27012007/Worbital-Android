@@ -2,6 +2,9 @@ extends Control
 ## HUD tático (apresentação). Emite intenções; o controlador converte em comandos.
 
 signal fire_requested
+## Botão MIRAR: liga/desliga o modo de mira (o disparo é um toque duplo na vista).
+signal aim_toggle_requested
+signal sector_selected(index: int)
 signal repair_requested
 signal build_requested(structure_id: StringName)
 signal research_requested(technology_id: StringName)
@@ -57,7 +60,11 @@ const TRADE_PRESETS: Array[Dictionary] = [
 	{"kind": "trade", "give_resource": "resource.crystal", "give_amount": 8, "get_resource": "resource.metal", "get_amount": 30},
 	{"kind": "trade", "give_resource": "resource.metal", "give_amount": 30, "get_resource": "resource.science_data", "get_amount": 12},
 ]
-var weapons_box: VBoxContainer
+const PlanetMinimap := preload("res://scripts/presentation/match/planet_minimap.gd")
+var minimap: PlanetMinimap
+var slot_info: RichTextLabel
+## Modo de mira ligado: mostra o painel de ângulo/potência.
+var aim_mode: bool = false
 var structures_box: VBoxContainer
 var events_label: RichTextLabel
 var doctrine_label: RichTextLabel
@@ -213,9 +220,10 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	var sep := HSeparator.new()
 	sep.add_theme_stylebox_override("separator", _line_style())
 	footer.add_child(sep)
-	fire_btn = UiTheme.styled_button("DISPARAR", UiTheme.V_PRIMARY, 74)
-	fire_btn.add_theme_font_size_override("font_size", 22)
-	fire_btn.pressed.connect(func(): fire_requested.emit())
+	fire_btn = UiTheme.styled_button("MIRAR", UiTheme.V_PRIMARY, 74)
+	fire_btn.add_theme_font_size_override("font_size", 20)
+	fire_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	fire_btn.pressed.connect(func(): aim_toggle_requested.emit())
 	footer.add_child(fire_btn)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -231,10 +239,14 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	pass_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pass_btn.pressed.connect(func(): pass_requested.emit())
 	row.add_child(pass_btn)
-	actions_box.add_child(_section("Arsenal"))
-	weapons_box = VBoxContainer.new()
-	weapons_box.add_theme_constant_override("separation", 6)
-	actions_box.add_child(weapons_box)
+	# Minimapa do planeta em pizza: um setor por slot; o setor tocado escolhe a arma do disparo.
+	actions_box.add_child(_section("Setores do planeta"))
+	minimap = PlanetMinimap.new()
+	minimap.custom_minimum_size = Vector2(0, 232)
+	minimap.sector_selected.connect(func(i): sector_selected.emit(i))
+	actions_box.add_child(minimap)
+	slot_info = _rich(15)
+	actions_box.add_child(slot_info)
 	ammo_section = _section("Munição")
 	actions_box.add_child(ammo_section)
 	ammo_box = GridContainer.new()
@@ -781,7 +793,7 @@ func toast(text: String) -> void:
 
 
 func _process(delta: float) -> void:
-	bottom_panel.visible = not skip_btn.visible
+	bottom_panel.visible = not skip_btn.visible and aim_mode
 	if _repeat_slider != null:
 		_repeat_wait -= delta
 		while _repeat_wait <= 0.0:

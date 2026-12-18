@@ -925,6 +925,36 @@ O golpe final é detectado no `add_flash` do impacto que zera o núcleo: a últi
 
 ![Explosão planetária: carga, detonação, blocos voando e destroços à deriva](img/explosao_planeta.png)
 
+## 10.11 Minimapa em pizza e mira por toque duplo
+
+![Minimapa: setores, setor livre, mira ligada e disparo](img/minimapa_setores.png)
+
+**Minimapa do planeta.** A lista de armas da aba Ações deu lugar a um minimapa do seu planeta em tempo real (`scripts/presentation/match/planet_minimap.gd`).
+- Uma câmera ortográfica num `SubViewport` olha o planeta de cima, no mesmo mundo 3D da vista. Aparecem crateras, impactos, explosões e a seta de mira.
+- A câmera gira junto com o planeta, então os setores ficam parados na tela.
+- O disco é dividido em pizza, um setor por slot. Todos os planetas passaram de 6 para **8 slots**.
+- Cada setor tem uma faixa externa na cor da categoria da estrutura (economia, pesquisa, suporte, defesa, arma), com o nome curto. Um setor livre mostra "+" e uma estrutura destruída, "×". Uma arma pronta ganha um ponto brilhante.
+- O setor `i` cobre o ângulo local `TAU·i/8 ± 22,5°`, o mesmo que o impacto usa para escolher o slot atingido (`PlanetSurface.impact_slot`).
+
+**Setor selecionado.**
+- A ficha abaixo do minimapa mostra a estrutura, o estado, o dano e a recarga.
+- **A arma do disparo é a do setor selecionado.** Um setor sem arma deixa MIRAR indisponível.
+- **Construir** usa o setor selecionado quando está livre; senão, o primeiro livre.
+- No início do turno, sem escolha anterior, fica selecionado o setor da primeira arma pronta.
+
+**Mira e disparo.**
+- **MIRAR**, no rodapé fixo do painel, liga o modo de mira. Ele mostra a arma e o custo.
+- Com a mira ligada, tocar ou arrastar em qualquer ponto da vista aponta a arma para lá. A direção vai do seu planeta ao ponto, e a potência vem da distância na tela.
+- Os sliders de ângulo e potência só aparecem com a mira ligada, para ajuste fino.
+- **Toque duplo** na vista (até 380 ms e 60 px entre os toques) dispara.
+- O botão vira **CANCELAR MIRA** enquanto a mira está ligada.
+- A mira desliga sozinha no turno de ataque e no começo de cada turno.
+- Fora do modo de mira, um dedo move a câmera normalmente.
+
+No **combate livre**, o planeta ganha um slot extra por arma do arsenal completo, então a pizza tem mais setores.
+
+Captura: `tests/tools/screenshot_minimap.gd`. Ela testa o toque duplo injetando os toques; depois deles a partida entra na animação do disparo.
+
 ## 11. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).

@@ -3,6 +3,8 @@ extends Node3D
 ## o plano orbital (x, y) do domínio é o plano XZ do mundo 3D. Nunca altera o estado autoritativo.
 
 signal aim_changed(angle_rad: float, power: float)
+## Toque duplo na vista com a mira ligada: disparar.
+signal fire_gesture
 
 const S: float = 0.01  # unidades de mundo 3D por UW
 const ATMOSPHERE_SHADER := preload("res://shaders/atmosphere.gdshader")
@@ -67,6 +69,11 @@ const CATEGORY_COLORS: Dictionary = {
 var session: MatchSession
 var hud_blocker: Callable  # func(screen_pos) -> bool
 var aim_enabled: bool = false
+## Último toque (ms, posição) para reconhecer o toque duplo.
+var _last_tap_ms: int = -100000
+var _last_tap_pos := Vector2.INF
+const DOUBLE_TAP_MS := 380
+const DOUBLE_TAP_PX := 60.0
 var aim_angle: float = 0.0
 var aim_power: float = 0.6
 var preview: TrajectoryResult = null
@@ -1984,9 +1991,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			if hud_blocker.is_valid() and hud_blocker.call(e.position):
 				return
 			_touches[e.index] = e.position
-			if _touches.size() == 1 and aim_enabled and _near_aim_planet(e.position):
+			if _touches.size() == 1 and aim_enabled:
+				# Mira ligada: tocar/arrastar em qualquer ponto aponta a arma para lá; toque duplo dispara.
 				_aiming_touch = e.index
 				_update_aim_from_screen(e.position)
+				var now := Time.get_ticks_msec()
+				if now - _last_tap_ms <= DOUBLE_TAP_MS and e.position.distance_to(_last_tap_pos) <= DOUBLE_TAP_PX:
+					_last_tap_ms = -100000
+					_aiming_touch = -1
+					fire_gesture.emit()
+				else:
+					_last_tap_ms = now
+					_last_tap_pos = e.position
 			elif _touches.size() == 2:
 				_aiming_touch = -1
 				var pts := _touches.values()

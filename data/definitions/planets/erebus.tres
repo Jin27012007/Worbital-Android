@@ -21,4 +21,4 @@ mine_bonus = 2
 core_resistance_pct = 5
 base_color = Color(0.2, 0.11, 0.18, 1)
 accent_color = Color(0.95, 0.32, 0.72, 1)
-build_slots = 6
+build_slots = 8

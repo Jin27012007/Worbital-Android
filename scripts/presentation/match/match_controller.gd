@@ -36,6 +36,10 @@ var _planner: AIPlanner = null
 var _hotseat: bool = false
 var _planner_free_done: bool = false
 var _think_time: float = 0.0
+## Mira ligada pelo botão MIRAR (arrastar aponta, toque duplo na vista dispara).
+var _aiming: bool = false
+## Setor (slot) selecionado no minimapa; a arma do disparo é a desse setor.
+var _selected_slot: int = -1
 
 
 func _ready() -> void:
@@ -63,6 +67,10 @@ func _ready() -> void:
 	view.hud_blocker = hud.blocks_point
 	view.aim_planet_id = my_planet.entity_id
 	view.set_session(session)
+	hud.minimap.bind(view, my_planet.entity_id)
+	hud.sector_selected.connect(_on_sector_selected)
+	hud.aim_toggle_requested.connect(_toggle_aim)
+	view.fire_gesture.connect(func(): if _aiming: _on_fire())
 
 	view.aim_changed.connect(_on_aim_from_view)
 	hud.aim_slider_changed.connect(_on_aim_from_slider)
@@ -71,7 +79,6 @@ func _ready() -> void:
 	hud.build_requested.connect(_on_build)
 	hud.research_requested.connect(func(tid): _submit(GameCommand.RESEARCH, {"planet_id": String(view.aim_planet_id), "technology_id": String(tid)}))
 	hud.recycle_requested.connect(func(sid): _submit(GameCommand.RECYCLE, {"planet_id": String(view.aim_planet_id), "structure_id": String(sid)}))
-	hud.weapon_selected.connect(_on_weapon_selected)
 	hud.surrender_requested.connect(_on_surrender)
 	hud.pass_requested.connect(func(): _submit(GameCommand.PASS, {}))
 	hud.menu_requested.connect(_on_menu)
@@ -123,6 +130,7 @@ func _ready() -> void:
 func _enter_next_mode() -> void:
 	view.sync_from_state()
 	view.aim_enabled = false
+	_set_aiming(false)
 	_ensure_weapon_selection()
 	if session.state.is_finished():
 		mode = Mode.FINISHED
@@ -140,7 +148,6 @@ func _enter_next_mode() -> void:
 		mode = Mode.INPUT
 		if _hotseat and session.state.active_participant().entity_id != _human_id:
 			_switch_human(session.state.active_participant())
-		view.aim_enabled = not _weapon_id.is_empty()
 		_autosave()
 		_refresh_preview()
 	_refresh_hud()
@@ -235,9 +242,11 @@ func _switch_human(part: ParticipantState) -> void:
 	_human_id = part.entity_id
 	var planet := session.state.home_planet(_human_id)
 	view.aim_planet_id = planet.entity_id
+	hud.minimap.bind(view, planet.entity_id)
 	var s := session.state
 	_weapon_id = &""
 	_ammo_id = &""
+	_selected_slot = -1
 	_ensure_weapon_selection()
 	var enemy := s.get_planet(session.nearest_enemy_planet(_human_id))
 	if enemy != null:
@@ -294,7 +303,7 @@ func _after_result(res: CommandResult) -> void:
 	_pb_time = 0.0
 	_pb_impacts_shown = 0
 	mode = Mode.PLAYBACK
-	view.aim_enabled = false
+	_set_aiming(false)
 	hud.skip_btn.visible = true
 	hud.speed_btn.visible = true
 	hud.thinking_label.visible = false
@@ -345,24 +354,67 @@ func _skip_playback() -> void:
 
 # ---------------------------------------------------------------- Mira e armas
 
+## Arma do setor selecionado. Sem setor escolhido (início ou troca de jogador), seleciona o setor
+## da primeira arma pronta; um setor sem arma deixa o disparo indisponível até escolher outro.
 func _ensure_weapon_selection() -> void:
-	var weapons := session.state.weapons_of_planet(view.aim_planet_id)
-	if weapons.is_empty():
+	var me := session.state.get_planet(view.aim_planet_id)
+	if me == null:
 		_weapon_id = &""
 		return
-	for w in weapons:
-		if w.entity_id == _weapon_id:
-			return
-	_weapon_id = weapons[0].entity_id
-	for w in weapons:
-		if session.state.round_number >= w.ready_round:
-			_weapon_id = w.entity_id
-			break
+	if _selected_slot < 0 or _selected_slot >= me.build_slots:
+		var weapons := session.state.weapons_of_planet(me.entity_id)
+		var pick: WeaponState = null
+		for w in weapons:
+			if pick == null or (session.state.round_number >= w.ready_round and session.state.round_number < pick.ready_round):
+				pick = w
+		_selected_slot = _slot_of_weapon(me, pick) if pick != null else 0
+	var w_at := _weapon_at_slot(me, _selected_slot)
+	var new_id: StringName = w_at.entity_id if w_at != null else &""
+	if new_id != _weapon_id:
+		_ammo_id = &""
+	_weapon_id = new_id
 
 
-func _on_weapon_selected(id: StringName) -> void:
-	_weapon_id = id
-	_ammo_id = &""
+func _slot_of_weapon(me: PlanetState, w: WeaponState) -> int:
+	var host := me.get_structure(w.structure_id)
+	return host.slot_index if host != null else -1
+
+
+func _weapon_at_slot(me: PlanetState, slot: int) -> WeaponState:
+	for w in session.state.weapons_of_planet(me.entity_id):
+		if _slot_of_weapon(me, w) == slot:
+			return w
+	return null
+
+
+func _structure_at_slot(me: PlanetState, slot: int) -> StructureState:
+	for st in me.structures:
+		if st.slot_index == slot:
+			return st
+	return null
+
+
+func _on_sector_selected(index: int) -> void:
+	_selected_slot = index
+	_ensure_weapon_selection()
+	if _weapon_id.is_empty() and _aiming:
+		_set_aiming(false)
+	_refresh_preview()
+
+
+func _set_aiming(on: bool) -> void:
+	_aiming = on and mode == Mode.INPUT and not _weapon_id.is_empty()
+	view.aim_enabled = _aiming
+	hud.aim_mode = _aiming
+
+
+func _toggle_aim() -> void:
+	if not _aiming and _weapon_id.is_empty():
+		hud.toast("Toque num setor com arma no minimapa")
+		return
+	_set_aiming(not _aiming)
+	if _aiming:
+		hud.toast("Arraste para mirar · toque duplo na vista para disparar")
 	_refresh_preview()
 
 
@@ -409,7 +461,7 @@ func _ordered_participants() -> Array[ParticipantState]:
 func _refresh_preview() -> void:
 	if mode != Mode.INPUT or _weapon_id.is_empty():
 		view.preview = null
-		hud.preview_label.text = "Sem arma instalada — construa uma (aba Construir)." if _weapon_id.is_empty() else ""
+		hud.preview_label.text = "Setor sem arma — escolha outro no minimapa." if _weapon_id.is_empty() else ""
 		_refresh_hud()
 		return
 	view.aim_weapon_definition_id = session.state.get_weapon(_weapon_id).definition_id
@@ -474,8 +526,12 @@ func _on_fire() -> void:
 
 func _on_build(sid: StringName) -> void:
 	var planet := session.state.get_planet(view.aim_planet_id)
+	# Constrói no setor selecionado no minimapa, se estiver livre; senão no primeiro livre.
+	var slot := planet.free_slot_index()
+	if _selected_slot >= 0 and _selected_slot < planet.build_slots and _structure_at_slot(planet, _selected_slot) == null:
+		slot = _selected_slot
 	_submit(GameCommand.BUILD, {"planet_id": String(planet.entity_id), "structure_definition_id": String(sid),
-		"slot_id": planet.free_slot_index()})
+		"slot_id": slot})
 
 
 func _on_launch(shid: StringName, target: StringName) -> void:
@@ -593,31 +649,7 @@ func _refresh_hud() -> void:
 func _refresh_actions(me: PlanetState) -> void:
 	var s := session.state
 	var cat := session.catalog
-	for c in hud.weapons_box.get_children():
-		c.queue_free()
-	var weapons := s.weapons_of_planet(me.entity_id)
-	if weapons.is_empty():
-		var l := Label.new()
-		l.text = "Nenhuma arma instalada.\nConstrua uma na aba Construir."
-		l.add_theme_font_size_override("font_size", 15)
-		l.add_theme_color_override("font_color", Color(1, 0.8, 0.5))
-		hud.weapons_box.add_child(l)
-	for w in weapons:
-		var wdef := cat.weapon(w.definition_id)
-		var b := UiTheme.list_button("", 58)
-		b.toggle_mode = true
-		b.button_pressed = w.entity_id == _weapon_id
-		var ready := s.round_number >= w.ready_round
-		var state_txt := "pronta" if ready else "recarga até rodada %d" % w.ready_round
-		var host := me.get_structure(w.structure_id)
-		if host != null and host.condition() != StructureState.CONDITION_OPERATIONAL:
-			state_txt += " · " + Loc.t("condition." + String(host.condition()))
-		var dmg := CombatRules.projectile_damage(wdef, me.research, cat)
-		var dmg_txt := ("%d×%d" % [wdef.projectiles_per_shot, dmg]) if wdef.projectiles_per_shot > 1 else str(dmg)
-		b.text = "%s\n%s dano · %s" % [Loc.t(wdef.name_key), dmg_txt, state_txt]
-		var id := w.entity_id
-		b.pressed.connect(func(): hud.weapon_selected.emit(id))
-		hud.weapons_box.add_child(b)
+	_refresh_minimap(me)
 	for c in hud.ammo_box.get_children():
 		c.queue_free()
 	var ammo_shown := 0
@@ -646,9 +678,13 @@ func _refresh_actions(me: PlanetState) -> void:
 	hud.ammo_section.visible = ammo_shown > 0
 	if _weapon_id.is_empty():
 		hud.fire_btn.disabled = true
-		hud.fire_btn.text = "DISPARAR\nsem arma"
+		hud.fire_btn.text = "MIRAR\nsetor sem arma" if not s.weapons_of_planet(me.entity_id).is_empty() else "MIRAR\nsem arma"
+	elif _aiming:
+		hud.fire_btn.disabled = false
+		hud.fire_btn.text = "CANCELAR MIRA\ntoque duplo na vista dispara"
 	else:
-		_set_btn(hud.fire_btn, "DISPARAR", _cost_text(session.fire_costs(me.entity_id, _weapon_id, _valid_ammo())), _probe(GameCommand.FIRE, _fire_payload()))
+		var wname := Loc.def_name(cat, s.get_weapon(_weapon_id).definition_id)
+		_set_btn(hud.fire_btn, "MIRAR · " + wname, _cost_text(session.fire_costs(me.entity_id, _weapon_id, _valid_ammo())), _probe(GameCommand.FIRE, _fire_payload()))
 	var rep_code := _probe(GameCommand.REPAIR, {"planet_id": String(me.entity_id)})
 	var rep_detail := "+%d núcleo · %s" % [EconomyRules.repair_amount_for(cat, s, me, session.scenario), _cost_text(CombatRules.repair_costs(session.scenario))]
 	if rep_code == &"ERR_REQUIREMENT_NOT_MET" and me.combat.core >= me.combat.core_max:
@@ -670,6 +706,50 @@ func _refresh_actions(me: PlanetState) -> void:
 		elif e.is_pending(s.round_number):
 			ev.append("[color=#8cf]Aviso — rodada %d:[/color] [b]%s[/b] — %s" % [e.start_round, Loc.t(ed.name_key), Loc.t(ed.description_key)])
 	hud.events_label.text = "\n".join(ev) if ev.size() > 0 else "[color=#889]Nenhum evento previsto.[/color]"
+
+
+## Setores do minimapa (um por slot) e a ficha do setor selecionado.
+func _refresh_minimap(me: PlanetState) -> void:
+	var s := session.state
+	var cat := session.catalog
+	var sectors: Array = []
+	for i in me.build_slots:
+		var st := _structure_at_slot(me, i)
+		if st == null:
+			sectors.append({"short": "+", "kind": "empty"})
+			continue
+		var sdef := cat.structure(st.definition_id)
+		var name := Loc.def_name(cat, st.definition_id)
+		var short := name.split(" ")[0].left(7)
+		var kind := "ok"
+		match st.condition():
+			StructureState.CONDITION_BUILDING: kind = "building"
+			StructureState.CONDITION_DAMAGED: kind = "damaged"
+			StructureState.CONDITION_CRITICAL: kind = "critical"
+			StructureState.CONDITION_DESTROYED: kind = "destroyed"
+		var w := _weapon_at_slot(me, i)
+		sectors.append({"short": "×" if kind == "destroyed" else short, "kind": kind,
+			"color": hud.minimap.CATEGORY_COLORS.get(sdef.category, Color(0.6, 0.65, 0.75)),
+			"weapon": w != null, "ready": w != null and s.round_number >= w.ready_round})
+	hud.minimap.sectors = sectors
+	hud.minimap.selected = _selected_slot
+	var txt := ""
+	var st_sel := _structure_at_slot(me, _selected_slot)
+	if st_sel == null:
+		txt = "[b]Setor %d · livre[/b]\n[color=#9ab]Construir usa este setor.[/color]" % (_selected_slot + 1)
+	else:
+		var sdef := cat.structure(st_sel.definition_id)
+		txt = "[b]Setor %d · %s[/b] · %s" % [_selected_slot + 1, Loc.def_name(cat, st_sel.definition_id), Loc.t("condition." + String(st_sel.condition()))]
+		var w := _weapon_at_slot(me, _selected_slot)
+		if w != null:
+			var wdef := cat.weapon(w.definition_id)
+			var dmg := CombatRules.projectile_damage(wdef, me.research, cat)
+			var dmg_txt := ("%d×%d" % [wdef.projectiles_per_shot, dmg]) if wdef.projectiles_per_shot > 1 else str(dmg)
+			var ready := s.round_number >= w.ready_round
+			txt += "\n%s dano · %s" % [dmg_txt, "[color=#9f9]pronta[/color]" if ready else "[color=#fc6]recarga até rodada %d[/color]" % w.ready_round]
+		else:
+			txt += "\n[color=#9ab]%s[/color]" % Loc.t(sdef.description_key)
+	hud.slot_info.text = txt
 
 
 func _refresh_build(me: PlanetState) -> void:
