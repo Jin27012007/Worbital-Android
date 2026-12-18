@@ -126,7 +126,12 @@ func _enter_next_mode() -> void:
 	_ensure_weapon_selection()
 	if session.state.is_finished():
 		mode = Mode.FINISHED
-		_show_result()
+		# Choque planetário: o resultado espera a explosão aparecer.
+		if _result_wait > 0.0:
+			get_tree().create_timer(_result_wait).timeout.connect(_show_result)
+			_result_wait = 0.0
+		else:
+			_show_result()
 	elif session.state.active_participant().is_ai():
 		mode = Mode.AI_THINKING
 		_ai_delay = 0.2
@@ -139,6 +144,9 @@ func _enter_next_mode() -> void:
 		_autosave()
 		_refresh_preview()
 	_refresh_hud()
+
+
+var _result_wait: float = 0.0
 
 
 func _process(delta: float) -> void:
@@ -314,6 +322,8 @@ func _advance_playback(delta: float) -> void:
 
 
 func _show_impact(imp: Dictionary) -> void:
+	if String(imp.get("kind", "")) == "collision":
+		_result_wait = 3.2
 	view.add_flash(imp["position"], int(imp["damage"]), String(imp.get("kind", "impact")), StringName(imp.get("body_id", "")), StringName(imp.get("projectile_id", "")))
 
 
@@ -322,6 +332,7 @@ func _finish_playback() -> void:
 		_show_impact(_playback.impacts[_pb_impacts_shown])
 		_pb_impacts_shown += 1
 	_playback = null
+	view.end_playback()
 	hud.skip_btn.visible = false
 	hud.speed_btn.visible = false
 	_enter_next_mode()
@@ -567,6 +578,9 @@ func _refresh_hud() -> void:
 		if e.entity_id != _human_id:
 			status.append(_planet_status(s.home_planet(e.entity_id), "#" + UiTheme.participant_color(s, e.entity_id, _human_id).to_html(false)) + (" · [color=#889]eliminado[/color]" if e.is_eliminated else "")
 				+ (" · [color=#6ff]aliado[/color]" if s.diplomacy.are_allied(_human_id, e.entity_id) else ""))
+	var inc_line := _incursion_status()
+	if not inc_line.is_empty():
+		status.insert(0, inc_line)
 	hud.status_label.text = "\n".join(status)
 	_refresh_actions(me)
 	_refresh_build(me)
@@ -803,6 +817,8 @@ func _refresh_planet_tab(me: PlanetState, enemy: PlanetState) -> void:
 		l.add_theme_font_size_override("font_size", 14)
 		hud.structures_box.add_child(l)
 	# Adversário: arsenal instalado é visível (estruturas na superfície); o resto exige Observatório.
+	if enemy == null:
+		return
 	var earch := cat.faction(s.archetype_id_of_planet(enemy.entity_id))
 	var el: PackedStringArray = []
 	el.append("[b]%s[/b] — %s" % [Loc.t(earch.name_key), Loc.t(earch.counterplay_key)])
@@ -1305,6 +1321,8 @@ func _show_result() -> void:
 		MatchResult.REASON_SURVIVED: "Resistiu à coalizão até o fim",
 		MatchResult.REASON_ECONOMY: "Domínio econômico",
 		MatchResult.REASON_ALLIANCE: "Vitória da aliança: só restaram aliados",
+		MatchResult.REASON_REPELLED: "Planeta errante repelido",
+		MatchResult.REASON_INCURSION_IMPACT: "O planeta errante colidiu com o seu",
 	}.get(r.reason, String(r.reason))
 	if r.reason == MatchResult.REASON_ALLIANCE and r.is_winner(_human_id) and not _hotseat:
 		text = "VITÓRIA DA ALIANÇA"
@@ -1334,3 +1352,29 @@ func _show_result() -> void:
 	view.preview = null
 	# Partida terminada: o save do slot fica com o estado final (Continuar mostra o resultado).
 	AppState.save_current()
+
+
+## Linha da incursão no painel: rodadas até o impacto e quanto falta desviar (ou rota já livre).
+func _incursion_status() -> String:
+	var s := session.state
+	if s.incursion.is_empty():
+		return ""
+	var name := Loc.def_name(session.catalog, s.get_planet(IncursionRules.invader_planet_id(s)).definition_id)
+	match String(s.incursion["status"]):
+		IncursionRules.STATUS_REPELLED:
+			return "[color=#7f9][b]%s repelido[/b]: passou longe e segue para fora do sistema.[/color]" % name
+		IncursionRules.STATUS_DESTROYED:
+			return "[color=#7f9][b]%s destruído[/b][/color]" % name
+		IncursionRules.STATUS_CRASHED:
+			return "[color=#7f9][b]%s desviado[/b]: caiu longe do alvo.[/color]" % name
+		IncursionRules.STATUS_IMPACT:
+			return "[color=#f66][b]%s colidiu[/b][/color]" % name
+		IncursionRules.STATUS_TARGET_LOST:
+			return "[color=#fd6][b]%s parou[/b]: o alvo caiu antes do choque.[/color]" % name
+	var f := view.incursion_forecast()
+	if bool(f["collision"]):
+		var need := maxf(0.0, -float(f["clearance_uw"]))
+		var when := maxi(1, int(f["rounds_left"]))
+		return "[color=#f77][b]FENDA: %s em rota de colisão[/b] · impacto em %d rodada%s · falta desviar %.0f UW[/color]" % [
+			name, when, "" if when == 1 else "s", need]
+	return "[color=#fd6][b]FENDA: %s desviado[/b] · passa a %.0f UW do contato (mantenha a rota livre)[/color]" % [name, float(f["clearance_uw"])]

@@ -22,7 +22,7 @@ var _enemies: Stepper
 var _planets: Stepper
 var _humans: OptionButton
 const MODES: Array[StringName] = [&"mode.duel.classic", &"mode.duel.points", &"mode.duel.control", &"mode.free_combat",
-	&"mode.survival", &"mode.economic_domination"]
+	&"mode.survival", &"mode.economic_domination", &"mode.incursion"]
 const DIFFICULTIES: Array[StringName] = [&"ai.profile.trainee", &"ai.profile.standard", &"ai.profile.veteran"]
 
 

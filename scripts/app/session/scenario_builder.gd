@@ -183,6 +183,9 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 	for planet in s.owned_planets():
 		EconomyRules.recompute_derived(catalog, s, planet, scenario)
 		planet.combat.shield = planet.combat.shield_max
+	var mdef := catalog.mode(s.mode_id)
+	if mdef.incursion_eta_rounds > 0:
+		IncursionRules.setup(s, catalog, scenario, mdef.incursion_eta_rounds)
 	s.rng_states["scenario_layout"] = rng.state
 	var events_rng := RandomNumberGenerator.new()
 	events_rng.seed = hash("dynamic_events:%d" % root_seed)

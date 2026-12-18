@@ -888,6 +888,31 @@ A vista do sistema não tem mais nenhum texto ou indicador expositivo por cima:
 
 Ficam o anel na cor de cada participante, o triângulo sobre o seu planeta e os avisos de erro de ação (por exemplo, ação recusada ou falha ao salvar).
 
+## 10.9 Modo Incursão: o planeta errante da fenda
+
+Modo novo na escaramuça (`mode.incursion`). No início da partida uma **fenda cósmica** se abre na borda do sistema e dela sai **Érebo**, um planeta errante vulcânico (`planet.rogue.erebus`, fora do sorteio das arenas). Ele vem em linha reta, em **rota de colisão com o seu planeta**, com chegada prevista em 12 rodadas. Há duas saídas:
+
+- **Repelir.** Cada impacto em Érebo empurra a rota dele na direção do projétil. O escudo não segura o momento. Por ponto de dano, o empurrão vale 1,0 (cinético), 1,2 (explosivo), 1,5 (sísmico) e 0,35 (energia ou térmico); o EMP não empurra; o canhão repulsor (classe gravítica) triplica. A base é 0,09 UW/s por ponto de dano, dividida pela massa relativa do planeta. Poços gravitacionais do projetor de singularidade puxam o intruso, e a lente gravitacional do seu planeta o empurra para longe quando ele passa perto (a 15% da força que esses campos têm sobre projéteis). Quando a maior aproximação já ficou para trás sem contato, ele foi **repelido**: some pela borda do sistema, e você ganha a partida (e 120 pontos militares).
+- **Guerra.** Érebo é uma IA com o arquétipo sorteado e núcleo 20% mais resistente (240). Destruir o núcleo dele também resolve: os destroços param onde ele caiu.
+
+Se ele chegar, os dois planetas se despedaçam e você perde (`incursion_impact`). Desviado contra a estrela ou contra outro planeta (até um rival), quem se despedaça é ele. Se o seu planeta cair antes por outra mão, o intruso para onde está e segue como um planeta comum.
+
+**Partida customizada.** Com mais inimigos, o último participante é sempre o intruso; os outros são rivais normais. Rodadas mais longas (mais participantes) deixam a chegada mais lenta em tempo de simulação, mas igual em rodadas.
+
+**Física e determinismo.** A trajetória é analítica (`OrbitState.MODEL_INCURSION`): `p0 + v·t + Σ Δv·(t − tᵢ)`. Cada impulso fica gravado no estado com o tick em que aconteceu. Por isso a prévia de mira, a IA, o save e a reprodução seguem a mesma rota. O impulso de um impacto vale a partir do tick seguinte, sem salto de posição. A fenda é escolhida entre ângulos de entrada pela folga da rota nominal: ao menos 260 UW da estrela e longe dos outros planetas.
+
+**Contato.** Dois planetas se tocam quando a distância entre os centros fica abaixo de 2× a soma dos raios. Esse fator acompanha o desenho: planetas 3,6× maiores e órbitas 1,75× mais afastadas, então o choque acontece quando eles se encostam na tela. Com a estrela, o limite é 1,8× o raio dela mais 2× o raio do intruso.
+
+**IA.** Quando a IA é o alvo, ela prioriza Érebo e dá peso triplo aos disparos (cada acerto empurra a rota). O intruso prioriza o alvo. Numa amostra de 6 partidas IA × IA (arquétipos variados no alvo), Érebo foi repelido em 4, com 6 a 9 acertos. Nas outras 2 chegou com 4 acertos.
+
+**Interface.** O painel mostra a linha da fenda, por exemplo "FENDA: Érebo em rota de colisão · impacto em 6 rodadas · falta desviar 112 UW". Quando a rota fica livre, passa a mostrar a folga. Na vista aparecem a **rota prevista** (tracejada, vermelha enquanto colide e verde depois de desviada), um anel onde o seu planeta estará no encontro e a fenda. A fenda é um rasgo de borda serrilhada e brilho violeta (`shaders/rift.gdshader`) que abre enquanto o planeta surge, crescendo de dentro dela, e se fecha quando a incursão termina. No choque, a câmera desliza até o ponto de contato, três bolas de fogo enormes se sucedem, os dois planetas viram destroços no instante do contato (não no início da animação) e o resultado espera a explosão aparecer.
+
+![A fenda e Érebo no início](img/incursao_fenda.png)
+![Rota de colisão prevista](img/incursao_rota.png)
+![O choque planetário](img/incursao_choque.png)
+
+Testes novos (`tests/unit/test_incursion.gd`, 9): rota nominal colide, impacto sem desvio dá derrota, impulso por tipo de dano e continuidade, desvio repele, núcleo destruído para o intruso, save mantém a rota, nunca conta como repelido ainda em rota, alvo perdido e partida IA com rival. Simulação de balanceamento: `tests/tools/incursion_sim.gd`.
+
 ## 11. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).

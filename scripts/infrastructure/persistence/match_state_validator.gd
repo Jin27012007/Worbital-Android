@@ -47,7 +47,7 @@ static func validate(s: MatchState, catalog: ContentCatalog) -> ValidationResult
 		var path := "orbits[%d]" % i
 		add_id.call(o.entity_id, path + ".entity_id")
 		orbit_by_id[o.entity_id] = o
-		if o.orbit_model != OrbitState.MODEL_CIRCULAR:
+		if o.orbit_model != OrbitState.MODEL_CIRCULAR and o.orbit_model != OrbitState.MODEL_INCURSION:
 			r.add_error(&"ERR_UNKNOWN_ENUM", path + ".orbit_model")
 		if o.parent_body_id == o.orbiter_body_id:
 			r.add_error(&"ERR_ORBIT_CYCLE", path)

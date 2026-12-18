@@ -1,6 +1,6 @@
 # ASTRAL FRONT
 
-Jogo original de estratégia espacial e artilharia orbital, planejado para Android em orientação horizontal. O repositório contém a documentação de design e um **protótipo jogável** em Godot 4.5.1: duelo orbital contra uma IA local em vista 3D de cima. Inclui escolha do arquétipo planetário, luas e asteroides disputáveis, naves, três modos de vitória, arena procedural e uma campanha curta.
+Jogo original de estratégia espacial e artilharia orbital, planejado para Android em orientação horizontal. O repositório contém a documentação de design e um **protótipo jogável** em Godot 4.5.1: duelo orbital contra uma IA local em vista 3D de cima. Inclui escolha do arquétipo planetário, luas e asteroides disputáveis, naves, três modos de vitória, o modo **Incursão** (um planeta errante sai de uma fenda cósmica em rota de colisão: desvie-o com impactos ou destrua-o), arena procedural e uma campanha curta.
 
 ![Protótipo](docs/img/visual_planeta_voxel.png)
 

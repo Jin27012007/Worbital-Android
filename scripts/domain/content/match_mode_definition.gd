@@ -8,7 +8,8 @@ const VICTORY_POINTS: StringName = &"points"     # maior pontuação no limite
 const VICTORY_CONTROL: StringName = &"control"   # manter o planetoide N rodadas seguidas
 const VICTORY_SURVIVAL: StringName = &"survival" # P4: resistir até o limite contra a coalizão das IAs
 const VICTORY_ECONOMY: StringName = &"economy"   # P3: domínio econômico (pontos de economia acumulados)
-const VICTORY_KINDS: Array[StringName] = [VICTORY_CORE, VICTORY_POINTS, VICTORY_CONTROL, VICTORY_SURVIVAL, VICTORY_ECONOMY]
+const VICTORY_INCURSION: StringName = &"incursion" # repelir ou destruir o planeta errante da fenda
+const VICTORY_KINDS: Array[StringName] = [VICTORY_CORE, VICTORY_POINTS, VICTORY_CONTROL, VICTORY_SURVIVAL, VICTORY_ECONOMY, VICTORY_INCURSION]
 
 @export var victory_kind: StringName = VICTORY_CORE
 ## 0 = usa o limite do cenário.
@@ -23,6 +24,8 @@ const VICTORY_KINDS: Array[StringName] = [VICTORY_CORE, VICTORY_POINTS, VICTORY_
 @export var ai_coalition: bool = false
 ## Domínio econômico: pontos de economia para vencer.
 @export var economy_target: int = 0
+## Incursão: rodadas até o planeta errante chegar ao alvo pela rota nominal.
+@export var incursion_eta_rounds: int = 0
 
 ## Limite de rodadas tratado como "sem limite" na interface.
 const UNLIMITED_ROUNDS: int = 999
@@ -37,6 +40,8 @@ func _validate_specific(r: ValidationResult, c: ContentCatalog, p: String) -> vo
 		r.add_error(&"ERR_UNKNOWN_ENUM", p + ".victory_kind", victory_kind)
 	if victory_kind == VICTORY_ECONOMY and economy_target <= 0:
 		r.add_error(&"ERR_OUT_OF_RANGE", p + ".economy_target")
+	if victory_kind == VICTORY_INCURSION and incursion_eta_rounds <= 0:
+		r.add_error(&"ERR_OUT_OF_RANGE", p + ".incursion_eta_rounds")
 	if max_rounds < 0 or control_rounds_to_win < 1:
 		r.add_error(&"ERR_OUT_OF_RANGE", p + ".limits")
 	for oid in objective_ids:

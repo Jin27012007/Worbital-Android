@@ -46,7 +46,7 @@ static func encode(state: MatchState, catalog: ContentCatalog) -> Dictionary:
 	var rng := {}
 	for k in state.rng_states:
 		rng[String(k)] = str(state.rng_states[k])  # int de 64 bits como texto
-	return {
+	var out := {
 		"save_format_version": SAVE_FORMAT_VERSION,
 		"schema_version": SCHEMA_VERSION,
 		"game_version": SimConstants.GAME_VERSION,
@@ -75,6 +75,10 @@ static func encode(state: MatchState, catalog: ContentCatalog) -> Dictionary:
 			"result": state.result.to_dict() if state.result != null else null,
 		},
 	}
+	# Só no modo Incursão: saves dos outros modos não mudam.
+	if not state.incursion.is_empty():
+		out["match"]["incursion"] = state.incursion.duplicate(true)
+	return out
 
 
 ## Decodifica para um MatchState novo (sessão temporária). Não valida invariantes.
@@ -140,6 +144,13 @@ static func decode(d: Dictionary, result: ValidationResult) -> MatchState:
 	s.match_clock_ms = int(md.get("match_clock_ms", 0))
 	s.clock_limit_ms = int(md.get("clock_limit_ms", MatchState.DEFAULT_CLOCK_LIMIT_MS))
 	s.solar_fury_round = int(md.get("solar_fury_round", -1))
+	var inc: Dictionary = (md.get("incursion", {}) as Dictionary).duplicate(true)
+	for k in ["eta_tick", "end_round", "end_tick"]:
+		if inc.has(k):
+			inc[k] = int(inc[k])  # JSON devolve float
+	if inc.has("deflection_uw_s"):
+		inc["deflection_uw_s"] = float(inc["deflection_uw_s"])
+	s.incursion = inc
 	for w in md.get("gravity_wells", []) as Array:
 		var wd: Dictionary = (w as Dictionary).duplicate(true)
 		for k in ["start_round", "end_round"]:

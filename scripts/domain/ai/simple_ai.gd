@@ -48,6 +48,12 @@ static func rank_enemies(session: MatchSession, participant_id: StringName) -> A
 		var frac := float(p.combat.core) / float(maxi(p.combat.core_max, 1))
 		# Fúria solar: mata-mata, acabar com o mais avariado vale mais que a distância.
 		var w := (0.25 + 0.75 * frac) if state.is_solar_fury() else (0.55 + 0.45 * frac)
+		# Incursão: o alvo concentra fogo no planeta errante (desviar ou destruir), e o intruso no alvo.
+		if IncursionRules.is_active(state):
+			if home.entity_id == IncursionRules.target_planet_id(state) and IncursionRules.is_invader_planet(state, p.entity_id):
+				w *= 0.25
+			elif IncursionRules.is_invader_planet(state, home.entity_id) and p.entity_id == IncursionRules.target_planet_id(state):
+				w *= 0.5
 		scored.append([d * w, e.turn_order_index, e])
 	scored.sort_custom(func(x, y): return x[0] < y[0] if x[0] != y[0] else x[1] < y[1])
 	var out: Array[ParticipantState] = []
@@ -408,6 +414,11 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 				"technology_id": String(tid)}, u, "pesquisar %s" % tid))
 			bonus *= 0.9
 
+	# Incursão: para o alvo, cada acerto no planeta errante empurra a rota; atirar vale mais que tudo.
+	if IncursionRules.is_active(state) and planet.entity_id == IncursionRules.target_planet_id(state):
+		for c in candidates:
+			if c.command_type == GameCommand.FIRE and c.utility > 0.0:
+				c.utility *= 3.0
 	# Filtra pelo validador oficial e escolhe a maior utilidade; desempate por prioridade.
 	var best: Candidate = null
 	var diag := []

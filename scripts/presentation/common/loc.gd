@@ -146,6 +146,8 @@ const TABLE: Dictionary = {
 	"content.planet.thalassa.desc": "Oceânico de atmosfera densa: freia projéteis rasantes; laboratórios +1, núcleo +5%.",
 	"content.planet.umbra.name": "Umbra",
 	"content.planet.umbra.desc": "Carbonáceo escuro e leve: laboratórios +2, atmosfera fina.",
+	"content.planet.erebus.name": "Érebo",
+	"content.planet.erebus.desc": "Planeta errante que atravessou uma fenda cósmica: denso, vulcânico e sem órbita, vindo em linha reta.",
 	"content.resource.energy.desc": "Alimenta disparos, escudos e pesquisa.",
 	"content.resource.metal.desc": "Construção, munição e reparos.",
 	"content.resource.crystal.desc": "Recurso raro para tecnologias e munições especiais.",
@@ -356,6 +358,8 @@ const TABLE: Dictionary = {
 	# Modos
 	"content.mode.free.name": "Combate livre",
 	"content.mode.free.desc": "Disparos sem custo e sem limite de rodadas, com progressão natural: novas armas vêm da pesquisa e da construção. Vence quem destruir os núcleos inimigos.",
+	"content.mode.incursion.name": "Incursão",
+	"content.mode.incursion.desc": "Uma fenda cósmica se abre e dela sai um planeta errante em rota de colisão com o seu. Repila-o desviando a rota com impactos (cinéticos empurram mais; o repulsor triplica), poços gravitacionais e lentes, ou destrua o núcleo dele antes que chegue. Se ele chegar, os dois planetas se despedaçam.",
 	"content.mode.survival.name": "Sobrevivência",
 	"content.mode.survival.desc": "Todas as IAs formam uma coalizão contra você. Resista 18 rodadas (ou destrua a coalizão). Melhor com 2 ou mais inimigos.",
 	"content.mode.economic.name": "Domínio econômico",

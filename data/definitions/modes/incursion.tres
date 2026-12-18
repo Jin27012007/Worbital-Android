@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MatchModeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/match_mode_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"mode.incursion"
+name_key = &"content.mode.incursion.name"
+description_key = &"content.mode.incursion.desc"
+victory_kind = &"incursion"
+max_rounds = 30
+incursion_eta_rounds = 12
+objective_ids = PackedStringArray("objective.first_core_hit", "objective.destroy_weapon")

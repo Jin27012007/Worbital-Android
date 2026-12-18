@@ -49,6 +49,9 @@ const DEFAULT_CLOCK_LIMIT_MS: int = 20 * 60 * 1000
 var match_clock_ms: int = 0
 var clock_limit_ms: int = DEFAULT_CLOCK_LIMIT_MS
 var solar_fury_round: int = -1
+## Modo Incursão (somente primitivos; vazio fora do modo): planet, invader, target, status, rift,
+## eta_tick, deflection_uw_s, end_round, end_tick, other. Ver IncursionRules.
+var incursion: Dictionary = {}
 ## objective_id -> participant_id de quem cumpriu primeiro.
 var objectives_done: Dictionary = {}
 ## participant_id (String) -> {estatística: int} (somente primitivos).
