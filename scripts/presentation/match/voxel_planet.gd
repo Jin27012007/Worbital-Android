@@ -102,10 +102,11 @@ var _imp: Array = []
 ## Registra um impacto: `local_dir` no referencial do planeta. `wave` descreve a onda de choque
 ## da arma: x = alcance em radianos pela superfície (0 = sem onda), y = velocidade (rad/s),
 ## z = quanto ela deforma a malha. Devolve o slot.
-func add_impact(local_dir: Vector3, col: Color, strength: float, wave: Vector3 = Vector3(0.4, 1.6, 1.0)) -> int:
+## `cracks` > 0: rachaduras incandescentes na superfície, com esse comprimento máximo (rad).
+func add_impact(local_dir: Vector3, col: Color, strength: float, wave: Vector3 = Vector3(0.4, 1.6, 1.0), cracks: float = 0.0) -> int:
 	if _imp.size() >= 4:
 		_imp.pop_front()
-	_imp.append({"dir": local_dir.normalized(), "col": col, "str": strength, "age": 0.0, "linked": -1.0, "wave": wave})
+	_imp.append({"dir": local_dir.normalized(), "col": col, "str": strength, "age": 0.0, "linked": -1.0, "wave": wave, "cracks": cracks})
 	_upload_impacts()
 	return _imp.size() - 1
 
@@ -154,7 +155,7 @@ func _upload_impacts() -> void:
 			dirs.append(Vector4(v.x, v.y, v.z, float(d["age"])))
 			cols.append(Vector4(c.r, c.g, c.b, float(d["str"])))
 			var wv: Vector3 = d["wave"]
-			pars.append(Vector4(wv.x, wv.y, wv.z, 0.0))
+			pars.append(Vector4(wv.x, wv.y, wv.z, float(d["cracks"])))
 		else:
 			pars.append(Vector4(0, 1, 0, 0))
 			dirs.append(Vector4(0, 1, 0, -1.0))

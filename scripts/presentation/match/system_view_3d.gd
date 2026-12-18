@@ -852,7 +852,7 @@ func _planet_react(body_id: StringName, nrm_uw: Vector2, prof: Dictionary, f: Di
 	var world_n := Vector3(nrm_uw.x, 0.0, nrm_uw.y).normalized()
 	var local_n := (vp.global_transform.basis.inverse() * world_n).normalized()
 	var strength := clampf(0.45 + 0.5 * float(prof["scale"]), 0.4, 1.6) * clampf(0.8 + 0.2 * float(prof["bright"]), 0.8, 1.4)
-	vp.add_impact(local_n, prof["bloom"], strength, prof["wave"])
+	vp.add_impact(local_n, prof["bloom"], strength, prof["wave"], 1.25 if prof["extra"] == "quake" else 0.0)
 	f["vp"] = vp
 	f["vp_dir"] = local_n
 	nodes["shake"] = {"t": 0.0, "dir": world_n, "amp": 0.03 * clampf(float(prof["scale"]), 0.4, 1.9) * float(prof["jolt"])}
@@ -917,6 +917,44 @@ func _make_boom_sphere(f: Dictionary) -> void:
 		var dir := (n3 * cos(a) + (t2 * cos(phi) + Vector3.UP * sin(phi)) * sin(a)).normalized()
 		parts["ejecta"].append({"node": _puff_part(root, 2, 8), "dir": dir, "spd": 0.6 + 0.9 * _h(sd + float(i) * 8.3),
 			"sz": 0.035 + 0.05 * _h(sd + float(i) * 1.9)})
+	# Extras por arma em 3D: cascas de tremor, anéis e raios do EMP, implosão gravitacional.
+	match String(pf["extra"]):
+		"quake", "quake_ring":
+			parts["shells"] = [_puff_part(root, 1, 40), _puff_part(root, 1, 40), _puff_part(root, 1, 40)]
+		"emp":
+			parts["shells"] = [_puff_part(root, 1, 40), _puff_part(root, 1, 40), _puff_part(root, 1, 40), _puff_part(root, 1, 40)]
+			var bolts: Array = []
+			for i in 6 * 5:
+				var b := _puff_part(root, 2, 6)
+				(b.material_override as ShaderMaterial).render_priority = 3
+				bolts.append(b)
+			parts["bolts"] = bolts
+		"implode":
+			parts["shells"] = [_puff_part(root, 1, 40), _puff_part(root, 1, 40), _puff_part(root, 1, 40)]
+			var tori: Array = []
+			for i in 3:
+				var tmi := MeshInstance3D.new()
+				var tm := TorusMesh.new()
+				tm.inner_radius = 0.9
+				tm.outer_radius = 1.0
+				tm.rings = 48
+				tm.ring_segments = 8
+				tmi.mesh = tm
+				var mat2 := ShaderMaterial.new()
+				mat2.shader = PUFF_SHADER
+				mat2.set_shader_parameter("mode", 2)
+				mat2.render_priority = 2
+				tmi.material_override = mat2
+				tmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				root.add_child(tmi)
+				tori.append(tmi)
+			parts["tori"] = tori
+			var core := _puff_part(root, 2, 24)
+			(core.material_override as ShaderMaterial).render_priority = 4
+			parts["core"] = core
+			var core_rim := _puff_part(root, 1, 24)
+			(core_rim.material_override as ShaderMaterial).render_priority = 5
+			parts["core_rim"] = core_rim
 	f["parts"] = parts
 	f["n3"] = n3
 	_update_boom_sphere(f)
@@ -1052,6 +1090,13 @@ func _update_surface_parts(f: Dictionary, k: float) -> void:
 		var hot := clampf(1.0 - ke * (3.0 if extra != "energy" else 1.6), 0.0, 1.0)
 		var cc := dust.darkened(0.25).lerp(hotc, hot)
 		_set_streak(mi, head - dir * ln * 0.5, dir, ln * 0.5, sz, cc, ae)
+	match extra:
+		"quake", "quake_ring":
+			_update_quake3d(parts, R * (1.6 if extra == "quake" else 1.0), k)
+		"emp":
+			_update_emp3d(parts, R, k, float(f["seed"]), n3)
+		"implode":
+			_update_implode3d(parts, R, k, float(f["seed"]), n3)
 	# Cratera em brasa depois do colapso.
 	var ember := Color(1.0, 0.5, 0.15) if extra != "implode" and extra != "emp" else bloom
 	if k > 0.45:
@@ -1729,13 +1774,6 @@ func _draw_surface_boom(f: Dictionary, ppu: float) -> void:
 	# Esfera, brilho, coluna de luz, estilhaços e brasa são 3D (_make_boom_sphere). Aqui ficam os
 	# extras por arma e o risco de lente (sem números de dano).
 	var bloom: Color = pf["bloom"]
-	match extra:
-		"quake", "quake_ring":
-			_fx_quake(c, R, k, sd, extra == "quake")
-		"emp":
-			_fx_emp(c, R, k, sd)
-		"implode":
-			_fx_implode(c, R, k, sd)
 	# Risco de lente e estrela de quatro pontas: efeitos da lente da câmera, por isso em 2D.
 	# (A coluna de luz, o brilho, os estilhaços e a brasa são 3D: _update_surface_parts.)
 	var beam: float = pf["beam"]
@@ -1755,77 +1793,85 @@ func _draw_surface_boom(f: Dictionary, ppu: float) -> void:
 		_fx_pierce(c, n, R, k, pf)
 
 
-## Sísmica: rachaduras em zigue-zague que se abrem e brilham, e tremores em anéis repetidos.
-## `cracks` falso (morteiro): só os anéis de tremor, sem rachaduras.
-func _fx_quake(c: Vector2, R: float, k: float, sd: float, cracks: bool) -> void:
-	for j in 3:
+## Sísmica e morteiro: tremores como cascas esféricas que se expandem do ponto atingido (o planeta
+## esconde a parte de dentro). As rachaduras da sísmica são desenhadas na própria superfície, no
+## shader do planeta (imp_par.w).
+func _update_quake3d(parts: Dictionary, R: float, k: float) -> void:
+	var shells: Array = parts["shells"]
+	for j in shells.size():
 		var kq := (k - 0.12 * float(j)) / 0.5
-		if kq <= 0.0 or kq >= 1.0:
-			continue
-		_overlay.draw_arc(c, R * (1.0 + 3.0 * kq), 0.0, TAU, 72, Color(1.0, 0.85, 0.6, 0.55 * (1.0 - kq)), 2.0 + 3.0 * (1.0 - kq), true)
-	if not cracks:
-		return
-	var grow := minf(k / 0.35, 1.0)
-	var a := 1.0 - smoothstep(0.7, 1.0, k)
-	for i in 7:
-		var ang := sd * 2.0 + TAU * (float(i) + 0.3 * _h(sd + float(i))) / 7.0
-		var pts := PackedVector2Array([c])
-		var cur := c
-		var segs := 5
-		for s in segs:
-			var t := float(s + 1) / float(segs)
-			if t > grow:
-				break
-			var jit := (_h(sd + float(i * 7 + s)) - 0.5) * 0.9
-			cur = c + Vector2.from_angle(ang + jit * 0.4) * R * 3.4 * t + Vector2.from_angle(ang + PI * 0.5) * R * 0.2 * jit
-			pts.append(cur)
-		if pts.size() >= 2:
-			_overlay.draw_polyline(pts, Color(0.12, 0.08, 0.1, 0.85 * a), 4.0, true)
-			_overlay.draw_polyline(pts, Color(1.0, 0.6, 0.2, 0.95 * a), 2.0, true)
+		var a := 0.0 if kq <= 0.0 or kq >= 1.0 else 1.3 * (1.0 - kq)
+		_set_part(shells[j], Vector3.ZERO, R * (1.0 + 3.0 * clampf(kq, 0.0, 1.0)), Color(1.0, 0.82, 0.55), a)
 
 
-## EMP: anéis elétricos em sequência e raios em zigue-zague tremulando.
-func _fx_emp(c: Vector2, R: float, k: float, sd: float) -> void:
-	for j in 4:
+## EMP: cascas elétricas em sequência e raios em zigue-zague que tremulam, saindo em todas as
+## direções do hemisfério em volta da normal.
+func _update_emp3d(parts: Dictionary, R: float, k: float, sd: float, n3: Vector3) -> void:
+	var shells: Array = parts["shells"]
+	for j in shells.size():
 		var ke := (k - 0.1 * float(j)) / 0.55
-		if ke <= 0.0 or ke >= 1.0:
-			continue
-		var rr := R * (1.0 + 3.4 * ke)
-		_overlay.draw_arc(c, rr, 0.0, TAU, 80, Color(0.55, 0.85, 1.0, 0.8 * (1.0 - ke)), 1.5 + 2.5 * (1.0 - ke), true)
-		_overlay.draw_arc(c, rr * 0.96, 0.0, TAU, 80, Color(1, 1, 1, 0.5 * (1.0 - ke)), 1.0, true)
-	if k < 0.7:
-		var a := 1.0 - k / 0.7
-		var tick := floorf(_time * 24.0)
-		for i in 6:
-			var ang := TAU * (float(i) + _h(sd + tick + float(i))) / 6.0
-			var pts := PackedVector2Array([c])
-			for s in 5:
-				var t := float(s + 1) / 5.0
-				var off := (_h(sd + tick * 1.3 + float(i * 11 + s)) - 0.5) * R * 0.7
-				pts.append(c + Vector2.from_angle(ang) * R * 2.6 * t + Vector2.from_angle(ang + PI * 0.5) * off)
-			_overlay.draw_polyline(pts, Color(0.5, 0.8, 1.0, 0.5 * a), 4.0, true)
-			_overlay.draw_polyline(pts, Color(1, 1, 1, 0.95 * a), 1.5, true)
+		var a := 0.0 if ke <= 0.0 or ke >= 1.0 else 1.5 * (1.0 - ke)
+		var col := Color(0.55, 0.85, 1.0) if j % 2 == 0 else Color(0.85, 0.95, 1.0)
+		_set_part(shells[j], Vector3.ZERO, R * (1.0 + 4.5 * clampf(ke, 0.0, 1.0)), col, a)
+	var bolts: Array = parts["bolts"]
+	var t2 := n3.cross(Vector3.UP).normalized()
+	var tick := floorf(_time * 24.0)
+	var alive := k < 0.7
+	var a2 := 1.0 - k / 0.7
+	for i in 6:
+		# Direção do raio: muda a cada quadro de tremulação.
+		var tilt := 0.35 + 0.9 * _h(sd + tick + float(i))
+		var phi := TAU * (float(i) + _h(sd + tick * 0.7 + float(i) * 3.0)) / 6.0
+		var dir := (n3 * cos(tilt) + (t2 * cos(phi) + Vector3.UP * sin(phi)) * sin(tilt)).normalized()
+		var side := dir.cross(n3 if absf(dir.dot(n3)) < 0.95 else Vector3.UP).normalized()
+		var prev := Vector3.ZERO
+		for s in 5:
+			var b: MeshInstance3D = bolts[i * 5 + s]
+			if not alive:
+				b.visible = false
+				continue
+			var t := float(s + 1) / 5.0
+			var off := (_h(sd + tick * 1.3 + float(i * 11 + s)) - 0.5) * R * 0.7
+			var up_off := (_h(sd + tick * 2.1 + float(i * 13 + s)) - 0.5) * R * 0.5
+			var cur := dir * R * 4.2 * t + side * off + side.cross(dir) * up_off
+			var seg := cur - prev
+			var ln := seg.length()
+			if ln > 0.0001:
+				_set_streak(b, (prev + cur) * 0.5, seg / ln, ln * 0.5, R * (0.16 if s % 2 == 0 else 0.11), Color(0.9, 0.97, 1.0) if s % 2 == 0 else Color(0.6, 0.85, 1.0), a2)
+			prev = cur
 
 
-## Implosão gravitacional: anéis que se fecham para o centro, braços em espiral girando e um
-## núcleo escuro com borda brilhante no fim.
-func _fx_implode(c: Vector2, R: float, k: float, sd: float) -> void:
-	for j in 3:
+## Implosão gravitacional: cascas que se fecham para o centro, anéis inclinados girando como um
+## disco de acreção e um núcleo escuro com borda brilhante no fim.
+func _update_implode3d(parts: Dictionary, R: float, k: float, sd: float, n3: Vector3) -> void:
+	var shells: Array = parts["shells"]
+	for j in shells.size():
 		var ki := (k + 0.12 * float(j)) / 0.4
-		if ki <= 0.0 or ki >= 1.0:
+		var a := 0.0 if ki <= 0.0 or ki >= 1.0 else 1.4 * ki
+		_set_part(shells[j], Vector3.ZERO, R * (3.4 * (1.0 - clampf(ki, 0.0, 1.0)) + 0.3), Color(0.78, 0.58, 1.0), a)
+	var a2 := 1.0 - smoothstep(0.6, 1.0, k)
+	var tori: Array = parts["tori"]
+	for i in tori.size():
+		var mi: MeshInstance3D = tori[i]
+		mi.visible = a2 > 0.01
+		if not mi.visible:
 			continue
-		var rr := R * (3.4 * (1.0 - ki) + 0.3)
-		_overlay.draw_arc(c, rr, 0.0, TAU, 72, Color(0.75, 0.55, 1.0, 0.75 * ki), 1.5 + 2.0 * ki, true)
-	var a := 1.0 - smoothstep(0.6, 1.0, k)
-	for i in 4:
-		var start := sd + TAU * float(i) / 4.0 + _time * 5.0
-		var rr := R * (2.2 - 1.2 * k)
-		_overlay.draw_arc(c, rr, start, start + 1.4, 24, Color(0.85, 0.65, 1.0, 0.8 * a), 2.5, true)
-		_overlay.draw_arc(c, rr * 0.7, start + 0.7, start + 1.8, 20, Color(1.0, 0.45, 0.9, 0.6 * a), 1.8, true)
+		var rr := R * (2.2 - 1.2 * k) * (1.0 - 0.22 * float(i))
+		var tilt := 0.5 + 0.35 * float(i) + 0.2 * _h(sd + float(i))
+		var spin := _time * (5.0 + 2.0 * float(i)) + sd + float(i) * 2.1
+		var basis := Basis(n3, spin) * Basis(n3.cross(Vector3.UP).normalized(), tilt)
+		mi.position = Vector3.ZERO
+		mi.basis = basis * Basis.from_scale(Vector3(rr, rr * 0.6, rr))
+		var m: ShaderMaterial = mi.material_override
+		m.set_shader_parameter("color", Color(0.88, 0.68, 1.0) if i % 2 == 0 else Color(1.0, 0.45, 0.9))
+		m.set_shader_parameter("alpha", 0.85 * a2)
 	if k > 0.5:
 		var kh := (k - 0.5) / 0.5
-		_overlay.draw_circle(c, R * 0.45 * (1.0 - kh), Color(0.08, 0.02, 0.14, 0.9 * (1.0 - kh)), true, -1.0, true)
-		_overlay.draw_arc(c, R * 0.45 * (1.0 - kh), 0.0, TAU, 48, Color(0.9, 0.7, 1.0, 1.0 - kh), 2.0, true)
+		_set_part(parts["core"], n3 * R * 0.2, R * 0.45 * (1.0 - kh), Color(0.08, 0.02, 0.14), 0.92 * (1.0 - kh))
+		_set_part(parts["core_rim"], n3 * R * 0.2, R * 0.47 * (1.0 - kh), Color(0.92, 0.72, 1.0), 1.8 * (1.0 - kh))
+	else:
+		(parts["core"] as Node3D).visible = false
+		(parts["core_rim"] as Node3D).visible = false
 
 
 ## Perfuração: lança de luz para dentro do planeta, rumo ao núcleo, com brilho vermelho.

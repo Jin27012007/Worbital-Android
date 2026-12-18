@@ -91,7 +91,7 @@ func _stage_surface() -> void:
 	var frac := -1.0
 	if _phase >= SURF_AGES.size():
 		wid = WEAPONS[_phase - SURF_AGES.size()]
-		frac = 0.26
+		frac = float(OS.get_environment("FX_FRAC")) if OS.has_environment("FX_FRAC") else 0.26
 	(_view.get("playback_weapons") as Dictionary)[&"fx_test"] = wid
 	var dmg := int(session.catalog.weapon(wid).base_damage) if session.catalog.weapon(wid) != null else 40
 	var hit := c + Vector2.from_angle(ang) * me.radius_uw

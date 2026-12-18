@@ -808,7 +808,16 @@ Há duas variações de explosão:
 
 A esfera fica com só um terço dentro do planeta: enterrada pela metade, vista de cima, ela virava um meio disco de corte reto. O brilho é misturado, não somado: somar estourava para branco nas regiões claras do planeta e mostrava as bordas duras das cores cartoon.
 
-Em 2D continuam só o risco de lente e os extras desenhados por arma (anéis do EMP, rachaduras sísmicas, implosão e perfuração).
+Os extras por arma também são 3D, montados em `_make_boom_sphere` e animados em `_update_quake3d`, `_update_emp3d` e `_update_implode3d`:
+
+- **Tremor** (carga sísmica e perfurador de núcleo; morteiro com anel menor). Três cascas esféricas abertas na borda saem do ponto atingido em sequência. A parte que entra no planeta fica escondida pela própria superfície, então de qualquer ângulo se vê uma cúpula se expandindo.
+- **Rachaduras sísmicas.** São desenhadas na superfície do planeta, no `voxel_planet.gdshader`, e não por cima da tela. Sete fendas saem do ponto atingido, cada uma com comprimento e desvio próprios e em zigue-zague, com borda escura e miolo de lava. Crescem nos primeiros 0,45 s, esfriam de amarelo para vermelho-brasa e somem em 3 s. Acompanham a rotação e o tranco do planeta. Liga-se pelo 4º campo de `imp_par`: o comprimento máximo em radianos (1,25 na carga sísmica; 0 nas outras armas).
+- **EMP.** Quatro cascas elétricas alternando ciano e branco. Seis raios 3D, cada um com cinco segmentos, saem em todas as direções do hemisfério em volta da normal e são sorteados de novo 24 vezes por segundo, o que dá o tremular.
+- **Implosão** (torpedo gravitacional). Três cascas violeta se fecham para o centro. Três anéis 3D (toros) inclinados giram e encolhem como um disco de acreção. No fim fica um núcleo escuro com borda brilhante que se fecha.
+
+Em 2D continuam só o risco de lente (efeito da câmera) e a perfuração até o núcleo.
+
+![Extras 3D por arma: morteiro, implosão, EMP e carga sísmica em quatro fases](img/extras_3d.png)
 
 A captura `tests/tools/screenshot_fx.gd` gera `fx.png` (armas e explosões no ar) e `fx_s0..5.png` (as fases da explosão de superfície).
 

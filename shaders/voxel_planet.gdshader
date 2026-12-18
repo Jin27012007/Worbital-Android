@@ -39,7 +39,7 @@ uniform vec3 cloud_color : source_color = vec3(1.0);
 uniform vec4 imp_dir[4];
 uniform vec4 imp_col[4];
 // imp_par: x = alcance da onda (rad pela superfície; 0 = sem onda), y = velocidade (rad/s),
-// z = deformação da malha. Cada arma tem a sua: um canhão leve mexe só em volta da cratera,
+// z = deformação da malha, w = comprimento das rachaduras sísmicas (rad; 0 = sem rachaduras). Cada arma tem a sua: um canhão leve mexe só em volta da cratera,
 // a carga sísmica percorre o planeta inteiro, o laser não tem onda mecânica.
 uniform vec4 imp_par[4];
 
@@ -207,6 +207,35 @@ void fragment() {
 		// Calor: branco no centro, cor da arma em volta, esfriando para brasa.
 		vec3 hot = mix(ic, vec3(1.0, 0.97, 0.9), exp(-id.w * 4.0));
 		emit += hot * iheat * 1.8 + mix(ic, vec3(1.0), 0.6) * ring * 0.9 + vec3(1.0, 0.97, 0.92) * flash * 0.45;
+		// Rachaduras sísmicas: sete fendas que saem do ponto atingido, serpenteiam pela superfície,
+		// crescem e esfriam de laranja para brasa.
+		if (imp_par[i].w > 0.0) {
+			vec3 n0 = id.xyz;
+			vec3 t1 = normalize(cross(n0, abs(n0.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+			vec3 t2 = cross(n0, t1);
+			vec3 pr = dn - n0 * dot(dn, n0);
+			float phi = atan(dot(pr, t2), dot(pr, t1));
+			float reach = imp_par[i].w * clamp(id.w / 0.45, 0.0, 1.0);
+			float seg = 6.2831853 / 7.0;
+			// Fenda mais próxima: ângulo-base com desvio próprio e zigue-zague ao longo do caminho.
+			float j = floor((phi + 3.1415927) / seg + 0.5);
+			float hj = fract(sin(j * 17.13 + float(i) * 5.7) * 43758.55);
+			float lj = reach * (0.55 + 0.45 * hj);
+			float zz = 0.22 * sin(ang * 38.0 + j * 2.3) + 0.12 * sin(ang * 91.0 + j * 5.1);
+			float phj = j * seg - 3.1415927 + (hj - 0.5) * 0.5 + zz;
+			float m = abs(mod(phi - phj + 3.1415927, 6.2831853) - 3.1415927);
+			float lateral = m * sin(max(ang, 0.001));
+			float taper = clamp(1.0 - ang / max(lj, 0.001), 0.0, 1.0);
+			float w = 0.01 + 0.03 * taper;
+			float aa = fwidth(lateral);
+			float inside = step(ang, lj) * smoothstep(0.03, 0.06, ang);
+			float crack = (1.0 - smoothstep(w - aa, w + aa, lateral)) * inside;
+			float rim = (1.0 - smoothstep(w * 2.2 - aa, w * 2.2 + aa, lateral)) * inside;
+			float cool = clamp((id.w - 0.6) / 1.6, 0.0, 1.0);
+			vec3 lava = mix(vec3(1.0, 0.78, 0.3), vec3(0.85, 0.2, 0.06), cool);
+			col *= 1.0 - 0.55 * rim * (1.0 - cool * 0.5);
+			emit += lava * crack * (1.0 - smoothstep(2.0, 3.0, id.w)) * 1.6;
+		}
 	}
 	ALBEDO = col + emit;
 }
