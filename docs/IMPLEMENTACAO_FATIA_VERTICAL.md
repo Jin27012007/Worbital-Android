@@ -905,13 +905,25 @@ Se ele chegar, os dois planetas se despedaçam e você perde (`incursion_impact`
 
 **IA.** Quando a IA é o alvo, ela prioriza Érebo e dá peso triplo aos disparos (cada acerto empurra a rota). O intruso prioriza o alvo. Numa amostra de 6 partidas IA × IA (arquétipos variados no alvo), Érebo foi repelido em 4, com 6 a 9 acertos. Nas outras 2 chegou com 4 acertos.
 
-**Interface.** O painel mostra a linha da fenda, por exemplo "FENDA: Érebo em rota de colisão · impacto em 6 rodadas · falta desviar 112 UW". Quando a rota fica livre, passa a mostrar a folga. Na vista aparecem a **rota prevista** (tracejada, vermelha enquanto colide e verde depois de desviada), um anel onde o seu planeta estará no encontro e a fenda. A fenda é um rasgo de borda serrilhada e brilho violeta (`shaders/rift.gdshader`) que abre enquanto o planeta surge, crescendo de dentro dela, e se fecha quando a incursão termina. No choque, a câmera desliza até o ponto de contato, três bolas de fogo enormes se sucedem, os dois planetas viram destroços no instante do contato (não no início da animação) e o resultado espera a explosão aparecer.
+**Interface.** O painel mostra a linha da fenda, por exemplo "FENDA: Érebo em rota de colisão · impacto em 6 rodadas · falta desviar 112 UW". Quando a rota fica livre, passa a mostrar a folga. Na vista aparecem a **rota prevista** (tracejada, vermelha enquanto colide e verde depois de desviada), um anel onde o seu planeta estará no encontro e a fenda. A fenda é um rasgo de borda serrilhada e brilho violeta (`shaders/rift.gdshader`) que abre enquanto o planeta surge, crescendo de dentro dela, e se fecha quando a incursão termina. No choque, a câmera desliza bem perto do ponto de contato (cerca de 9 raios do intruso). Os dois planetas se achatam um contra o outro, tremem e brilham por meio segundo e então explodem juntos (veja 10.10). Os blocos não atravessam o outro planeta: espirram para os lados e para trás. O resultado espera 4,6 s para a explosão aparecer inteira.
 
 ![A fenda e Érebo no início](img/incursao_fenda.png)
 ![Rota de colisão prevista](img/incursao_rota.png)
 ![O choque planetário](img/incursao_choque.png)
 
 Testes novos (`tests/unit/test_incursion.gd`, 9): rota nominal colide, impacto sem desvio dá derrota, impulso por tipo de dano e continuidade, desvio repele, núcleo destruído para o intruso, save mantém a rota, nunca conta como repelido ainda em rota, alvo perdido e partida IA com rival. Simulação de balanceamento: `tests/tools/incursion_sim.gd`.
+
+## 10.10 Explosão planetária
+
+Quando o núcleo de um planeta chega a zero, ele não vira casca de repente: toca uma sequência de cerca de 3 s, só na apresentação (`SystemView3D.start_planet_blast`).
+
+1. **Carga (0,6 s):** o golpe final abre a cratera e o planeta incha, treme e brilha cada vez mais. No choque da incursão, os planetas se achatam na direção do contato.
+2. **Detonação:** clarão branco, núcleo incandescente, onda de choque em anel no plano da órbita e uma casca esférica, todos em 3D, mais uma bola de fogo do tamanho do planeta.
+3. **Fragmentação:** a casca que sobra do voxel é cortada em até 18 blocos (cada triângulo vai para o bloco da direção mais próxima) com as texturas de crosta, manto e núcleo. Os blocos voam para fora girando, desaceleram e ficam à deriva no lugar do planeta, junto de uma chuva de até 420 destroços.
+
+O golpe final é detectado no `add_flash` do impacto que zera o núcleo: a última cratera pendente de um planeta com núcleo 0. Até a detonação, `_blast_hold` segura o estado de destruído. Captura: `tests/tools/screenshot_blast.gd`.
+
+![Explosão planetária: carga, detonação, blocos voando e destroços à deriva](img/explosao_planeta.png)
 
 ## 11. Pendências conhecidas
 

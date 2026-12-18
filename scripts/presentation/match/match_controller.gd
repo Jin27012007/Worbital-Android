@@ -323,7 +323,7 @@ func _advance_playback(delta: float) -> void:
 
 func _show_impact(imp: Dictionary) -> void:
 	if String(imp.get("kind", "")) == "collision":
-		_result_wait = 3.2
+		_result_wait = 4.6
 	view.add_flash(imp["position"], int(imp["damage"]), String(imp.get("kind", "impact")), StringName(imp.get("body_id", "")), StringName(imp.get("projectile_id", "")))
 
 

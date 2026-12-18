@@ -78,9 +78,9 @@ func _process(_delta: float) -> bool:
 				_stage = 7
 		7:
 			var k := _frames - _t0
-			if k % 15 == 0 and _shots_c < 30:
+			if k % 5 == 0 and _shots_c < 40:
 				_shot("inc_05_choque_%02d" % _shots_c)
 				_shots_c += 1
-			if _shots_c >= 30:
+			if _shots_c >= 40:
 				return true
 	return false

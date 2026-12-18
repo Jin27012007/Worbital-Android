@@ -111,6 +111,11 @@ var _rift_halo: MeshInstance3D = null
 var _rift_open: float = 1.0
 var _emerge: float = 1.0
 var _shatter_pending: Dictionary = {}
+## Explosões planetárias em andamento (núcleo destruído ou choque): o planeta incha, brilha e
+## treme por `build` segundos e então se despedaça. Enquanto isso fica em `_blast_hold`.
+var _blasts: Array[Dictionary] = []
+var _blast_hold: Dictionary = {}
+const BLAST_BUILD := 0.6
 var _in_playback: bool = false
 ## Aproximação suave da câmera (choque da incursão): {from_t, from_d, to_t, to_d, k}.
 var _cam_glide: Dictionary = {}
@@ -679,7 +684,7 @@ func _sync_craters(p: PlanetState, nodes: Dictionary) -> void:
 	var frac := float(p.combat.core) / float(maxi(p.combat.core_max, 1))
 	var pending := int(_crater_pending.get(p.entity_id, 0))
 	var shown := p.craters.slice(0, maxi(p.craters.size() - pending, 0))
-	var destroyed := p.combat.core <= 0 and pending == 0 and not _shatter_pending.has(p.entity_id)
+	var destroyed := p.combat.core <= 0 and pending == 0 and not _shatter_pending.has(p.entity_id) and not _blast_hold.has(p.entity_id)
 	var first := String(nodes["crater_sig"]).is_empty()
 	nodes["crater_sig"] = "x"
 	if vp.apply_damage(shown, frac, destroyed) and not first and vp.last_removed.size() > 0:
@@ -687,14 +692,16 @@ func _sync_craters(p: PlanetState, nodes: Dictionary) -> void:
 
 
 ## Voxels arrancados viram destroços que voam do planeta e somem (a explosão final é bem maior).
-func _spawn_debris(vp: VoxelPlanet, destroyed: bool) -> void:
-	var count := mini(vp.last_removed.size(), 260 if destroyed else 70)
+func _spawn_debris(vp: VoxelPlanet, destroyed: bool, chunk: float = 1.0, boost: float = 1.0) -> void:
+	var count := mini(vp.last_removed.size(), (420 if chunk <= 1.0 else 26) if destroyed else 70)
+	if count <= 0:
+		return
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.instance_count = count
 	var box := BoxMesh.new()
-	box.size = Vector3.ONE * vp.voxel
+	box.size = Vector3.ONE * vp.voxel * chunk
 	mm.mesh = box
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
@@ -706,7 +713,7 @@ func _spawn_debris(vp: VoxelPlanet, destroyed: bool) -> void:
 	add_child(mi)
 	var origin := vp.global_transform
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(vp.get_instance_id()) + vp.last_removed.size()
+	rng.seed = hash(vp.get_instance_id()) + vp.last_removed.size() + int(chunk * 10.0)
 	var parts := []
 	var step := float(vp.last_removed.size()) / float(count)
 	for k in count:
@@ -715,10 +722,11 @@ func _spawn_debris(vp: VoxelPlanet, destroyed: bool) -> void:
 		var layer: int = vp.last_removed_layers[src]
 		var pos := origin * local
 		var out := (pos - origin.origin).normalized()
-		var speed := rng.randf_range(0.15, 0.6) * (2.2 if destroyed else 1.0)
+		var speed := rng.randf_range(0.15, 0.6) * (2.2 if destroyed else 1.0) * boost / sqrt(chunk)
 		var vel := (out + Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4))) * speed
 		var col: Color = [Color(0.82, 0.6, 0.38), Color(1.0, 0.38, 0.2), Color(1.0, 0.72, 0.15), Color(1.0, 0.97, 0.65)][layer]
-		parts.append({"pos": pos, "vel": vel, "spin": Vector3(rng.randf(), rng.randf(), rng.randf()).normalized(), "rate": rng.randf_range(2.0, 7.0), "col": col})
+		var sc := rng.randf_range(0.6, 1.4) if chunk > 1.0 else 1.0
+		parts.append({"pos": pos, "vel": vel, "spin": Vector3(rng.randf(), rng.randf(), rng.randf()).normalized(), "rate": rng.randf_range(2.0, 7.0) / chunk, "col": col, "sc": sc})
 		mm.set_instance_color(k, col)
 	_debris.append({"node": mi, "mm": mm, "parts": parts, "age": 0.0})
 
@@ -739,7 +747,7 @@ func _update_debris(delta: float) -> void:
 			var pt: Dictionary = parts[k]
 			pt["pos"] = (pt["pos"] as Vector3) + (pt["vel"] as Vector3) * delta
 			pt["vel"] = (pt["vel"] as Vector3) * (1.0 - 0.25 * delta)
-			var basis := Basis(pt["spin"], age * float(pt["rate"])).scaled(Vector3.ONE * (0.4 + 0.6 * fade))
+			var basis := Basis(pt["spin"], age * float(pt["rate"])).scaled(Vector3.ONE * (0.4 + 0.6 * fade) * float(pt.get("sc", 1.0)))
 			mm.set_instance_transform(k, Transform3D(basis, pt["pos"]))
 			var c: Color = pt["col"]
 			mm.set_instance_color(k, Color(c.r, c.g, c.b, fade))
@@ -884,7 +892,14 @@ func add_flash(pos: Vector2, damage: int, kind: String = "impact", body_id: Stri
 func _planet_react(body_id: StringName, nrm_uw: Vector2, prof: Dictionary, f: Dictionary) -> void:
 	if not _planet_nodes.has(body_id):
 		return
+	# Golpe final: o núcleo chegou a zero e esta é a última cratera pendente -> explosão planetária.
+	var pl := session.state.get_planet(body_id)
+	var killing := pl != null and pl.combat.core <= 0 and int(_crater_pending.get(body_id, 0)) == 1 and not _blast_hold.has(body_id)
+	if killing:
+		_blast_hold[body_id] = true
 	_reveal_crater(body_id)
+	if killing:
+		start_planet_blast(body_id, BLAST_BUILD)
 	var nodes: Dictionary = _planet_nodes[body_id]
 	var vp: VoxelPlanet = nodes["sphere"]
 	var world_n := Vector3(nrm_uw.x, 0.0, nrm_uw.y).normalized()
@@ -1316,7 +1331,7 @@ func _process(delta: float) -> void:
 		root.position = w3(_body_pos.get(p.entity_id, Vector2.ZERO))
 		if _emerge < 1.0 and IncursionRules.is_invader_planet(session.state, p.entity_id):
 			root.scale = Vector3.ONE * maxf(0.01, ease(_emerge, 0.4))
-		elif root.scale != Vector3.ONE:
+		elif root.scale != Vector3.ONE and not nodes.has("blast"):
 			root.scale = Vector3.ONE
 		# Tranco do impacto: o planeta recua na direção do golpe e volta oscilando.
 		var sphere_n: Node3D = nodes["sphere"]
@@ -1331,6 +1346,8 @@ func _process(delta: float) -> void:
 				var off := -float(sh["amp"]) * exp(-t * 7.0) * cos(t * 38.0)
 				sphere_n.position = (sh["dir"] as Vector3) * off
 		(sphere_n as VoxelPlanet).tick_impacts(delta)
+		if nodes.has("frags"):
+			_update_frags(nodes, delta)
 		# Rotação determinística: os slots giram com o planeta (o impacto escolhe o slot pela posição).
 		var period := session.catalog.planet(p.definition_id).rotation_period_ticks
 		var whole := int(floor(_view_tick))
@@ -1341,6 +1358,7 @@ func _process(delta: float) -> void:
 		if shield.visible:
 			var frac := float(c.shield) / float(c.shield_max)
 			(nodes["shield_mat"] as ShaderMaterial).set_shader_parameter("color", Color(0.4, 0.85, 1.0, 0.25 + 0.55 * frac))
+	_update_blasts(delta)
 	# Corpos menores
 	for id in _minor_nodes:
 		var mn: MeshInstance3D = _minor_nodes[id]
@@ -2225,28 +2243,238 @@ func _draw_incursion_route() -> bool:
 	return true
 
 
-## Choque planetário: clarão enorme, onda de choque e os dois planetas viram destroços agora.
+## Choque planetário: os dois planetas se achatam um contra o outro, brilham e explodem juntos,
+## com bolas de fogo em sequência; a câmera desliza bem perto do ponto de contato.
 func _collision_flash(pos: Vector2, other_id: StringName, invader_id: StringName) -> void:
+	# Ponto de contato desenhado: meio do caminho entre os dois planetas como aparecem na tela.
+	var mid := _spread(pos)
+	if _body_pos.has(other_id) and _body_pos.has(invader_id):
+		mid = (_body_pos[other_id] + _body_pos[invader_id]) * 0.5
+	var c3 := w3(mid, 0.0)
+	var build := 0.5
 	for id in [other_id, invader_id]:
 		_shatter_pending.erase(id)
-		var p := session.state.get_planet(id)
-		if p != null and _planet_nodes.has(id):
-			var nodes: Dictionary = _planet_nodes[id]
-			nodes["shake"] = {"t": 0.0, "dir": Vector3.RIGHT, "amp": 0.12}
-			_sync_craters(p, nodes)
-	# A câmera desliza até o choque.
-	_cam_glide = {"from_t": _target, "from_d": _dist, "to_t": w3(_spread(pos), 0.0), "to_d": _home_dist * 0.42, "k": 0.0}
+		var pl := session.state.get_planet(id)
+		if pl == null or not _planet_nodes.has(id):
+			continue
+		if pl.combat.core > 0:
+			_sync_craters(pl, _planet_nodes[id])
+			continue
+		var me := w3(_body_pos.get(id, pos))
+		var axis := c3 - me
+		axis.y = 0.0
+		start_planet_blast(id, build, axis.normalized() if axis.length() > 0.001 else Vector3.RIGHT)
 	var inv := session.state.get_planet(invader_id)
 	var rv := (inv.radius_uw if inv != null else 26.0) * PLANET_VIS_SCALE * S
+	_cam_glide = {"from_t": _target, "from_d": _dist, "to_t": c3,
+		"to_d": clampf(rv * 9.0, _fit_dist * ZOOM_MIN_FRACTION, _home_dist * 0.3), "k": 0.0}
 	var prof := _boom_profile(&"weapon.heavy_cannon")
 	prof.merge({"scale": 1.8, "extra": "", "cluster": 1}, true)
-	# Três bolas de fogo em sequência: o clarão do contato, a fragmentação e o rescaldo.
-	for i in 3:
-		var jit := Vector2(_h(7.1 + float(i)) - 0.5, _h(3.3 + float(i)) - 0.5) * 30.0 * float(i)
-		var f := {"age": -0.22 * float(i), "pos": _vis(pos + jit), "damage": 120, "kind": "impact", "seed": 3.1 + float(i) * 1.7,
-			"dur": BOOM_TIME * (2.4 - 0.4 * float(i)), "prof": prof, "r3": rv * (2.3 - 0.5 * float(i))}
+	# Clarão do contato, a grande bola de fogo da fragmentação e o rescaldo.
+	var spec := [[0.0, 0.8, 1.1], [build + 0.05, 1.5, 2.2]]
+	for i in spec.size():
+		var jit := Vector2(_h(7.1 + float(i)) - 0.5, _h(3.3 + float(i)) - 0.5) * 24.0 * float(i)
+		var f := {"age": -float(spec[i][0]), "pos": mid + jit, "damage": 120, "kind": "impact", "seed": 3.1 + float(i) * 1.7,
+			"dur": BOOM_TIME * float(spec[i][2]), "prof": prof, "r3": rv * float(spec[i][1])}
 		_make_air_boom(f)
 		_flashes.append(f)
+
+
+## Explosão de um planeta: inchaço e tremor crescentes com o interior brilhando (ou, no choque,
+## achatamento na direção `axis`), e então o núcleo detona: clarão, onda de choque em anel e
+## casca esférica, bola de fogo, blocos grandes da crosta e uma chuva de destroços.
+func start_planet_blast(pid: StringName, build: float = BLAST_BUILD, axis: Vector3 = Vector3.ZERO) -> void:
+	if not _planet_nodes.has(pid):
+		return
+	for b in _blasts:
+		if b["id"] == pid:
+			return
+	_blast_hold[pid] = true
+	var nodes: Dictionary = _planet_nodes[pid]
+	var p := session.state.get_planet(pid)
+	var rv := (p.radius_uw if p != null else 20.0) * PLANET_VIS_SCALE * S
+	var fx := Node3D.new()
+	add_child(fx)
+	var b := {"id": pid, "t": 0.0, "build": build, "axis": axis, "rv": rv, "fired": false, "fx": fx,
+		"glow": _halo_part(fx), "flash": _halo_part(fx), "ring": _puff_part(fx, 1, 48), "shell": _puff_part(fx, 1, 40),
+		"core": _puff_part(fx, 2, 24)}
+	(b["core"] as MeshInstance3D).material_override.render_priority = 2
+	nodes["blast"] = b
+	_blasts.append(b)
+
+
+func _update_blasts(delta: float) -> void:
+	for i in range(_blasts.size() - 1, -1, -1):
+		var b: Dictionary = _blasts[i]
+		b["t"] = float(b["t"]) + delta
+		var t: float = b["t"]
+		var build: float = b["build"]
+		var pid: StringName = b["id"]
+		var nodes: Dictionary = _planet_nodes.get(pid, {})
+		var rv: float = b["rv"]
+		var fx: Node3D = b["fx"]
+		if nodes.is_empty() or t > build + 2.2:
+			fx.queue_free()
+			_blasts.remove_at(i)
+			_blast_hold.erase(pid)
+			if not nodes.is_empty():
+				nodes.erase("blast")
+			continue
+		var root: Node3D = nodes["root"]
+		var sphere_n: Node3D = nodes["sphere"]
+		fx.position = root.position
+		var axis: Vector3 = b["axis"]
+		if t < build:
+			var k := t / build
+			var e := k * k
+			# Antes de detonar: tremor e brilho crescentes; no choque, os planetas se esmagam.
+			var jit := Vector3(sin(t * 91.0), sin(t * 67.0 + 1.3) * 0.5, cos(t * 79.0)) * rv * 0.05 * e
+			if axis != Vector3.ZERO:
+				var sa := 1.0 - 0.38 * e
+				var sp := 1.0 + 0.16 * e
+				var cols := [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
+				var bas := Basis()
+				for c in 3:
+					var v: Vector3 = cols[c]
+					var along := axis * axis.dot(v)
+					bas[c] = along * sa + (v - along) * sp
+				root.basis = bas
+				sphere_n.position = axis * rv * 0.35 * e + jit
+			else:
+				var sw := 1.0 + 0.1 * e + 0.03 * e * sin(t * 48.0)
+				root.basis = Basis.from_scale(Vector3.ONE * sw)
+				sphere_n.position = jit
+			_set_halo(b["glow"], Vector3.ZERO, rv * (1.25 + 0.5 * e), _fire(0.3 - 0.2 * e, false), 0.3 + 2.2 * e, 2.2)
+			continue
+		if not b["fired"]:
+			b["fired"] = true
+			root.basis = Basis()
+			sphere_n.position = Vector3.ZERO
+			_blast_hold.erase(pid)
+			nodes.erase("blast")
+			_detonate(pid, nodes, axis)
+		var k2 := (t - build) / 2.2
+		_set_halo(b["glow"], Vector3.ZERO, rv * (1.6 + 1.6 * k2), _fire(0.25 + 0.5 * k2, false), 2.6 * pow(1.0 - k2, 2.0), 1.8)
+		_set_halo(b["flash"], Vector3.ZERO, rv * (1.4 + 2.5 * minf(k2 / 0.12, 1.0)), Color(1, 1, 0.94), 3.0 * maxf(1.0 - k2 / 0.16, 0.0), 1.6)
+		_set_part(b["core"], Vector3.ZERO, rv * 1.05 * (1.0 + 0.6 * minf(k2 / 0.1, 1.0)), Color(1, 1, 0.96), maxf(1.0 - k2 / 0.14, 0.0))
+		# Onda de choque em anel (plano da órbita) e casca esférica, ambas em 3D.
+		var kr := minf(k2 / 0.7, 1.0)
+		var rr := rv * (1.2 + 7.5 * (1.0 - pow(1.0 - kr, 2.5)))
+		var ring: MeshInstance3D = b["ring"]
+		_set_part(ring, Vector3.ZERO, 1.0, Color(1.0, 0.86, 0.55), 0.9 * (1.0 - kr))
+		ring.basis = Basis.from_scale(Vector3(rr, rr * 0.07, rr))
+		var ks := minf(k2 / 0.45, 1.0)
+		_set_part(b["shell"], Vector3.ZERO, rv * (1.1 + 3.4 * (1.0 - pow(1.0 - ks, 2.0))), Color(1, 0.95, 0.85), 0.7 * (1.0 - ks))
+
+
+## Quebra a casca que sobrou do planeta em blocos (cada triângulo vai para o bloco da direção
+## mais próxima) que voam para fora girando e ficam à deriva no lugar do planeta.
+func _fracture(nodes: Dictionary, vp: VoxelPlanet, axis: Vector3) -> void:
+	var am := vp.mesh as ArrayMesh
+	if am == null or am.get_surface_count() == 0:
+		return
+	var arr := am.surface_get_arrays(0)
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = vp.seed_value * 31 + 5
+	var K := 18
+	var cells: Array[Vector3] = []
+	for i in K:
+		var y := 1.0 - 2.0 * (float(i) + 0.5) / float(K)
+		var rr := sqrt(maxf(1.0 - y * y, 0.0))
+		var th := float(i) * 2.39996 + rng.randf_range(-0.3, 0.3)
+		cells.append(Vector3(rr * cos(th), y, rr * sin(th)).normalized())
+	var buckets: Array = []
+	for i in K:
+		buckets.append([])
+	for q in range(0, idx.size(), 3):
+		var cen := (verts[idx[q]] + verts[idx[q + 1]] + verts[idx[q + 2]]) / 3.0
+		var dn := cen.normalized()
+		var best := 0
+		var bd := -2.0
+		for i in K:
+			var d := dn.dot(cells[i])
+			if d > bd:
+				bd = d
+				best = i
+		var bk: Array = buckets[best]
+		bk.append(idx[q])
+		bk.append(idx[q + 1])
+		bk.append(idx[q + 2])
+	var root: Node3D = nodes["root"]
+	var frags: Array = []
+	for i in K:
+		var tri: Array = buckets[i]
+		if tri.size() < 9:
+			continue
+		var remap := {}
+		var fv := PackedVector3Array()
+		var fn := PackedVector3Array()
+		var fi := PackedInt32Array()
+		for v in tri:
+			var ni: int = remap.get(v, -1)
+			if ni < 0:
+				ni = fv.size()
+				remap[v] = ni
+				fv.append(verts[v])
+				fn.append(norms[v])
+			fi.append(ni)
+		var a2 := []
+		a2.resize(Mesh.ARRAY_MAX)
+		a2[Mesh.ARRAY_VERTEX] = fv
+		a2[Mesh.ARRAY_NORMAL] = fn
+		a2[Mesh.ARRAY_INDEX] = fi
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
+		var mi := MeshInstance3D.new()
+		mi.mesh = m
+		mi.material_override = vp.material_override
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+		mi.transform = vp.transform
+		var dir := (vp.basis * cells[i]).normalized()
+		if axis != Vector3.ZERO and dir.dot(axis) > 0.0:
+			# No choque, os blocos não atravessam o outro planeta: espirram para os lados e para trás.
+			dir = (dir - axis * dir.dot(axis) * 1.6).normalized()
+		frags.append({"node": mi, "base": vp.transform, "dir": dir, "dist": vp.radius * rng.randf_range(1.0, 2.3),
+			"spin": Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized(),
+			"rate": rng.randf_range(1.5, 4.0), "age": 0.0})
+	vp.visible = false
+	(nodes["structs"] as Node3D).visible = false
+	nodes["frags"] = frags
+
+
+func _update_frags(nodes: Dictionary, delta: float) -> void:
+	for fr in nodes["frags"]:
+		fr["age"] = float(fr["age"]) + delta
+		var t: float = fr["age"]
+		var mi: MeshInstance3D = fr["node"]
+		var base: Transform3D = fr["base"]
+		var out := float(fr["dist"]) * (1.0 - exp(-t * 1.7)) + 0.004 * t
+		var ang := float(fr["rate"]) * (1.0 - exp(-t * 0.9)) + 0.05 * t
+		mi.transform = Transform3D(Basis(fr["spin"], ang) * base.basis, base.origin + (fr["dir"] as Vector3) * out)
+
+
+func _detonate(pid: StringName, nodes: Dictionary, axis: Vector3 = Vector3.ZERO) -> void:
+	var p := session.state.get_planet(pid)
+	var vp: VoxelPlanet = nodes["sphere"]
+	if p != null:
+		var mi_d := vp.apply_damage(p.craters.slice(0, maxi(p.craters.size() - int(_crater_pending.get(pid, 0)), 0)), 0.0, true)
+		nodes["crater_sig"] = "x"
+		if mi_d and vp.last_removed.size() > 0:
+			_spawn_debris(vp, true, 1.0, 1.7)
+		_fracture(nodes, vp, axis)
+	nodes["shake"] = {"t": 0.0, "dir": Vector3.RIGHT, "amp": 0.08}
+	var rv := (p.radius_uw if p != null else 20.0) * PLANET_VIS_SCALE * S
+	var prof := _boom_profile(&"weapon.heavy_cannon")
+	prof.merge({"scale": 1.8, "extra": "", "cluster": 1}, true)
+	var pos := _body_pos.get(pid, Vector2.ZERO) as Vector2
+	var f := {"age": 0.0, "pos": pos, "damage": 120, "kind": "impact", "seed": 5.3 + float(absi(hash(pid)) % 97) * 0.1,
+		"dur": BOOM_TIME * 1.8, "prof": prof, "r3": rv * 1.15}
+	_make_air_boom(f)
+	_flashes.append(f)
 
 
 ## Previsão da incursão, recalculada só quando o estado muda (a rota é desenhada a cada quadro).
