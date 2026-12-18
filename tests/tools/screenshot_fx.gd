@@ -84,7 +84,7 @@ func _stage_surface() -> void:
 	var cv: Vector2 = bp[me.entity_id]  # onde o planeta é desenhado
 	var c: Vector2 = (_view.get("_body_dom") as Dictionary)[me.entity_id]  # posição na simulação
 	_view.set("_target", Vector3(cv.x * 0.01, 0, cv.y * 0.01))
-	_view.set("_dist", float(_view.get("_home_dist")) * 0.62)
+	_view.set("_dist", float(_view.get("_home_dist")) * 0.36)
 	_view.call("_update_camera")
 	var ang := -PI * 0.25
 	var wid: StringName = &"weapon.heavy_cannon"

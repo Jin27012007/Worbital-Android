@@ -1162,7 +1162,6 @@ func _log_event(e: DomainEvent) -> void:
 		&"dynamic_event.announced":
 			var ed := cat.dynamic_event(StringName(e.payload["definition_id"]))
 			_append_log("[color=#8cf]Aviso: %s na rodada %d[/color]" % [Loc.t(ed.name_key), int(e.payload["start_round"])])
-			hud.toast("Aviso: %s na rodada %d" % [Loc.t(ed.name_key), int(e.payload["start_round"])])
 		&"dynamic_event.started":
 			var ed := cat.dynamic_event(StringName(e.payload["definition_id"]))
 			_append_log("[color=#fc6]Evento: %s — %s[/color]" % [Loc.t(ed.name_key), Loc.t(ed.description_key)])
@@ -1197,7 +1196,6 @@ func _log_event(e: DomainEvent) -> void:
 			var od := cat.objective(StringName(e.payload["objective_id"]))
 			var mine := e.source_entity_id == _human_id
 			_append_log("[color=%s]Objetivo: %s — %s[/color]" % ["#9f9" if mine else "#f98", Loc.t(od.name_key), "você" if mine else "IA"])
-			hud.toast("Objetivo cumprido: %s (%s)" % [Loc.t(od.name_key), "você" if mine else "IA"])
 		&"diplomacy.proposed":
 			if String(e.payload.get("kind", "")) == "trade":
 				_append_log("Proposta de comércio: " + _trade_text(e.payload["terms"]))

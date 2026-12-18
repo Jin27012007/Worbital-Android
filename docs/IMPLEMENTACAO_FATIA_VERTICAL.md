@@ -782,7 +782,7 @@ As texturas trocaram o aspecto realista por um visual de desenho animado:
   - bola de fogo de 7 a 13 esferas espalhadas em volume (também para cima e para baixo), com três faixas de luz chapadas vindas de uma luz fixa no mundo. Elas esfriam de branco para amarelo, laranja e vermelho escuro e encolhem até sumir, sem fumaça;
   - onda de choque como casca esférica que se expande (só a borda aparece);
   - faíscas em gotas alongadas na direção do voo, e brasas flutuando no fim;
-  - em 2D ficam só o brilho difuso e o número de dano com sombra.
+  - sem números de dano nem rótulo de interceptação.
   - As interceptações usam a mesma explosão, menor.
 - **Sem contornos:** saíram os traços dos planetas, das luas e dos efeitos. O volume vem só da luz em bandas e de uma borda levemente sombreada.
 - **Antisserrilhado:**
@@ -804,11 +804,11 @@ Há duas variações de explosão:
   3. **Onda de choque** na própria superfície do planeta, com alcance definido pela arma (ver abaixo).
   4. **Reação do planeta** (ver abaixo): cratera aberta no instante do impacto, calor, onda de choque na superfície e tranco.
   5. **Estilhaços e respingos** em 3D: gotas alongadas lançadas em todas as direções do hemisfério em volta da normal, que caem de volta de leve. Saem incandescentes e esfriam para a cor do solo.
-  6. **Cratera em brasa** (halo e miolo 3D) depois do colapso, e o número de dano (2D).
+  6. **Cratera em brasa** (halo e miolo 3D) depois do colapso.
 
 A esfera fica com só um terço dentro do planeta: enterrada pela metade, vista de cima, ela virava um meio disco de corte reto. O brilho é misturado, não somado: somar estourava para branco nas regiões claras do planeta e mostrava as bordas duras das cores cartoon.
 
-Em 2D continuam só os números de dano, o risco de lente e os extras desenhados por arma (anéis do EMP, rachaduras sísmicas, implosão e perfuração).
+Em 2D continuam só o risco de lente e os extras desenhados por arma (anéis do EMP, rachaduras sísmicas, implosão e perfuração).
 
 A captura `tests/tools/screenshot_fx.gd` gera `fx.png` (armas e explosões no ar) e `fx_s0..5.png` (as fases da explosão de superfície).
 
@@ -866,6 +866,18 @@ A explosão de superfície agora mexe no próprio planeta, no instante em que o 
 - **Tranco.** O planeta é empurrado na direção do golpe e volta oscilando em 0,8 s. A força vem da escala e do campo `jolt` do perfil da arma: morteiro e carga sísmica sacodem muito, EMP não sacode.
 
 Toda a fumaça foi retirada: o anel de poeira da explosão de superfície, as bolhas de fumaça atrás dos mísseis e a fase cinza da bola de fogo no ar. No vácuo ela não se sustentaria e quebrava a leitura do impacto.
+
+### Vista sem barras, números e textos flutuantes
+
+![Vista limpa durante um disparo](img/orbitas_afastadas.png)
+
+A vista do sistema não tem mais nenhum texto ou indicador expositivo por cima:
+
+- saíram as barras de núcleo e escudo sob cada planeta (os valores ficam no painel da direita e nas abas **Planeta** e **Placar**);
+- saíram os números de dano e o rótulo "INTERCEPTADO" das explosões: o impacto se lê pela explosão, pela cratera e pela reação do planeta;
+- o registro do canto superior esquerdo ficou oculto (continua sendo preenchido) e os avisos flutuantes de eventos e objetivos saíram; eventos ficam em **Eventos do sistema** e objetivos na aba **Placar**.
+
+Ficam o anel na cor de cada participante, o triângulo sobre o seu planeta e os avisos de erro de ação (por exemplo, ação recusada ou falha ao salvar).
 
 ## 11. Pendências conhecidas
 

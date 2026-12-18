@@ -440,6 +440,9 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	lsb.set_content_margin_all(10)
 	log_panel.add_theme_stylebox_override("panel", lsb)
 	add_child(log_panel)
+	# Sem textos expositivos sobre a vista: o registro continua sendo preenchido, mas fica oculto
+	# (eventos, placar e objetivos estão nas abas do painel).
+	log_panel.visible = false
 	log_label = RichTextLabel.new()
 	log_label.bbcode_enabled = true
 	log_label.scroll_following = true

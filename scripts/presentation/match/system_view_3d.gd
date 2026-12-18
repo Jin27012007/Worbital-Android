@@ -1467,7 +1467,7 @@ func _draw_overlay() -> void:
 			var ang := _time * 0.8 + float(k) * PI / 2.0
 			_overlay.draw_circle(bsp + Vector2.from_angle(ang) * 16.0, 3.0, mcol, true, -1.0, true)
 	# Sem textos sobre o sistema: cada planeta ganha um anel na cor do participante (a do painel)
-	# e duas barras finas (núcleo e escudo). Nomes, ETAs e detalhes ficam nas abas da HUD.
+	# (sem barras nem números). Núcleo, escudo, nomes e detalhes ficam nas abas da HUD.
 	for p in session.state.planets:
 		var pos: Vector2 = _body_pos.get(p.entity_id, Vector2.ZERO)
 		var c3 := w3(pos)
@@ -1490,22 +1490,13 @@ func _draw_overlay() -> void:
 			# Seu planeta: marcador triangular acima do anel.
 			var tip := sp + Vector2(0, -rad_px - 4.0)
 			_overlay.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-7, -11), tip + Vector2(7, -11)]), col)
-		var c := p.combat
-		var w := maxf(36.0, rad_px * 2.0)
-		var top := sp + Vector2(-w * 0.5, rad_px + 5.0)
-		_overlay.draw_rect(Rect2(top, Vector2(w, 5)), Color(0.1, 0.1, 0.15, 0.85))
-		_overlay.draw_rect(Rect2(top, Vector2(w * float(c.core) / float(maxi(c.core_max, 1)), 5)), Color(0.95, 0.4, 0.35))
-		if c.shield_max > 0:
-			var top2 := top + Vector2(0, 7)
-			_overlay.draw_rect(Rect2(top2, Vector2(w, 4)), Color(0.1, 0.1, 0.15, 0.85))
-			_overlay.draw_rect(Rect2(top2, Vector2(w * float(c.shield) / float(c.shield_max), 4)), Color(0.4, 0.8, 1.0))
 	_draw_fx()
 
 
 # ---------------------------------------------------------------- Efeitos
 # Projéteis são modelos 3D pequenos (uma silhueta por família de arma), com luz em bandas, sem
 # contorno e com halo 3D de brilho. Rastros são tubos 3D no mesh dinâmico. Explosões são 3D
-# (esferas, halos, faíscas e estilhaços); no overlay 2D ficam só números, risco de lente e os
+# (esferas, halos, faíscas e estilhaços); no overlay 2D ficam só o risco de lente e os
 # extras desenhados por arma.
 
 const PROJ_SHADER := preload("res://shaders/projectile_toon.gdshader")
@@ -1711,30 +1702,10 @@ func _fire(t: float, intercept: bool) -> Color:
 	return (ramp[i] as Color).lerp(ramp[i + 1], x - float(i))
 
 
-## Explosão no ar, parte 2D: só o número de dano (o resto é 3D).
+## A explosão no ar é toda 3D (_make_air_boom); no overlay só entram extras do impacto em superfície.
 func _draw_boom(f: Dictionary, ppu: float) -> void:
 	if f.get("surface", false):
 		_draw_surface_boom(f, ppu)
-		return
-	var p3 := w3(f["pos"])
-	if camera.is_position_behind(p3):
-		return
-	var c := camera.unproject_position(p3)
-	var k := float(f["age"]) / float(f.get("dur", BOOM_TIME))
-	if k < 0.0:
-		return
-	var dmg := int(f["damage"])
-	var R := ppu * _air_r3(f)
-	var is_icp: bool = f["kind"] == "intercept"
-	# Bola de fogo, brilho, onda de choque, faíscas e brasas são 3D (_make_air_boom).
-	# Texto saltando, com sombra (sem contorno).
-	var bounce := -30.0 - 50.0 * k + 12.0 * absf(sin(k * 9.0)) * (1.0 - k)
-	var sp := c + Vector2(0, bounce - R * 0.4)
-	var ta := clampf((1.0 - k) * 1.6, 0.0, 1.0)
-	if is_icp:
-		_shadow_text(sp, "INTERCEPTADO", 18, Color(0.6, 1, 1, ta), ta)
-	elif dmg > 0:
-		_shadow_text(sp, "-%d" % dmg, 28 + mini(dmg / 4, 14), Color(1.0, 0.88, 0.3, ta), ta)
 
 
 ## Impacto em superfície (estilo anime), conforme o perfil da arma: esfera de explosão com franja
@@ -1751,13 +1722,12 @@ func _draw_surface_boom(f: Dictionary, ppu: float) -> void:
 	if k < 0.0:
 		return
 	var sd: float = f["seed"]
-	var dmg := int(f["damage"])
 	var nuw: Vector2 = f["normal"]
 	var n := (camera.unproject_position(w3(f["pos"] + nuw * 10.0)) - c).normalized()
 	var extra: String = pf["extra"]
 	var R := ppu * _boom_r3(f)
 	# Esfera, brilho, coluna de luz, estilhaços e brasa são 3D (_make_boom_sphere). Aqui ficam os
-	# extras por arma, o risco de lente e o número de dano.
+	# extras por arma e o risco de lente (sem números de dano).
 	var bloom: Color = pf["bloom"]
 	match extra:
 		"quake", "quake_ring":
@@ -1783,10 +1753,6 @@ func _draw_surface_boom(f: Dictionary, ppu: float) -> void:
 			_overlay.draw_line(c - n * flare * 0.9, c + n * flare * 0.9, Color(1, 1, 1, 0.6 * (1.0 - kb)), 1.5, true)
 	if extra == "pierce":
 		_fx_pierce(c, n, R, k, pf)
-	if dmg > 0:
-		var bounce := -34.0 - 50.0 * k + 12.0 * absf(sin(k * 9.0)) * (1.0 - k)
-		var ta := clampf((1.0 - k) * 1.6, 0.0, 1.0)
-		_shadow_text(c + Vector2(0, bounce - R * 0.6), "-%d" % dmg, 28 + mini(dmg / 4, 14), Color(1.0, 0.88, 0.3, ta), ta)
 
 
 ## Sísmica: rachaduras em zigue-zague que se abrem e brilham, e tremores em anéis repetidos.
@@ -1873,13 +1839,6 @@ func _fx_pierce(c: Vector2, n: Vector2, R: float, k: float, pf: Dictionary) -> v
 	_overlay.draw_line(c, c - n * depth, Color(fo.r, fo.g, fo.b, 0.6 * (1.0 - kp)), maxf(w * 1.8, 1.0), true)
 	_overlay.draw_line(c, c - n * depth, Color(1, 0.9, 0.85, 0.95 * (1.0 - kp)), maxf(w * 0.6, 1.0), true)
 	_glow(c - n * depth, R * 0.7, fo, 1.1 * (1.0 - kp))
-
-
-func _shadow_text(sp: Vector2, text: String, size: int, col: Color, a: float) -> void:
-	var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	var pos := sp - Vector2(w * 0.5, 0)
-	_overlay.draw_string(_font, pos + Vector2(2, 3), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.05, 0.03, 0.1, a * 0.55))
-	_overlay.draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 
 # ---------------------------------------------------------------- Entrada
