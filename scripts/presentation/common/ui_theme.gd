@@ -9,7 +9,7 @@ const PANEL_BG := Color(0.035, 0.05, 0.1, 0.84)
 ## Cor por participante, a mesma no painel (nomes) e nos anéis da vista: você em verde e cada
 ## inimigo com um tom próprio, na ordem dos participantes.
 const PLAYER_COLOR := Color(0.55, 0.95, 0.6)
-const ENEMY_COLORS: Array[Color] = [Color(1.0, 0.55, 0.45), Color(1.0, 0.82, 0.35), Color(0.85, 0.55, 1.0), Color(0.45, 0.85, 1.0)]
+const ENEMY_COLORS: Array[Color] = [Color(1.0, 0.55, 0.45), Color(1.0, 0.82, 0.35), Color(0.85, 0.55, 1.0), Color(0.45, 0.85, 1.0), Color(0.55, 1.0, 0.6), Color(1.0, 0.5, 0.8), Color(0.75, 0.95, 0.35), Color(1.0, 0.68, 0.2), Color(0.6, 0.65, 1.0), Color(0.4, 1.0, 0.88)]
 
 
 const TEXT := Color(0.9, 0.93, 1.0)

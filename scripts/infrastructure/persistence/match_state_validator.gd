@@ -38,6 +38,10 @@ static func validate(s: MatchState, catalog: ContentCatalog) -> ValidationResult
 	r.check_positive(s.star.mass_um, "star.mass_um")
 	r.check_positive(s.star.radius_uw, "star.radius_uw")
 	r.check_vector(s.star.position_uw, "star.position_uw")
+	if s.star.integrity < 0 or s.star.integrity > StarState.INTEGRITY_MAX:
+		r.add_error(&"ERR_OUT_OF_RANGE", "star.integrity")
+	if s.star.is_black_hole() and s.star.integrity > 0:
+		r.add_error(&"ERR_OUT_OF_RANGE", "star.collapsed_tick")
 	if s.system.star_id != s.star.entity_id:
 		r.add_error(&"ERR_BROKEN_REFERENCE", "system.star_id")
 
@@ -63,6 +67,8 @@ static func validate(s: MatchState, catalog: ContentCatalog) -> ValidationResult
 			r.add_error(&"ERR_OUT_OF_RANGE", path + ".period_ticks")
 		if o.epoch_tick < 0:
 			r.add_error(&"ERR_OUT_OF_RANGE", path + ".epoch_tick")
+		if o.decay_t0 >= 0 and (o.decay_ticks <= 0 or not s.star.is_black_hole() or o.parent_body_id != s.star.entity_id):
+			r.add_error(&"ERR_OUT_OF_RANGE", path + ".decay_ticks")
 
 	var planet_ids := {}
 	for i in s.planets.size():

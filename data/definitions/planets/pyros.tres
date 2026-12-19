@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="PlanetDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/planet_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"planet.volcanic.pyros"
+name_key = &"content.planet.pyros.name"
+description_key = &"content.planet.pyros.desc"
+base_mass_um = 30000.0
+base_radius_uw = 27.0
+composition = &"volcanic"
+atmosphere_pressure_atm = 0.3
+temperature_c = 210
+magnetic_field = &"weak"
+water_coverage_pct = 0
+axial_tilt_deg = 6.0
+rotation_period_ticks = 2200
+reactor_bonus = 2
+core_resistance_pct = -5
+base_color = Color(0.75, 0.22, 0.12, 1)
+accent_color = Color(1, 0.62, 0.2, 1)
+build_slots = 8

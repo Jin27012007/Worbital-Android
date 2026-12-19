@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="PlanetDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/planet_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"planet.icy.nivalis"
+name_key = &"content.planet.nivalis.name"
+description_key = &"content.planet.nivalis.desc"
+base_mass_um = 25000.0
+base_radius_uw = 29.0
+composition = &"icy"
+atmosphere_pressure_atm = 0.2
+temperature_c = -115
+magnetic_field = &"none"
+water_coverage_pct = 55
+axial_tilt_deg = 24.0
+rotation_period_ticks = 3300
+laboratory_bonus = 1
+mine_bonus = 1
+base_color = Color(0.9, 0.82, 0.92, 1)
+accent_color = Color(0.75, 0.55, 0.95, 1)
+build_slots = 8

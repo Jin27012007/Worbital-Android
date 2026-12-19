@@ -185,3 +185,23 @@ func test_free_combat_ai_match_with_three() -> void:
 		if e.event_type == &"projectile.spawned":
 			fired += 1
 	check(fired >= 10, "IA dispara livremente (%d)" % fired)
+
+
+func test_large_custom_arena_with_ten_ais() -> void:
+	check_eq(ScenarioDefinition.MAX_PARTICIPANTS, 11, "jogador + 10 IAs")
+	var base := catalog.scenario(&"scenario.arena.procedural")
+	for cfg in [[11, 5], [11, 0], [8, 8], [6, 10]]:
+		var a := ArenaGenerator.generate(catalog, base, 900 + cfg[0] * 10 + cfg[1], cfg[0], cfg[1])
+		check_eq(a.planets.size(), cfg[0] + cfg[1], "planetas (%d+%d)" % cfg)
+		var vr := ArenaGenerator.validate(catalog, a)
+		check(vr.is_valid(), "arena grande válida (%d+%d): %s" % [cfg[0], cfg[1], vr.describe()])
+		var vr2 := ValidationResult.new()
+		a.validate_definition(vr2, catalog)
+		check(vr2.is_valid(), "cenário grande válido: %s" % vr2.describe())
+	var session := _multi(91, 11, 5)
+	check_eq(session.state.participants.size(), 11, "11 participantes na partida")
+	check_eq(session.state.planets.size(), 16, "16 planetas")
+	var names := {}
+	for p in session.state.planets:
+		names[p.definition_id] = true
+	check(names.size() >= 10, "variedade de planetas: %d tipos" % names.size())

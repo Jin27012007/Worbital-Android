@@ -158,9 +158,13 @@ static func _roll_custom(catalog: ContentCatalog, base: ScenarioDefinition, rng:
 	var total := participants + neutrals
 	var radii: Array[float] = []
 	var r := snappedf(rng.randf_range(530.0, 615.0), 5.0)
+	# Sistemas cheios (até 16 planetas) usam órbitas mais juntas para a região não explodir;
+	# o mínimo (200) ainda deixa espaço para o cinturão longe das duas órbitas vizinhas.
+	var step_lo := 245.0 if total <= 7 else 200.0
+	var step_hi := 300.0 if total <= 7 else 230.0
 	for i in total:
 		radii.append(r)
-		r = snappedf(r + rng.randf_range(245.0, 300.0), 5.0)
+		r = snappedf(r + rng.randf_range(step_lo, step_hi), 5.0)
 	# Sorteio de órbitas: embaralhamento de Fisher–Yates com o RNG da arena.
 	var slots: Array = range(total)
 	for i in range(total - 1, 0, -1):

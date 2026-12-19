@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="PlanetDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/planet_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"planet.carbonaceous.noctis"
+name_key = &"content.planet.noctis.name"
+description_key = &"content.planet.noctis.desc"
+base_mass_um = 25000.0
+base_radius_uw = 25.0
+composition = &"carbonaceous"
+atmosphere_pressure_atm = 0.3
+temperature_c = -30
+magnetic_field = &"weak"
+water_coverage_pct = 0
+axial_tilt_deg = 14.0
+rotation_period_ticks = 3000
+laboratory_bonus = 1
+reactor_bonus = 1
+base_color = Color(0.18, 0.2, 0.32, 1)
+accent_color = Color(0.4, 0.75, 1, 1)
+build_slots = 8

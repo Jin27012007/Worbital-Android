@@ -630,13 +630,30 @@ func _refresh_hud() -> void:
 	parts.append("[color=#889]cap. %d[/color]" % me.wallet.capacity)
 	hud.res_label.text = "  ".join(parts)
 	var status: PackedStringArray = [_planet_status(me, "#" + UiTheme.PLAYER_COLOR.to_html(false))]
+	var foes: PackedStringArray = []
+	# Muitos adversários (até 10 IAs): fichas curtas (nome e núcleo), três por linha.
+	var compact := s.participants.size() > 5
 	for e in s.participants:
-		if e.entity_id != _human_id:
-			status.append(_planet_status(s.home_planet(e.entity_id), "#" + UiTheme.participant_color(s, e.entity_id, _human_id).to_html(false)) + (" · [color=#889]eliminado[/color]" if e.is_eliminated else "")
+		if e.entity_id == _human_id:
+			continue
+		var col := "#" + UiTheme.participant_color(s, e.entity_id, _human_id).to_html(false)
+		var hp := s.home_planet(e.entity_id)
+		if compact:
+			var tag := "[color=#889]✕[/color]" if e.is_eliminated else "[color=#f98]%d[/color]" % hp.combat.core
+			foes.append("[color=%s][b]%s[/b][/color] %s%s" % [col, Loc.def_name(session.catalog, hp.definition_id), tag,
+				" [color=#6ff]♦[/color]" if s.diplomacy.are_allied(_human_id, e.entity_id) else ""])
+		else:
+			foes.append(_planet_status(hp, col) + (" · [color=#889]eliminado[/color]" if e.is_eliminated else "")
 				+ (" · [color=#6ff]aliado[/color]" if s.diplomacy.are_allied(_human_id, e.entity_id) else ""))
+	var per_line := 3 if compact else 1
+	for i in range(0, foes.size(), per_line):
+		status.append("  ".join(foes.slice(i, i + per_line)))
 	var inc_line := _incursion_status()
 	if not inc_line.is_empty():
 		status.insert(0, inc_line)
+	var star_line := _star_status(me)
+	if not star_line.is_empty():
+		status.insert(0, star_line)
 	hud.status_label.text = "\n".join(status)
 	_refresh_actions(me)
 	_refresh_build(me)
@@ -1328,6 +1345,16 @@ func _log_event(e: DomainEvent) -> void:
 			_append_log("Nave avariada: casco %d" % int(e.payload["hull"]))
 		&"combat.gravity_well_opened":
 			_append_log("[color=#c9f]Poço gravitacional aberto: ativo nas rodadas %d–%d[/color]" % [int(e.payload["start_round"]), int(e.payload["end_round"])])
+		&"star.damaged":
+			if int(e.payload.get("integrity", 1)) > 0:
+				_append_log("[color=#fb6]Estrela atingida: -%d (integridade %d/%d)[/color]" % [int(e.payload["damage"]), int(e.payload["integrity"]), StarState.INTEGRITY_MAX])
+		&"star.collapsed":
+			_append_log("[color=#c9f][b]A ESTRELA COLAPSOU[/b]: virou um buraco negro. As órbitas viram espirais e os planetas começam a cair.[/color]")
+			hud.toast("A estrela virou um BURACO NEGRO!")
+		&"body.consumed":
+			_append_log("[color=#c9f]%s foi engolido pelo buraco negro[/color]" % _body_name(e.target_entity_id))
+			if session.state.get_planet(e.target_entity_id) != null:
+				hud.toast("%s engolido pelo buraco negro" % _body_name(e.target_entity_id))
 		&"star.solar_fury_started":
 			var broke := int(e.payload.get("alliances_broken", 0))
 			_append_log("[color=#f84][b]FÚRIA SOLAR[/b]: o relógio acabou. Escudos, antiaéreo, iscas e reparo de núcleo desligados; disparos sem Metal, +%d de Energia por rodada e dano ×1,5 e +0,5 a cada rodada (até ×4)%s[/color]"
@@ -1401,6 +1428,7 @@ func _show_result() -> void:
 		MatchResult.REASON_ALLIANCE: "Vitória da aliança: só restaram aliados",
 		MatchResult.REASON_REPELLED: "Planeta errante repelido",
 		MatchResult.REASON_INCURSION_IMPACT: "O planeta errante colidiu com o seu",
+		MatchResult.REASON_BLACK_HOLE: "Planetas engolidos pelo buraco negro",
 	}.get(r.reason, String(r.reason))
 	if r.reason == MatchResult.REASON_ALLIANCE and r.is_winner(_human_id) and not _hotseat:
 		text = "VITÓRIA DA ALIANÇA"
@@ -1433,6 +1461,23 @@ func _show_result() -> void:
 
 
 ## Linha da incursão no painel: rodadas até o impacto e quanto falta desviar (ou rota já livre).
+## Estrela bombardeada (integridade) ou buraco negro (quando o seu planeta cai no horizonte).
+func _star_status(me: PlanetState) -> String:
+	var st := session.state.star
+	if st.is_black_hole():
+		var o := session.state.orbit_of_body(me.entity_id)
+		var left := StarCollapseRules.rounds_left(session.state, o, me.radius_uw) if o != null else -1.0
+		if st.is_consumed(me.entity_id):
+			return "[color=#c9f][b]BURACO NEGRO[/b]: seu planeta foi engolido.[/color]"
+		if left >= 0.0:
+			return "[color=#c9f][b]BURACO NEGRO[/b]: o redemoinho puxa os planetas · o seu cai em ~%d rodada%s[/color]" % [ceili(left), "" if ceili(left) == 1 else "s"]
+		return "[color=#c9f][b]BURACO NEGRO[/b]: o redemoinho puxa os planetas[/color]"
+	if st.integrity < StarState.INTEGRITY_MAX:
+		var pct := 100.0 * float(st.integrity) / float(StarState.INTEGRITY_MAX)
+		return "[color=#fb6][b]ESTRELA[/b] bombardeada: integridade %d%% · a zero vira buraco negro[/color]" % int(ceil(pct))
+	return ""
+
+
 func _incursion_status() -> String:
 	var s := session.state
 	if s.incursion.is_empty():

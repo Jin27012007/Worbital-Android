@@ -16,6 +16,7 @@ const REASON_ECONOMY: StringName = &"economic_domination"
 const REASON_ALLIANCE: StringName = &"alliance_victory"
 const REASON_REPELLED: StringName = &"incursion_repelled"
 const REASON_INCURSION_IMPACT: StringName = &"incursion_impact"
+const REASON_BLACK_HOLE: StringName = &"black_hole"
 
 var outcome: StringName
 var winner_participant_id: StringName = &""

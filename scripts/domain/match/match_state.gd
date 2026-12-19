@@ -81,7 +81,8 @@ func allocate_entity_id() -> StringName:
 
 ## Fúria solar em vigor (a partir da rodada em que o relógio estourou).
 func is_solar_fury() -> bool:
-	return solar_fury_round >= 0 and round_number >= solar_fury_round
+	# O buraco negro apaga a estrela: sem tempestades solares depois do colapso.
+	return solar_fury_round >= 0 and round_number >= solar_fury_round and not (star != null and star.is_black_hole())
 
 
 func clock_remaining_ms() -> int:

@@ -933,7 +933,7 @@ O golpe final é detectado no `add_flash` do impacto que zera o núcleo: a últi
 - Uma câmera ortográfica num `SubViewport` olha o planeta de cima, no mesmo mundo 3D da vista. Aparecem crateras, impactos, explosões e a seta de mira.
 - A câmera gira junto com o planeta, então os setores ficam parados na tela.
 - O disco é dividido em pizza, um setor por slot. Todos os planetas passaram de 6 para **8 slots**.
-- Cada setor tem uma faixa externa na cor da categoria da estrutura (economia, pesquisa, suporte, defesa, arma); a estrutura se reconhece pelo modelo 3D (10.12). Um setor livre mostra "+" e uma estrutura destruída, "×". Uma arma pronta ganha um ponto brilhante.
+- Os setores não têm mais faixas coloridas: só as linhas da pizza e um anel neutro fino. A estrutura se reconhece pelo modelo 3D (10.12). Um setor livre mostra "+" e uma estrutura destruída, "×". Uma arma pronta ganha um ponto brilhante. O setor selecionado fica com uma cunha clara e contorno branco.
 - O setor `i` cobre o ângulo local `TAU·i/8 ± 22,5°`, o mesmo que o impacto usa para escolher o slot atingido (`PlanetSurface.impact_slot`).
 
 **Setor selecionado.**
@@ -976,9 +976,41 @@ Cada arma e cada função tem um modelo 3D próprio (`scripts/presentation/match
 
 **Posição.** Todas ficam na latitude 38°, na longitude do slot (`TAU·slot/N`), apontadas para o equador, com tamanho de 0,38 do raio do planeta. Assim aparecem na vista ¾ e dentro do setor certo do minimapa, que olha de cima.
 
-**Minimapa.** Os setores perderam os textos. A faixa mantém a cor da categoria, um "+" desenhado marca setor livre e um "×", estrutura destruída.
+**Minimapa.** Os setores perderam os textos e, depois, as faixas coloridas. Um "+" desenhado marca setor livre e um "×", estrutura destruída.
 
 Galeria: `tests/tools/screenshot_structures.gd`.
+
+## 10.13 Partidas cheias: até 10 IAs e 16 planetas
+
+![Jogador e 10 IAs, 16 planetas](img/partida_10_ias.png)
+
+- A escaramuça personalizada aceita de **1 a 10 inimigos** (`ScenarioDefinition.MAX_PARTICIPANTS = 11`) e **até 16 planetas** no total (`MAX_PLANETS = 16`). Os seletores do setup usam esses limites.
+- **Seis planetas novos** (`data/definitions/planets/`): Pyros (vulcânico, reatores +2), Aurum (metálico, minas +2), Nivalis (gelado, laboratórios e minas +1), Pelagia (oceânico, reatores e laboratórios +1), Silvanus (rochoso, minas +1 e núcleo +5%) e Noctis (carbonáceo, laboratórios e reatores +1). Com 12 tipos sorteáveis, os nomes quase não se repetem.
+- Com mais de 7 planetas, o gerador espaça as órbitas de 200 a 230 UW (em vez de 245 a 300), para a região não crescer demais; o cinturão continua longe das órbitas vizinhas.
+- A paleta de adversários tem 10 cores. Com mais de 4 inimigos, a lista do painel vira fichas curtas (nome e núcleo), três por linha; "✕" marca eliminado e "♦", aliado.
+
+## 10.14 Estrela destrutível e buraco negro
+
+![Estrela ferida, colapso, buraco negro e o redemoinho puxando os planetas](img/buraco_negro.png)
+
+A estrela agora é um alvo. Qualquer participante pode bombardeá-la.
+- **Integridade:** 420 (`StarState.INTEGRITY_MAX`). Cada projétil que a atinge tira o próprio dano (`star.damaged`). A estrela ferida pulsa e avermelha conforme perde integridade, e o painel mostra a porcentagem.
+- **Colapso:** ao chegar a zero, a estrela vira um **buraco negro** no mesmo tick (`star.collapsed`).
+  - O raio passa a ser o do horizonte (30% da estrela) e a massa cresce 50%, então os projéteis curvam mais perto do centro. O que cai no horizonte some.
+  - A fúria solar deixa de existir: com a estrela apagada, não há mais tempestades.
+- **Redemoinho:** todas as órbitas da estrela (planetas, asteroides e o planetoide) viram espirais analíticas a partir do colapso (`OrbitalModel`, campos `decay_t0`/`decay_ticks` de `OrbitState`).
+  - Raio: `a(t) = a0·(1−s)^0,4`, com `s` indo de 0 a 1 em `decay_ticks`. O ângulo segue a 3ª lei de Kepler (`ω = ω0·(1−s)^−0,6`), então o planeta começa devagar e acelera ao cair. Posição e velocidade são contínuas no instante do colapso.
+  - Duração: a órbita mais interna (~500 UW) cai em cerca de 5 rodadas, e cada 270 UW a mais somam 3 rodadas (`StarCollapseRules`). O painel mostra em quantas rodadas o seu planeta cai.
+  - Luas acompanham o planeta. O planeta errante da Incursão segue a própria rota.
+- **Captura:** quando a borda do corpo chega a 1,5 horizonte, ele é engolido (`body.consumed`). Um planeta engolido perde o núcleo e o dono é eliminado; o motivo de fim é `black_hole`. Corpos engolidos ficam no centro, sem massa nem raio, no simulador.
+- **Save:** integridade, tick do colapso, raio original e corpos engolidos vão no `StarState`; os campos da espiral vão na órbita só quando existem. O validador confere que só há espiral com buraco negro.
+
+**Na vista.**
+- Colapso: a estrela encolhe, esquenta até o branco e treme; depois some num clarão do anel de fótons e uma onda de choque corre pelo sistema. A câmera vem ver de perto.
+- Buraco negro: horizonte preto, disco de acreção inclinado (braços em espiral que giram mais rápido perto do centro), anel de fótons com halo violeta e um redemoinho grande e tênue cobrindo as órbitas (`shaders/black_hole_disk.gdshader`, `black_hole_lens.gdshader`, `black_hole_shadow.gdshader`). As órbitas fixas desenhadas somem.
+- Captura: o planeta encolhe no horizonte e desaparece, sem explosão.
+
+Testes: `tests/unit/test_black_hole.gd` (dano, colapso, continuidade e velocidade da espiral, captura e eliminação, save). Capturas: `tests/tools/screenshot_black_hole.gd` e `tests/tools/screenshot_big_match.gd`.
 
 ## 11. Pendências conhecidas
 

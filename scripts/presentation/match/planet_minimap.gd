@@ -108,39 +108,16 @@ func _draw() -> void:
 		var s: Dictionary = sectors[i]
 		var a0 := float(i) * step - step * 0.5
 		var a1 := a0 + step
-		var col: Color = s.get("color", Color(0.5, 0.55, 0.65))
 		var kind := String(s.get("kind", "empty"))
 		var sel := i == selected
-		var alpha := 0.35 if kind == "empty" else 0.85
-		if kind == "destroyed":
-			col = Color(0.35, 0.33, 0.33)
-		elif kind == "building":
-			alpha = 0.5
-		elif kind == "critical":
-			col = col.lerp(Color(1.0, 0.2, 0.1), 0.6)
-		elif kind == "damaged":
-			col = col.lerp(Color(1.0, 0.6, 0.2), 0.4)
-		# Setor selecionado: cunha translúcida por cima do planeta.
+		# Setor selecionado: cunha translúcida por cima do planeta e contorno branco.
 		if sel:
 			var wedge := PackedVector2Array([c])
 			for k in 17:
-				wedge.append(c + Vector2.from_angle(lerpf(a0, a1, float(k) / 16.0)) * rp * RING_IN)
+				wedge.append(c + Vector2.from_angle(lerpf(a0, a1, float(k) / 16.0)) * rp * RING_OUT)
 			draw_colored_polygon(wedge, Color(1, 1, 1, 0.12 + 0.05 * sin(_pulse * 5.0)))
-		# Faixa do anel externo: a cor da categoria da estrutura.
-		var band := PackedVector2Array()
-		var gap := 0.03
-		for k in 13:
-			band.append(c + Vector2.from_angle(lerpf(a0 + gap, a1 - gap, float(k) / 12.0)) * rp * RING_OUT)
-		for k in 13:
-			band.append(c + Vector2.from_angle(lerpf(a1 - gap, a0 + gap, float(k) / 12.0)) * rp * RING_IN)
-		var bc := Color(col.r, col.g, col.b, alpha)
-		if sel:
-			bc = bc.lightened(0.25)
-			bc.a = 1.0
-		draw_colored_polygon(band, bc)
-		if sel:
-			var outline := band.duplicate()
-			outline.append(band[0])
+			var outline := wedge.duplicate()
+			outline.append(c)
 			draw_polyline(outline, Color(1, 1, 1, 0.95), 2.5, true)
 		# Sem texto: a estrutura aparece pelo modelo 3D no próprio planeta. Na faixa, só um sinal
 		# de "livre" (+) ou "destruída" (×).
@@ -154,11 +131,12 @@ func _draw() -> void:
 			draw_line(mid - Vector2(mk, -mk), mid + Vector2(mk, -mk), Color(0.9, 0.9, 0.9, 0.8), 2.0, true)
 		if bool(s.get("weapon", false)) and bool(s.get("ready", false)):
 			draw_circle(c + Vector2.from_angle(float(i) * step) * rp * (RING_OUT + 0.0), 4.0, Color(1, 1, 0.8))
-	# Linhas da pizza por cima do planeta.
+	# Linhas da pizza por cima do planeta (sem faixas coloridas: só um anel neutro fino).
 	for i in n:
 		var a := float(i) * step - step * 0.5
 		draw_line(c + Vector2.from_angle(a) * rp * 0.12, c + Vector2.from_angle(a) * rp * RING_OUT, Color(1, 1, 1, 0.35), 1.5, true)
 	draw_arc(c, rp * RING_IN, 0.0, TAU, 64, Color(1, 1, 1, 0.3), 1.5, true)
+	draw_arc(c, rp * RING_OUT, 0.0, TAU, 64, Color(1, 1, 1, 0.25), 1.5, true)
 
 
 func sector_at(p: Vector2) -> int:

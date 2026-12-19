@@ -45,8 +45,8 @@ extends ContentDefinition
 const PARTICIPANT_KINDS: Array[StringName] = [&"human", &"local_ai", &"neutral"]
 const KIND_NEUTRAL: StringName = &"neutral"
 ## Limites da partida customizada (todos contra todos): participantes e planetas no total.
-const MAX_PARTICIPANTS: int = 5
-const MAX_PLANETS: int = 7
+const MAX_PARTICIPANTS: int = 11
+const MAX_PLANETS: int = 16
 
 
 func expected_namespace() -> String:

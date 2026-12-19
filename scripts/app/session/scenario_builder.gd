@@ -47,6 +47,7 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 	star.system_id = system.entity_id
 	star.mass_um = star_def.base_mass_um
 	star.radius_uw = star_def.base_radius_uw
+	star.original_radius_uw = star_def.base_radius_uw
 	star.temperature_k = star_def.base_temperature_k
 	star.luminosity = star_def.base_luminosity
 	star.position_uw = Vector2.ZERO

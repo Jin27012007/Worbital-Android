@@ -66,6 +66,13 @@ static func from_match(state: MatchState, catalog: ContentCatalog, g: float, reg
 		bodies.append({"id": b.entity_id, "gm": g * b.mass_um, "r": b.radius_uw,
 			"orbit": state.orbit_of_body(b.entity_id), "pos": Vector2.ZERO, "atm": 0.0})
 	bodies.sort_custom(func(a, b): return String(a["id"]) < String(b["id"]))
+	# Corpos engolidos pelo buraco negro ficam no centro sem massa nem raio.
+	for b in bodies:
+		if state.star.is_consumed(b["id"]):
+			b["gm"] = 0.0
+			b["r"] = 0.0
+			b["atm"] = 0.0
+			b["planet"] = false
 	for b in bodies:
 		sim.body_ids.append(b["id"])
 		sim._gm.append(b["gm"])
@@ -81,6 +88,19 @@ static func from_match(state: MatchState, catalog: ContentCatalog, g: float, reg
 		var o: OrbitState = b["orbit"]
 		sim._parent.append(sim.body_ids.find(o.parent_body_id) if o != null else -1)
 	return sim
+
+
+## Atualiza massa e raio de um corpo (colapso da estrela, corpo engolido) sem refazer o simulador.
+func set_body(id: StringName, gm: float, radius: float) -> void:
+	var i := body_ids.find(id)
+	if i < 0:
+		return
+	_gm[i] = gm
+	_radius[i] = radius
+	if radius <= 0.0:
+		_atm_pressure[i] = 0.0
+		_is_planet[i] = 0
+	_cache_tick = -1
 
 
 ## Substitui as massas temporárias. `masses`: [{gm, soft_r, p0, v, t0, body?}] em ordem estável.
@@ -289,6 +309,8 @@ func step(p: ProjectileState, tick: int) -> Step:
 		var d0 := p0 - c0
 		var dd := seg - (c1 - c0)
 		var r := _radius[i]
+		if r <= 0.0:
+			continue
 		var c := d0.dot(d0) - r * r
 		var s := -1.0
 		if c <= 0.0:

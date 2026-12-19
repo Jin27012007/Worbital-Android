@@ -24,6 +24,14 @@ var track_p0: Vector2 = Vector2.ZERO
 var track_v: Vector2 = Vector2.ZERO
 var track_t0: int = 0
 var impulses: Array = []
+## Espiral para o buraco negro (só órbitas da estrela): a partir de `decay_t0` o raio encolhe
+## em `decay_ticks` ticks (a = a0·(1−s)^0.4, ângulo pela 3ª lei de Kepler). -1 = órbita estável.
+var decay_t0: int = -1
+var decay_ticks: int = 0
+
+
+func is_decaying() -> bool:
+	return decay_t0 >= 0 and decay_ticks > 0
 
 
 func is_incursion() -> bool:
@@ -50,6 +58,9 @@ func to_dict() -> Dictionary:
 		d["track_v"] = [track_v.x, track_v.y]
 		d["track_t0"] = track_t0
 		d["impulses"] = impulses.duplicate(true)
+	if is_decaying():
+		d["decay_t0"] = decay_t0
+		d["decay_ticks"] = decay_ticks
 	return d
 
 
@@ -75,4 +86,6 @@ static func from_dict(d: Dictionary) -> OrbitState:
 		o.track_t0 = int(d.get("track_t0", 0))
 		for imp in d.get("impulses", []):
 			o.impulses.append([int(imp[0]), float(imp[1]), float(imp[2])])
+	o.decay_t0 = int(d.get("decay_t0", -1))
+	o.decay_ticks = int(d.get("decay_ticks", 0))
 	return o

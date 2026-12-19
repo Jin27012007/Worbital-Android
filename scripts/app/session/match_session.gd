@@ -145,6 +145,8 @@ func solar_fury_damage_mult() -> float:
 
 
 func _check_solar_fury() -> void:
+	if state.star.is_black_hole():
+		return
 	if state.solar_fury_round >= 0 or state.clock_limit_ms <= 0 or state.match_clock_ms < state.clock_limit_ms:
 		return
 	state.solar_fury_round = state.round_number
@@ -941,6 +943,10 @@ func _advance_turn_time() -> void:
 			_check_incursion_contact(state.simulation_tick)
 			if state.is_finished():
 				break
+		if _check_black_hole_capture(state.simulation_tick):
+			_check_core_termination(MatchResult.REASON_BLACK_HOLE)
+			if state.is_finished():
+				break
 		if not hits.is_empty():
 			state.phase = MatchState.Phase.CHECKING_TERMINATION
 			_check_core_termination()
@@ -1098,6 +1104,8 @@ func _resolve_impact(hit: Dictionary, tick: int) -> void:
 				state.incursion["deflection_uw_s"] = float(state.incursion["deflection_uw_s"]) + dv.length()
 				payload["deflection_uw_s"] = snappedf(dv.length(), 0.001)
 		_after_planet_damage(planet, proj.owner_participant_id, int(res["core"]), res["structures"])
+	elif body_id == state.star.entity_id:
+		dealt = _damage_star(proj, hit, tick, payload)
 	else:
 		var body := state.get_minor_body(body_id)
 		if body != null and body.is_claimed():
@@ -1115,7 +1123,91 @@ func _resolve_impact(hit: Dictionary, tick: int) -> void:
 					attacker.add_score(ScoreRules.MILITARY, ScoreRules.PER_OUTPOST_DESTROYED)
 	_emit(&"projectile.impact_resolved", proj.entity_id, body_id, payload, tick, hit["fraction"])
 	_playback.impacts.append({"tick": tick, "position": hit["position"], "body_id": body_id,
-		"projectile_id": proj.entity_id, "damage": dealt, "kind": "impact"})
+		"projectile_id": proj.entity_id, "damage": dealt, "kind": "star" if body_id == state.star.entity_id else "impact"})
+
+
+# ---------------------------------------------------------------- Estrela destrutível
+
+## Bombardeio da estrela: tira integridade; ao zerar, colapsa em buraco negro no próprio tick.
+## Depois do colapso, o que cai no horizonte simplesmente some.
+func _damage_star(proj: ProjectileState, hit: Dictionary, tick: int, payload: Dictionary) -> int:
+	var star := state.star
+	if star.is_black_hole():
+		payload["absorbed"] = true
+		return 0
+	var loss := mini(star.integrity, proj.damage)
+	star.integrity -= loss
+	payload["star_damage"] = loss
+	payload["star_integrity"] = star.integrity
+	_emit(&"star.damaged", proj.owner_participant_id, star.entity_id, {"damage": loss, "integrity": star.integrity}, tick, hit["fraction"])
+	if star.integrity <= 0:
+		_collapse_star(proj.owner_participant_id, tick)
+	return loss
+
+
+func _collapse_star(by: StringName, tick: int) -> void:
+	var star := state.star
+	star.integrity = 0
+	star.collapsed_tick = tick + 1
+	if star.original_radius_uw <= 0.0:
+		star.original_radius_uw = star.radius_uw
+	star.radius_uw = star.original_radius_uw * StarCollapseRules.HORIZON_FRACTION
+	star.mass_um *= StarCollapseRules.MASS_FACTOR
+	simulator.set_body(star.entity_id, scenario.gravitational_constant * star.mass_um, star.radius_uw)
+	var alive := 0
+	for p in state.participants:
+		if not p.is_eliminated:
+			alive += 1
+	# Toda órbita da estrela vira espiral a partir do tick seguinte (contínua com a circular).
+	for o in state.orbits:
+		if o.parent_body_id != star.entity_id or o.is_incursion():
+			continue
+		o.decay_t0 = star.collapsed_tick
+		o.decay_ticks = StarCollapseRules.decay_ticks(state, o.semi_major_axis_uw, alive)
+	_emit(&"star.collapsed", by, star.entity_id, {"horizon_uw": snappedf(star.radius_uw, 0.01), "mass_um": star.mass_um}, tick, 1.0)
+	if _playback != null:
+		_playback.impacts.append({"tick": tick, "position": star.position_uw, "body_id": star.entity_id,
+		"projectile_id": &"", "damage": 0, "kind": "collapse"})
+
+
+## Captura pelo buraco negro (uma vez por tick): planetas engolidos perdem o núcleo.
+func _check_black_hole_capture(tick: int) -> bool:
+	var star := state.star
+	if not star.is_black_hole() or tick <= star.collapsed_tick:
+		return false
+	var any_core := false
+	var bodies := []
+	for p in state.planets:
+		bodies.append([p.entity_id, p.radius_uw, p])
+	for b in state.minor_bodies:
+		bodies.append([b.entity_id, b.radius_uw, null])
+	for e in bodies:
+		var id: StringName = e[0]
+		if star.is_consumed(id):
+			continue
+		var o := state.orbit_of_body(id)
+		if o == null or not o.is_decaying():
+			continue
+		if OrbitalModel.radius_at(o, tick) > StarCollapseRules.capture_radius(state, float(e[1])):
+			continue
+		star.consumed[String(id)] = tick
+		simulator.set_body(id, 0.0, 0.0)
+		var planet: PlanetState = e[2]
+		if planet != null:
+			planet.combat.core = 0
+			planet.combat.shield = 0
+			if state.owner_participant_of_planet(id) != null:
+				any_core = true
+		else:
+			var mb := state.get_minor_body(id)
+			if mb != null:
+				mb.owner_participant_id = &""
+				mb.control_streak = 0
+		_emit(&"body.consumed", star.entity_id, id, {}, tick, 0.0)
+		if _playback != null:
+			_playback.impacts.append({"tick": tick, "position": star.position_uw, "body_id": id,
+			"projectile_id": &"", "damage": 0, "kind": "consumed"})
+	return any_core
 
 
 ## Cratera persistente no referencial do planeta (limite para manter leitura e save pequenos).

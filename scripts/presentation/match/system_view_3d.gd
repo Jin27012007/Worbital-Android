@@ -12,6 +12,12 @@ const SHIELD_SHADER := preload("res://shaders/shield.gdshader")
 const SKY_SHADER := preload("res://shaders/space_sky.gdshader")
 const STAR_SHADER := preload("res://shaders/star_surface.gdshader")
 const CORONA_SHADER := preload("res://shaders/star_corona.gdshader")
+const BH_DISK_SHADER := preload("res://shaders/black_hole_disk.gdshader")
+const BH_LENS_SHADER := preload("res://shaders/black_hole_lens.gdshader")
+const BH_SHADOW_SHADER := preload("res://shaders/black_hole_shadow.gdshader")
+## Colapso da estrela: encolhe (BH_SHRINK s), detona e o buraco negro surge (até BH_ANIM s).
+const BH_SHRINK := 1.3
+const BH_ANIM := 3.6
 const DEBRIS_LIFETIME := 7.0
 ## Exagero visual do tamanho (só na vista; colisão e física usam o raio real): numa órbita de
 ## ~1000 UW, um planeta de 26 UW ficaria com poucos pixels. A prévia de trajetória continua exata.
@@ -143,6 +149,13 @@ var _star_glow_color: Color = Color.WHITE
 var _env: Environment
 var _star_light: OmniLight3D
 var _flare_rings: Array[MeshInstance3D] = []
+var _star_node: MeshInstance3D
+## Buraco negro: horizonte, disco de acreção, redemoinho das órbitas, anel de fótons e onda.
+var _bh: Dictionary = {}
+var _bh_anim: float = -1.0       # -1 = sem animação; >= 0 tempo desde o início do colapso
+var _bh_pending: bool = false    # colapso ainda por acontecer na animação do turno
+var _swallow_pending: Dictionary = {}  # corpos engolidos cuja captura ainda vai ser exibida
+var _swallow: Dictionary = {}          # id -> tempo da animação de captura
 var _debris: Array = []
 var _pinch_start_dist: float = 0.0
 var _pinch_start_zoom: float = 14.0
@@ -256,7 +269,7 @@ func _build_static() -> void:
 	_build_sky(s.root_seed + maxi(s.arena_seed, 0) * 31)
 	var star := MeshInstance3D.new()
 	var sm := SphereMesh.new()
-	sm.radius = s.star.radius_uw * STAR_VIS_SCALE * S
+	sm.radius = _star_r0() * STAR_VIS_SCALE * S
 	sm.height = sm.radius * 2.0
 	sm.radial_segments = 96
 	sm.rings = 48
@@ -270,12 +283,13 @@ func _build_static() -> void:
 	star.material_override = smat
 	star.position = w3(s.star.position_uw)
 	add_child(star)
+	_star_node = star
 	_star_mat = smat
 	_star_core = sdef.core_color
 	# Coroa: quad em billboard com halo, raios e filamentos; o disco ocupa `inner` do quad.
 	var glow := MeshInstance3D.new()
 	var qm := QuadMesh.new()
-	var corona_size := s.star.radius_uw * STAR_VIS_SCALE * S * 8.0
+	var corona_size := _star_r0() * STAR_VIS_SCALE * S * 8.0
 	qm.size = Vector2(corona_size, corona_size)
 	glow.mesh = qm
 	var cmat := ShaderMaterial.new()
@@ -319,18 +333,9 @@ func _build_static() -> void:
 	add_child(light)
 	_star_light = light
 
-	# Órbitas e região válida
-	var im := ImmediateMesh.new()
-	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _line_mat)
-	for o in s.orbits:
-		if o.parent_body_id != s.star.entity_id or o.is_incursion():
-			continue
-		var is_planet := s.get_planet(o.orbiter_body_id) != null
-		_ribbon_circle(im, s.star.position_uw, o.semi_major_axis_uw * ORBIT_VIS_SPREAD, 0.018 if is_planet else 0.008,
-			Color(0.4, 0.55, 0.95, 0.45) if is_planet else Color(0.6, 0.55, 0.45, 0.25))
-	_ribbon_circle(im, _spread(Vector2.ZERO), session.scenario.region_radius_uw * ORBIT_VIS_SPREAD, 0.025, Color(0.8, 0.25, 0.25, 0.25))
-	im.surface_end()
-	_static_lines.mesh = im
+	_rebuild_static_lines()
+	if s.star.is_black_hole():
+		_set_black_hole_visual(1.0)
 
 	# Planetas
 	for p in s.planets:
@@ -566,6 +571,23 @@ func sync_from_state() -> void:
 	_sync_structures()
 
 
+## Órbitas fixas e região válida. Depois do colapso, as órbitas da estrela viram espirais e
+## somem daqui (o redemoinho do buraco negro mostra o movimento).
+func _rebuild_static_lines() -> void:
+	var s := session.state
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _line_mat)
+	for o in s.orbits:
+		if o.parent_body_id != s.star.entity_id or o.is_incursion() or s.star.is_black_hole():
+			continue
+		var is_planet := s.get_planet(o.orbiter_body_id) != null
+		_ribbon_circle(im, s.star.position_uw, o.semi_major_axis_uw * ORBIT_VIS_SPREAD, 0.018 if is_planet else 0.008,
+			Color(0.4, 0.55, 0.95, 0.45) if is_planet else Color(0.6, 0.55, 0.45, 0.25))
+	_ribbon_circle(im, _spread(Vector2.ZERO), session.scenario.region_radius_uw * ORBIT_VIS_SPREAD, 0.025, Color(0.8, 0.25, 0.25, 0.25))
+	im.surface_end()
+	_static_lines.mesh = im
+
+
 ## Ponto da simulação levado para o desenho afastado (escala radial a partir da estrela).
 func _spread(p: Vector2) -> Vector2:
 	var sc := session.state.star.position_uw
@@ -592,6 +614,12 @@ func begin_playback(impacts: Array) -> void:
 	_shatter_pending.clear()
 	_in_playback = true
 	for imp in impacts:
+		if String(imp.get("kind", "")) == "collapse":
+			_bh_pending = true
+			continue
+		if String(imp.get("kind", "")) == "consumed":
+			_swallow_pending[StringName(imp.get("body_id", ""))] = true
+			continue
 		if String(imp.get("kind", "")) == "collision":
 			# Choque da incursão: os dois planetas só se despedaçam no instante do contato.
 			_shatter_pending[StringName(imp.get("body_id", ""))] = true
@@ -610,6 +638,10 @@ func begin_playback(impacts: Array) -> void:
 
 func end_playback() -> void:
 	_in_playback = false
+	if _bh_pending:
+		_start_collapse()
+	for id in _swallow_pending.keys():
+		_start_swallow(id)
 	if not _shatter_pending.is_empty():
 		_shatter_pending.clear()
 		_sync_structures()
@@ -657,6 +689,8 @@ func _sync_structures() -> void:
 ## Crateras: manchas escuras no referencial do planeta (giram com ele).
 ## Durante a animação do turno, as crateras novas só aparecem quando o projétil chega.
 func _sync_craters(p: PlanetState, nodes: Dictionary) -> void:
+	if session.state.star.is_consumed(p.entity_id):
+		return
 	var vp: VoxelPlanet = nodes["sphere"]
 	var frac := float(p.combat.core) / float(maxi(p.combat.core_max, 1))
 	var pending := int(_crater_pending.get(p.entity_id, 0))
@@ -829,6 +863,14 @@ func add_flash(pos: Vector2, damage: int, kind: String = "impact", body_id: Stri
 	if kind == "collision":
 		_collision_flash(pos, body_id, projectile_id)
 		return
+	if kind == "collapse":
+		_start_collapse()
+		return
+	if kind == "consumed":
+		_start_swallow(body_id)
+		return
+	if kind == "star" and session.state.star.is_black_hole() and not _bh_pending and _bh_anim < 0.0:
+		return  # engolido pelo horizonte, sem explosão
 	var prof := _boom_profile(playback_weapons.get(projectile_id, &""))
 	var n_cluster: int = prof["cluster"]
 	var surf := {}
@@ -1298,6 +1340,7 @@ func _process(delta: float) -> void:
 	if session == null:
 		return
 	_update_solar_fury()
+	_update_black_hole(delta)
 	_update_debris(delta)
 	_update_rift(delta)
 	if not _cam_glide.is_empty():
@@ -1315,6 +1358,12 @@ func _process(delta: float) -> void:
 			continue
 		var root: Node3D = nodes["root"]
 		root.position = w3(_body_pos.get(p.entity_id, Vector2.ZERO))
+		# Engolido pelo buraco negro: encolhe no horizonte e some.
+		var swk := _swallow_scale(p.entity_id)
+		root.visible = swk > 0.0
+		if swk < 1.0:
+			root.scale = Vector3.ONE * maxf(swk, 0.001)
+			continue
 		if _emerge < 1.0 and IncursionRules.is_invader_planet(session.state, p.entity_id):
 			root.scale = Vector3.ONE * maxf(0.01, ease(_emerge, 0.4))
 		elif root.scale != Vector3.ONE and not nodes.has("blast"):
@@ -1350,6 +1399,9 @@ func _process(delta: float) -> void:
 		var mn: MeshInstance3D = _minor_nodes[id]
 		mn.position = w3(draw_pos(id))
 		mn.rotation.y = _time * 0.3
+		var mk := _swallow_scale(id)
+		mn.visible = mk > 0.0
+		mn.scale = Vector3.ONE * maxf(mk, 0.001)
 	# Naves em trânsito (apresentação interpola a rota pelo tick exibido)
 	var live_ships := {}
 	for ship in session.state.ships:
@@ -2153,6 +2205,215 @@ func _update_solar_fury() -> void:
 		r.visible = true
 		r.scale = Vector3(radius, radius * 0.6, radius)
 		(r.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.45, 0.15, 0.55 * (1.0 - phase))
+
+
+# ---------------------------------------------------------------- Estrela destrutível / buraco negro
+
+## Raio da estrela antes do colapso (a vista da estrela usa sempre o tamanho original).
+func _star_r0() -> float:
+	var st := session.state.star
+	return st.original_radius_uw if st.original_radius_uw > 0.0 else st.radius_uw
+
+
+func _horizon_vis() -> float:
+	return _star_r0() * StarCollapseRules.HORIZON_FRACTION * STAR_VIS_SCALE * S
+
+
+func _bh_disk(size: float, params: Dictionary, y: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(size, size)
+	mi.mesh = pm
+	var mat := ShaderMaterial.new()
+	mat.shader = BH_DISK_SHADER
+	for k in params:
+		mat.set_shader_parameter(k, params[k])
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = w3(session.state.star.position_uw) + Vector3(0, y, 0)
+	add_child(mi)
+	return mi
+
+
+## Cria (uma vez) os nós do buraco negro, ocultos até o colapso.
+func _ensure_black_hole() -> void:
+	if not _bh.is_empty():
+		return
+	var hz := _horizon_vis()
+	var c3 := w3(session.state.star.position_uw)
+	var hole := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = hz
+	sm.height = hz * 2.0
+	sm.radial_segments = 64
+	sm.rings = 32
+	hole.mesh = sm
+	var hm := StandardMaterial3D.new()
+	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hm.albedo_color = Color(0.0, 0.0, 0.0)
+	hole.material_override = hm
+	hole.position = c3
+	add_child(hole)
+	# Disco de acreção levemente inclinado, colado ao horizonte.
+	var disk_size := hz * 2.0 / 0.11
+	var disk := _bh_disk(disk_size, {"inner": 0.055, "intensity": 1.0, "arms": 3.0, "twist": 5.0, "speed": 1.6, "falloff": 3.2,
+		"hot": Color(1.0, 0.78, 0.45)}, 0.0)
+	disk.rotation = Vector3(deg_to_rad(14.0), 0.0, deg_to_rad(-6.0))
+	# Redemoinho grande e tênue cobrindo as órbitas: braços que giram devagar rumo ao centro.
+	var outer := 0.0
+	for o in session.state.orbits:
+		if o.parent_body_id == session.state.star.entity_id and not o.is_incursion():
+			outer = maxf(outer, o.semi_major_axis_uw)
+	var swirl_size := maxf(outer * ORBIT_VIS_SPREAD * S * 2.3, disk_size * 2.0)
+	var swirl := _bh_disk(swirl_size, {"inner": hz / swirl_size, "intensity": 0.32, "arms": 5.0, "twist": 3.2,
+		"speed": 0.35, "falloff": 2.2, "hot": Color(0.95, 0.75, 1.0), "warm": Color(0.75, 0.35, 0.95), "cool": Color(0.25, 0.3, 0.85)}, -0.04)
+	# Sombra do horizonte por cima do miolo do disco (o anel de fótons vem por cima dela).
+	var shadow := MeshInstance3D.new()
+	var shq := QuadMesh.new()
+	shq.size = Vector2.ONE * hz * 2.1
+	shadow.mesh = shq
+	var shm := ShaderMaterial.new()
+	shm.shader = BH_SHADOW_SHADER
+	shm.set_shader_parameter("lift", hz * 1.05)
+	shm.render_priority = 1
+	shadow.material_override = shm
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shadow.position = c3
+	add_child(shadow)
+	# Anel de fótons e halo (billboard).
+	var lens := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2.ONE * hz * 2.0 / 0.4
+	lens.mesh = qm
+	var lm := ShaderMaterial.new()
+	lm.shader = BH_LENS_SHADER
+	lm.set_shader_parameter("inner", 0.2)
+	lm.render_priority = 2
+	lens.material_override = lm
+	lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lens.position = c3
+	add_child(lens)
+	# Onda de choque do colapso: anel plano que corre pelo sistema.
+	var wave := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.97
+	tm.outer_radius = 1.0
+	tm.rings = 96
+	tm.ring_segments = 6
+	wave.mesh = tm
+	var wm := StandardMaterial3D.new()
+	wm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	wm.albedo_color = Color(0.85, 0.7, 1.0, 0.0)
+	wave.material_override = wm
+	wave.position = c3
+	add_child(wave)
+	_bh = {"hole": hole, "shadow": shadow, "disk": disk, "swirl": swirl, "lens": lens, "lens_mat": lm, "wave": wave, "wave_mat": wm,
+		"swirl_size": swirl_size}
+	_set_black_hole_visual(0.0)
+
+
+## k = 0: estrela normal; k = 1: buraco negro pleno. Intermediário: o buraco negro surgindo.
+func _set_black_hole_visual(k: float) -> void:
+	_ensure_black_hole()
+	var on := k > 0.0
+	(_bh["hole"] as Node3D).visible = on
+	(_bh["shadow"] as Node3D).visible = on
+	(_bh["disk"] as Node3D).visible = on
+	(_bh["swirl"] as Node3D).visible = on
+	(_bh["lens"] as Node3D).visible = on
+	if on:
+		var e := ease(clampf(k, 0.0, 1.0), 0.6)
+		((_bh["disk"] as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("fade", e)
+		((_bh["swirl"] as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("fade", e)
+		(_bh["hole"] as Node3D).scale = Vector3.ONE * lerpf(0.4, 1.0, e)
+		(_bh["shadow"] as Node3D).scale = Vector3.ONE * lerpf(0.4, 1.0, e)
+	if k >= 1.0:
+		_star_node.visible = false
+		_star_glow.visible = false
+		for r in _flare_rings:
+			r.visible = false
+		_star_light.light_color = Color(0.85, 0.65, 1.0)
+		_star_light.light_energy = 1.4
+
+
+func _start_collapse() -> void:
+	_bh_pending = false
+	_ensure_black_hole()
+	_bh_anim = 0.0
+	# A câmera vem ver o colapso de perto (dá para afastar de novo com a pinça).
+	var c3 := w3(session.state.star.position_uw)
+	_cam_glide = {"from_t": _target, "from_d": _dist, "to_t": c3,
+		"to_d": clampf(_star_r0() * STAR_VIS_SCALE * S * 16.0, _fit_dist * ZOOM_MIN_FRACTION, _home_dist * 0.5), "k": 0.0}
+
+
+## Captura: o corpo encolhe e é esticado para o horizonte, com um lampejo.
+func _start_swallow(body_id: StringName) -> void:
+	_swallow_pending.erase(body_id)
+	_swallow[body_id] = 0.0
+
+
+func _swallow_scale(id: StringName) -> float:
+	if _swallow.has(id):
+		return maxf(0.0, 1.0 - ease(clampf(float(_swallow[id]) / 0.9, 0.0, 1.0), 1.8))
+	if session.state.star.is_consumed(id) and not _swallow_pending.has(id):
+		return 0.0
+	return 1.0
+
+
+func _update_black_hole(delta: float) -> void:
+	if _star_node == null:
+		return
+	var st := session.state.star
+	for id in _swallow.keys():
+		_swallow[id] = float(_swallow[id]) + delta
+		if float(_swallow[id]) > 1.0:
+			_swallow.erase(id)
+	if _bh_anim >= 0.0:
+		_bh_anim += delta
+		var t := _bh_anim
+		if t < BH_SHRINK:
+			# A estrela encolhe, esquenta até o branco e treme.
+			var k := t / BH_SHRINK
+			var sc := lerpf(1.0, StarCollapseRules.HORIZON_FRACTION, ease(k, 2.4)) * (1.0 + 0.04 * sin(t * 47.0) * k)
+			_star_node.visible = true
+			_star_node.scale = Vector3.ONE * sc
+			_star_glow.scale = Vector3.ONE * sc * (1.0 + 0.6 * k)
+			_star_mat.set_shader_parameter("intensity", 1.15 + 4.0 * k)
+			_star_mat.set_shader_parameter("hot_color", _star_core.lerp(Color.WHITE, 0.4 + 0.6 * k))
+			_star_light.light_energy = 2.8 + 6.0 * k
+		else:
+			var k2 := (t - BH_SHRINK) / (BH_ANIM - BH_SHRINK)
+			if _star_node.visible:
+				_star_node.visible = false
+				_star_glow.visible = false
+				_rebuild_static_lines()
+			_set_black_hole_visual(minf(1.0, k2 * 1.4))
+			# Clarão no anel de fótons e onda de choque correndo pelo sistema.
+			(_bh["lens_mat"] as ShaderMaterial).set_shader_parameter("intensity", 1.0 + 7.0 * exp(-k2 * 5.0))
+			var wave: MeshInstance3D = _bh["wave"]
+			var rr := lerpf(_horizon_vis(), float(_bh["swirl_size"]) * 0.5, ease(k2, 0.5))
+			wave.visible = k2 < 1.0
+			wave.scale = Vector3(rr, rr * 0.25, rr)
+			(_bh["wave_mat"] as StandardMaterial3D).albedo_color = Color(0.85, 0.7, 1.0, 0.85 * (1.0 - k2))
+			_star_light.light_energy = lerpf(8.8, 1.4, minf(1.0, k2 * 2.0))
+			if k2 >= 1.0:
+				_bh_anim = -1.0
+				_set_black_hole_visual(1.0)
+		return
+	if st.is_black_hole() and not _bh_pending:
+		if _star_node.visible:
+			_set_black_hole_visual(1.0)
+			_rebuild_static_lines()
+		return
+	# Estrela ferida: pulsa e escurece para o vermelho conforme perde integridade.
+	var dmg := 1.0 - float(st.integrity) / float(StarState.INTEGRITY_MAX)
+	if dmg > 0.0 and not session.state.is_solar_fury():
+		var flick := 0.5 + 0.5 * sin(_time * (3.0 + 9.0 * dmg)) * sin(_time * 1.7 + 1.3)
+		_star_mat.set_shader_parameter("intensity", 1.15 + dmg * (0.3 + 0.9 * flick))
+		_star_mat.set_shader_parameter("hot_color", _star_core.lerp(Color.WHITE, 0.4).lerp(Color(1.0, 0.25, 0.12), dmg * 0.7))
+		_star_node.scale = Vector3.ONE * (1.0 + 0.035 * dmg * sin(_time * 6.0))
 
 
 # ---------------------------------------------------------------- Incursão
