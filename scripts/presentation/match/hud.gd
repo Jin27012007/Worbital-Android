@@ -267,7 +267,7 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 		var ids: Array[StringName] = []
 		for sid in catalog.ids_of(StructureDefinition):
 			var sdef := catalog.structure(sid)
-			if sdef.category != cat_id:
+			if sdef.category != cat_id or not sdef.buildable:
 				continue
 			if not String(sdef.exclusive_archetype_id).is_empty() and sdef.exclusive_archetype_id != player_archetype_id \
 					and player_archetype_id != ALL_ARCHETYPES:

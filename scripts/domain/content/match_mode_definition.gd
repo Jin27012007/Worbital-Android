@@ -26,6 +26,8 @@ const VICTORY_KINDS: Array[StringName] = [VICTORY_CORE, VICTORY_POINTS, VICTORY_
 @export var economy_target: int = 0
 ## Incursão: rodadas até o planeta errante chegar ao alvo pela rota nominal.
 @export var incursion_eta_rounds: int = 0
+## Incursão tripla: errantes neutros extras (de outras fendas) além do intruso.
+@export var incursion_escorts: int = 0
 ## Incursão: tecnologias que o planeta alvo já começa sabendo (o prazo é curto demais para pesquisar do zero).
 @export var target_starting_technology_ids: PackedStringArray = PackedStringArray()
 

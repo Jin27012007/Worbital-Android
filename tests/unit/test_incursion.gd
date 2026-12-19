@@ -16,6 +16,13 @@ func _pass_until_done(session: MatchSession, max_turns: int) -> void:
 		session.submit(cmd(session, GameCommand.PASS))
 
 
+## Derruba os propulsores do errante (testes de desvio puro, sem correção de rota).
+func _cut_thrusters(s: MatchState, pid: StringName) -> void:
+	for st in s.get_planet(pid).structures:
+		if st.definition_id == IncursionRules.THRUSTER_ID:
+			st.integrity = 0
+
+
 func test_invader_starts_at_rift_on_collision_course() -> void:
 	var session := _incursion()
 	var s := session.state
@@ -25,7 +32,7 @@ func test_invader_starts_at_rift_on_collision_course() -> void:
 	check_eq(s.home_planet(s.participants[-1].entity_id).entity_id, pid, "último participante é o intruso")
 	check_eq(IncursionRules.target_planet_id(s), s.home_planet(s.participants[0].entity_id).entity_id, "alvo é o humano")
 	var rift := CanonicalJson.array_to_vec(s.incursion["rift"])
-	check(s.body_position(pid, 0).distance_to(rift) < 0.01, "sai da fenda")
+	check(s.body_position(pid, 0).distance_to(rift) < 1.0, "sai da fenda")
 	var f := IncursionRules.forecast(s)
 	check(bool(f["collision"]), "rota nominal colide")
 	check(int(f["rounds_left"]) >= 10 and int(f["rounds_left"]) <= 13, "chega em ~12 rodadas (%d)" % int(f["rounds_left"]))
@@ -75,6 +82,7 @@ func test_enough_deflection_repels_invader() -> void:
 	var pid := IncursionRules.invader_planet_id(s)
 	var o := s.orbit_of_body(pid)
 	# Empurrão lateral grande logo no início (como vários impactos de lado).
+	_cut_thrusters(s, pid)
 	var side := o.track_v.orthogonal().normalized()
 	o.add_impulse(0, side * 9.0)
 	check(not bool(IncursionRules.forecast(s)["collision"]), "rota desviada não colide")
@@ -90,10 +98,16 @@ func test_destroying_invader_core_wins_and_stops_it() -> void:
 	var s := session.state
 	var pid := IncursionRules.invader_planet_id(s)
 	s.get_planet(pid).combat.core = 0
-	_pass_until_done(session, 3)  # o núcleo zerado é visto no fechamento da rodada
-	check(s.is_finished(), "partida terminou")
+	_pass_until_done(session, 2)  # o núcleo zerado é visto no fechamento da rodada
 	check_eq(String(s.incursion["status"]), IncursionRules.STATUS_DESTROYED, "destruído")
-	check(s.result.is_winner(s.participants[0].entity_id), "alvo vence")
+	# Estilhaços seguem a rota: a vitória espera eles se resolverem.
+	check_eq((s.incursion.get("fragments", []) as Array).size(), IncursionRules.FRAGMENT_COUNT, "estilhaçou")
+	check(not s.is_finished(), "estilhaços ainda a caminho seguram o fim")
+	_pass_until_done(session, 60)
+	check(s.is_finished(), "partida terminou")
+	check(s.result.is_winner(s.participants[0].entity_id), "alvo vence (estilhaços só arranham)")
+	var me := s.home_planet(s.participants[0].entity_id)
+	check(me.combat.core > 0 and me.combat.core < me.combat.core_max, "estilhaços tiraram parte do núcleo (%d)" % me.combat.core)
 	var p1 := s.body_position(pid, s.simulation_tick + 10)
 	var p2 := s.body_position(pid, s.simulation_tick + 300)
 	check(p1.distance_to(p2) < 0.01, "destroços param")

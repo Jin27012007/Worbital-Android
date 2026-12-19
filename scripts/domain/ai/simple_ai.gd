@@ -76,11 +76,16 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 	var enemies := rank_enemies(session, participant_id)
 	var enemy_part: ParticipantState = enemies[0] if not enemies.is_empty() else state.opponent_of(participant_id)
 	var enemy := state.get_planet(enemy_part.home_planet_id)
-	# Incursão, sendo o alvo: as armas valem pelo empurrão que dão no planeta errante.
-	var deflect := IncursionRules.is_active(state) and planet.entity_id == IncursionRules.target_planet_id(state)
+	# Errantes da fenda rumo a este planeta (Incursão ou fenda aleatória): as armas valem pelo
+	# empurrão que dão neles, e eles entram primeiro na lista de alvos.
+	var rogues := IncursionRules.threats_to(state, planet.entity_id)
+	var deflect := not rogues.is_empty()
 	var enemy_planets: Array[StringName] = []
+	for t in rogues.slice(0, 2):
+		enemy_planets.append(StringName(t["planet"]))
 	for e in enemies.slice(0, MAX_ENEMIES_EVALUATED):
-		enemy_planets.append(e.home_planet_id)
+		if not enemy_planets.has(e.home_planet_id):
+			enemy_planets.append(e.home_planet_id)
 	if enemy_planets.is_empty():
 		enemy_planets.append(enemy.entity_id)
 	var energy := planet.wallet.get_balance(EconomyRules.ENERGY)
@@ -421,10 +426,11 @@ static func decide(session: MatchSession, participant_id: StringName) -> Diction
 				"technology_id": String(tid)}, u, "pesquisar %s" % tid))
 			bonus *= 0.9
 
-	# Incursão: para o alvo, cada acerto no planeta errante empurra a rota; atirar vale mais que tudo.
-	if IncursionRules.is_active(state) and planet.entity_id == IncursionRules.target_planet_id(state):
+	# Incursão: para o alvo, cada acerto no planeta errante empurra a rota; atirar nele vale mais que tudo.
+	if deflect:
 		for c in candidates:
-			if c.command_type == GameCommand.FIRE and c.utility > 0.0:
+			if c.command_type == GameCommand.FIRE and c.utility > 0.0 \
+					and IncursionRules.is_rogue_planet(state, StringName(c.payload.get("target_hint_id", ""))):
 				c.utility *= 3.0
 			# Construir a primeira arma de desvio vale tanto quanto atirar: cada acerto dela empurra 3–5× mais.
 			elif c.command_type == GameCommand.BUILD and not c.payload.is_empty():

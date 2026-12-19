@@ -13,6 +13,7 @@ const GROUPS := [
 	]],
 	["DESAFIOS", [
 		[&"mode.incursion", "Um planeta errante em rota de colisão.", Color(0.85, 0.55, 1.0)],
+		[&"mode.incursion_triple", "Três errantes de fendas diferentes.", Color(1.0, 0.45, 0.75)],
 		[&"mode.survival", "Resista à coalizão de todas as IAs.", Color(0.45, 0.85, 1.0)],
 		[&"mode.economic_domination", "Vença pela produção.", Color(0.75, 0.95, 0.35)],
 	]],

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MatchModeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/match_mode_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"mode.incursion_triple"
+name_key = &"content.mode.incursion_triple.name"
+description_key = &"content.mode.incursion_triple.desc"
+victory_kind = &"incursion"
+max_rounds = 34
+incursion_eta_rounds = 12
+incursion_escorts = 2
+target_starting_technology_ids = PackedStringArray("technology.industry.kinetic_ram_1", "technology.industry.standoff_charge_1")
+objective_ids = PackedStringArray("objective.first_core_hit", "objective.destroy_weapon")

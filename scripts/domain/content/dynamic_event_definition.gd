@@ -14,9 +14,11 @@ const EFFECT_VOLCANIC_ACTIVITY: StringName = &"event.volcanic_activity"   # plan
 ## P2 — massas temporárias que entram no simulador (prévia, IA e resolução).
 const EFFECT_GRAVITY_ANOMALY: StringName = &"event.gravity_anomaly"     # ponto de massa parado entre as órbitas
 const EFFECT_COMET: StringName = &"event.comet"                         # massa que atravessa o sistema em linha reta
+## Fenda cósmica: um planeta errante menor surge na borda em rota de colisão com um participante.
+const EFFECT_COSMIC_RIFT: StringName = &"event.cosmic_rift"
 const EFFECTS: Array[StringName] = [EFFECT_SHIELD_DRAIN, EFFECT_PREVIEW_PENALTY, EFFECT_RESOURCE_RAIN,
 	EFFECT_METEOROID_STRIKE, EFFECT_DEPOSIT_DISCOVERY, EFFECT_LOGISTICS_DELAY, EFFECT_VOLCANIC_ACTIVITY,
-	EFFECT_GRAVITY_ANOMALY, EFFECT_COMET]
+	EFFECT_GRAVITY_ANOMALY, EFFECT_COMET, EFFECT_COSMIC_RIFT]
 
 
 func is_mass_event() -> bool:

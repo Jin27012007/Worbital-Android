@@ -19,6 +19,9 @@ func test_hundreds_of_rounds_pass_only() -> void:
 		check(res.accepted, "pass aceito")
 	var s := session.state
 	for p in s.planets:
+		# Errantes de fenda cósmica (evento aleatório) andam em linha reta, não em órbita.
+		if IncursionRules.is_rogue_planet(s, p.entity_id):
+			continue
 		var pos := s.planet_position(p.entity_id, s.simulation_tick)
 		check(absf(pos.length() - s.get_orbit(p.orbit_id).semi_major_axis_uw) < 0.01, "órbita estável")
 

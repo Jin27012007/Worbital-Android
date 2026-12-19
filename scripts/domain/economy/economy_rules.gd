@@ -340,6 +340,8 @@ static func structure_damage_pct(catalog: ContentCatalog, state: MatchState, pla
 
 ## Motivo de bloqueio de construção (vazio = pode construir, ignorando slot e custo).
 static func build_block_reason(catalog: ContentCatalog, state: MatchState, planet: PlanetState, def: StructureDefinition) -> StringName:
+	if not def.buildable:
+		return &"ERR_NOT_BUILDABLE"
 	if not String(def.exclusive_archetype_id).is_empty() and def.exclusive_archetype_id != state.archetype_id_of_planet(planet.entity_id):
 		return &"ERR_NOT_OWNER"
 	if def.max_per_planet > 0 and planet.count_structure(def.definition_id) >= def.max_per_planet:

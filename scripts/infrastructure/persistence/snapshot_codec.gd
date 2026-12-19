@@ -75,9 +75,9 @@ static func encode(state: MatchState, catalog: ContentCatalog) -> Dictionary:
 			"result": state.result.to_dict() if state.result != null else null,
 		},
 	}
-	# Só no modo Incursão: saves dos outros modos não mudam.
-	if not state.incursion.is_empty():
-		out["match"]["incursion"] = state.incursion.duplicate(true)
+	# Só com corpos errantes (Incursão ou fenda aleatória): saves dos outros modos não mudam.
+	if not state.incursions.is_empty():
+		out["match"]["incursions"] = state.incursions.duplicate(true)
 	return out
 
 
@@ -144,13 +144,20 @@ static func decode(d: Dictionary, result: ValidationResult) -> MatchState:
 	s.match_clock_ms = int(md.get("match_clock_ms", 0))
 	s.clock_limit_ms = int(md.get("clock_limit_ms", MatchState.DEFAULT_CLOCK_LIMIT_MS))
 	s.solar_fury_round = int(md.get("solar_fury_round", -1))
-	var inc: Dictionary = (md.get("incursion", {}) as Dictionary).duplicate(true)
-	for k in ["eta_tick", "end_round", "end_tick"]:
-		if inc.has(k):
-			inc[k] = int(inc[k])  # JSON devolve float
-	if inc.has("deflection_uw_s"):
-		inc["deflection_uw_s"] = float(inc["deflection_uw_s"])
-	s.incursion = inc
+	# Saves antigos guardavam só o intruso principal em "incursion".
+	var inc_list: Array = (md.get("incursions", []) as Array).duplicate(true)
+	if inc_list.is_empty() and not (md.get("incursion", {}) as Dictionary).is_empty():
+		inc_list = [(md["incursion"] as Dictionary).duplicate(true)]
+	for inc: Dictionary in inc_list:
+		for k in ["eta_tick", "end_round", "end_tick", "thrust_next_round", "spawn_round"]:
+			if inc.has(k):
+				inc[k] = int(inc[k])  # JSON devolve float
+		for k in ["deflection_uw_s", "impact_frac", "rel_speed0"]:
+			if inc.has(k):
+				inc[k] = float(inc[k])
+		if not inc.has("kind"):
+			inc["kind"] = "main"
+		s.incursions.append(inc)
 	for w in md.get("gravity_wells", []) as Array:
 		var wd: Dictionary = (w as Dictionary).duplicate(true)
 		for k in ["start_round", "end_round"]:

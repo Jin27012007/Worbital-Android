@@ -21,8 +21,13 @@ func _init(p_state: MatchState, p_catalog: ContentCatalog) -> void:
 	state = p_state
 	catalog = p_catalog
 	scenario = ArenaGenerator.resolve(catalog, state.scenario_id, state.arena_seed,
-		state.participants.size(), state.planets.size() - state.participants.size())
+		state.participants.size(), state.planets.size() - state.participants.size() - IncursionRules.spawned_count(state))
 	mode = catalog.mode(state.mode_id)
+	_rebuild_simulator()
+
+
+## Refaz o simulador a partir do estado (corpo novo da fenda, estilhaços, lua capturada).
+func _rebuild_simulator() -> void:
 	simulator = ProjectileSimulator.from_match(state, catalog, scenario.gravitational_constant, scenario.region_radius_uw)
 	sync_event_masses()
 
@@ -953,7 +958,7 @@ func _advance_turn_time() -> void:
 			if state.is_finished():
 				break
 		state.phase = MatchState.Phase.ADVANCING_TIME
-	if not state.is_finished() and IncursionRules.is_active(state):
+	if not state.is_finished() and not state.incursions.is_empty():
 		_incursion_end_of_turn()
 	_capture_frame()
 	_playback.end_tick = state.simulation_tick
@@ -1039,8 +1044,8 @@ func _resolve_impact(hit: Dictionary, tick: int) -> void:
 	var planet := state.get_planet(body_id)
 	var payload := {"body_id": String(body_id), "position_uw": CanonicalJson.vec_to_array(hit["position"]), "damage": 0}
 	var dealt := 0
-	if planet != null and planet.is_neutral():
-		# Planeta neutro: obstáculo inerte; só marca a cratera.
+	if planet != null and planet.is_neutral() and not IncursionRules.is_rogue_planet(state, body_id):
+		# Planeta neutro: obstáculo inerte; só marca a cratera (errantes da fenda levam dano).
 		var npdef := catalog.planet(planet.definition_id)
 		var ncenter := state.body_position(body_id, tick, hit["fraction"])
 		var nwhere := PlanetSurface.impact_slot(ncenter, hit["position"], planet.build_slots, npdef.rotation_period_ticks, tick, hit["fraction"])
@@ -1096,13 +1101,14 @@ func _resolve_impact(hit: Dictionary, tick: int) -> void:
 		payload["slot"] = res["slot"]
 		payload["structures"] = res["structures"]
 		_add_crater(planet, float(where["local_angle"]), proj.damage)
-		if IncursionRules.is_active(state) and IncursionRules.is_invader_planet(state, planet.entity_id):
+		var rogue := IncursionRules.entry_for_planet(state, planet.entity_id)
+		if IncursionRules.entry_active(rogue):
 			# Incursão: o impacto empurra o planeta errante (o escudo não segura o momento).
 			var dv := IncursionRules.impact_delta_v(catalog, planet, proj, hit.get("velocity", proj.velocity_uw_s))
 			if dv.length_squared() > 0.0:
 				state.orbit_of_body(planet.entity_id).add_impulse(tick, dv)
 				simulator.invalidate_frames()
-				state.incursion["deflection_uw_s"] = float(state.incursion["deflection_uw_s"]) + dv.length()
+				rogue["deflection_uw_s"] = float(rogue["deflection_uw_s"]) + dv.length()
 				payload["deflection_uw_s"] = snappedf(dv.length(), 0.001)
 		_after_planet_damage(planet, proj.owner_participant_id, int(res["core"]), res["structures"])
 	elif body_id == state.star.entity_id:
@@ -1267,6 +1273,9 @@ func _capture_frame() -> void:
 
 ## `reason`: motivo a usar no encerramento (colisão da incursão); vazio = núcleo destruído.
 func _check_core_termination(reason: StringName = &"") -> void:
+	# Errantes com o núcleo zerado (armas, evento, buraco negro) se estilhaçam antes do balanço.
+	if not state.incursions.is_empty():
+		_check_rogue_destroyed(state.simulation_tick)
 	var destroyed: Array[ParticipantState] = []
 	var alive: Array[ParticipantState] = []
 	for part in state.participants:
@@ -1283,14 +1292,16 @@ func _check_core_termination(reason: StringName = &"") -> void:
 		_emit(&"faction.eliminated", part.entity_id, part.faction_id, {})
 		if IncursionRules.is_active(state) and String(part.entity_id) == String(state.incursion["invader"]):
 			_end_incursion(IncursionRules.STATUS_DESTROYED, &"", state.simulation_tick)
-		elif IncursionRules.is_active(state) and part.home_planet_id == IncursionRules.target_planet_id(state):
-			# O alvo caiu por outra mão: o intruso para onde está e segue como um planeta comum.
-			_end_incursion(IncursionRules.STATUS_TARGET_LOST, part.home_planet_id, state.simulation_tick)
+		# O alvo caiu por outra mão: os errantes rumo a ele param onde estão.
+		for e in IncursionRules.threats_to(state, part.home_planet_id):
+			_end_entry(e, IncursionRules.STATUS_TARGET_LOST, part.home_planet_id, state.simulation_tick)
 	var why := reason if not String(reason).is_empty() else MatchResult.REASON_CORE_DESTROYED
 	if state.ai_coalition:
 		_check_coalition_end(why)
 		return
 	if alive.size() == 1:
+		if _defer_end(why):
+			return
 		_finish(MatchResult.OUTCOME_VICTORY, alive[0].entity_id, why)
 	elif alive.is_empty() and reason == MatchResult.REASON_INCURSION_IMPACT:
 		# O intruso cumpriu a missão: o alvo foi despedaçado junto com ele.
@@ -1890,6 +1901,14 @@ func _update_dynamic_events(planets: Array) -> void:
 			ev.target_id = asteroids[rng.randi_range(0, asteroids.size() - 1)].entity_id
 		elif chosen.is_mass_event():
 			_place_mass_event(ev, chosen, rng)
+		elif chosen.effect_kind == DynamicEventDefinition.EFFECT_COSMIC_RIFT:
+			# Alvo sorteado no anúncio entre os planetas vivos: o aviso diz quem está na mira.
+			var alive := []
+			for planet: PlanetState in planets:
+				if planet.combat.core > 0:
+					alive.append(planet)
+			ev.target_id = alive[rng.randi_range(0, alive.size() - 1)].entity_id
+			ev.target_slot = rng.randi_range(0, 1)
 	state.rng_states["events"] = rng.state
 	if ev == null:
 		return
@@ -1948,6 +1967,9 @@ func _event_applicable(ed: DynamicEventDefinition) -> bool:
 				if EconomyRules.is_volcanic(catalog, planet):
 					return true
 			return false
+		DynamicEventDefinition.EFFECT_COSMIC_RIFT:
+			# Uma fenda por partida, e nunca no modo Incursão (que já tem a sua).
+			return state.incursions.is_empty() and mode.incursion_eta_rounds <= 0
 	return true
 
 
@@ -1976,6 +1998,16 @@ func _start_event_effect(e: DynamicEventState, ed: DynamicEventDefinition, plane
 			e.start_tick = state.simulation_tick
 			_emit(&"dynamic_event.mass_appeared", e.entity_id, &"", {"definition_id": String(e.definition_id),
 				"position_uw": CanonicalJson.vec_to_array(e.position_uw), "mass_um": e.mass_um})
+		DynamicEventDefinition.EFFECT_COSMIC_RIFT:
+			var target := state.get_planet(e.target_id)
+			if target == null or target.combat.core <= 0:
+				return
+			var rogue := IncursionRules.spawn_rogue(state, catalog, scenario, {"kind": IncursionRules.KIND_EVENT,
+				"target": e.target_id, "eta_rounds": IncursionRules.EVENT_ETA_ROUNDS, "side": 1.0 if e.target_slot == 0 else -1.0,
+				"impact_frac": IncursionRules.EVENT_IMPACT_FRAC, "blocking": false, "thrusters": 1})
+			_rebuild_simulator()
+			_emit(&"incursion.rift_opened", e.entity_id, e.target_id, {"planet": rogue["planet"], "kind": rogue["kind"],
+				"rift": rogue["rift"], "eta_tick": rogue["eta_tick"]})
 		DynamicEventDefinition.EFFECT_LOGISTICS_DELAY:
 			for ship in state.ships:
 				ship.arrival_round += ed.effect_value
@@ -2162,85 +2194,315 @@ func _check_economy_victory() -> void:
 
 # ---------------------------------------------------------------- Incursão
 
-## Colisões do planeta errante são checadas enquanto ele está inteiro e em voo (também depois de
-## repelido: desviado, ele pode cair na estrela ou em outro planeta).
+## Colisões dos planetas errantes são checadas enquanto estão inteiros e em voo (também depois de
+## repelidos: desviados, eles podem cair na estrela ou em outro planeta).
 func _incursion_tracking() -> bool:
-	if state.incursion.is_empty():
-		return false
-	var st := String(state.incursion["status"])
-	if st != IncursionRules.STATUS_ACTIVE and st != IncursionRules.STATUS_REPELLED:
-		return false
-	var inv := state.get_planet(IncursionRules.invader_planet_id(state))
-	return inv != null and inv.combat.core > 0
+	for e in state.incursions:
+		if IncursionRules.is_tracking(e):
+			var p := state.get_planet(StringName(e["planet"]))
+			if p != null and p.combat.core > 0:
+				return true
+	return false
 
 
 func _check_incursion_contact(tick: int) -> void:
-	var pid := IncursionRules.invader_planet_id(state)
-	var inv := state.get_planet(pid)
-	var pos := state.body_position(pid, tick)
 	var star := state.star
-	# A estrela é desenhada 3,2× maior com órbitas 1,75× afastadas: contato visual ≈ 1,8 raio.
-	if pos.distance_to(star.position_uw) < star.radius_uw * 1.8 + inv.radius_uw * IncursionRules.CONTACT_SCALE:
-		_incursion_collide(star.entity_id, tick, pos)
-		return
 	var planets := state.planets.duplicate()
 	planets.sort_custom(func(a, b): return String(a.entity_id) < String(b.entity_id))
-	for other: PlanetState in planets:
-		if other.entity_id == pid or other.combat.core <= 0:
-			continue
-		var c := state.body_position(other.entity_id, tick)
-		if pos.distance_to(c) < IncursionRules.contact_distance(inv.radius_uw, other.radius_uw):
-			_incursion_collide(other.entity_id, tick, c.lerp(pos, other.radius_uw / (other.radius_uw + inv.radius_uw)))
+	for e in state.incursions.duplicate():
+		if state.is_finished():
 			return
+		if not IncursionRules.is_tracking(e):
+			continue
+		var pid := StringName(e["planet"])
+		var inv := state.get_planet(pid)
+		if inv == null or inv.combat.core <= 0:
+			continue
+		var pos := state.body_position(pid, tick)
+		var r_star := pos.distance_to(star.position_uw)
+		# A estrela é desenhada 3,2× maior com órbitas 1,75× afastadas: contato visual ≈ 1,8 raio.
+		if r_star < star.radius_uw * 1.8 + inv.radius_uw * IncursionRules.CONTACT_SCALE:
+			_incursion_collide(e, star.entity_id, tick, pos)
+			continue
+		# Repelido e fora da região: some no espaço profundo.
+		if not IncursionRules.entry_active(e) and r_star > scenario.region_radius_uw * 1.05:
+			_rogue_lost(e, tick)
+			continue
+		for other: PlanetState in planets:
+			# Errantes não se chocam entre si (estilhaços saem juntos do mesmo corpo).
+			if other.entity_id == pid or other.combat.core <= 0 or IncursionRules.is_rogue_planet(state, other.entity_id):
+				continue
+			var c := state.body_position(other.entity_id, tick)
+			if pos.distance_to(c) < IncursionRules.contact_distance(inv.radius_uw, other.radius_uw):
+				if IncursionRules.entry_active(e) and other.entity_id == StringName(e["target"]) and _capturable(e, tick):
+					_incursion_capture(e, tick)
+				else:
+					_incursion_collide(e, other.entity_id, tick, c.lerp(pos, other.radius_uw / (other.radius_uw + inv.radius_uw)))
+				break
 
 
-## Choque do planeta errante: os dois corpos se despedaçam (com a estrela, só o intruso).
-func _incursion_collide(other_id: StringName, tick: int, pos: Vector2) -> void:
-	var pid := IncursionRules.invader_planet_id(state)
+## Chega devagar o bastante para ser capturado? (estilhaços não: são pedaços soltos).
+func _capturable(e: Dictionary, tick: int) -> bool:
+	if String(e["kind"]) == IncursionRules.KIND_FRAGMENT or IncursionRules.capture_speed(e) <= 0.0:
+		return false
+	var rel := state.body_velocity(StringName(e["planet"]), tick) - state.body_velocity(StringName(e["target"]), tick)
+	return rel.length() < IncursionRules.capture_speed(e)
+
+
+## Choque do planeta errante: os dois corpos se despedaçam (com a estrela, só o errante). Errantes
+## menores (`impact_frac` < 1) só arrancam essa fração do núcleo máximo de quem atingem.
+func _incursion_collide(e: Dictionary, other_id: StringName, tick: int, pos: Vector2) -> void:
+	var pid := StringName(e["planet"])
 	var inv := state.get_planet(pid)
-	var was_active := IncursionRules.is_active(state)
-	var hit_target := other_id == IncursionRules.target_planet_id(state)
+	var was_active := IncursionRules.entry_active(e)
+	var hit_target := other_id == StringName(e["target"])
 	var other := state.get_planet(other_id)
+	var frac := float(e.get("impact_frac", 1.0))
 	inv.combat.core = 0
 	inv.combat.shield = 0
+	var partial := false
+	var loss := 0
 	if other != null:
-		other.combat.core = 0
-		other.combat.shield = 0
-	var invader := StringName(state.incursion["invader"])
-	_emit(&"incursion.collision", invader, other_id, {"planet": String(pid),
-		"position_uw": CanonicalJson.vec_to_array(pos), "target": hit_target}, tick - 1, 1.0)
+		if frac >= 1.0:
+			loss = other.combat.core
+			other.combat.core = 0
+			other.combat.shield = 0
+		else:
+			partial = true
+			loss = mini(other.combat.core, int(ceil(float(other.combat.core_max) * frac)))
+			other.combat.core -= loss
+			other.combat.shield = 0
+			var odef := catalog.planet(other.definition_id)
+			var where := PlanetSurface.impact_slot(state.body_position(other_id, tick), pos, other.build_slots, odef.rotation_period_ticks, tick, 0.0)
+			_add_crater(other, float(where["local_angle"]), 400)
+	var invader := StringName(e["invader"]) if not String(e["invader"]).is_empty() else pid
+	_emit(&"incursion.collision", invader, other_id, {"planet": String(pid), "kind": String(e["kind"]),
+		"position_uw": CanonicalJson.vec_to_array(pos), "target": hit_target, "partial": partial, "core_loss": loss}, tick - 1, 1.0)
 	_playback.impacts.append({"tick": tick, "position": pos, "body_id": other_id, "projectile_id": pid,
-		"damage": 0, "kind": "collision"})
+		"damage": loss, "kind": "collision", "partial": partial})
 	if was_active:
-		_end_incursion(IncursionRules.STATUS_IMPACT if hit_target else IncursionRules.STATUS_CRASHED, other_id, tick)
+		_end_entry(e, IncursionRules.STATUS_IMPACT if hit_target else IncursionRules.STATUS_CRASHED, other_id, tick)
 	else:
-		_stop_invader(tick)
-	_check_core_termination(MatchResult.REASON_INCURSION_IMPACT if hit_target else MatchResult.REASON_REPELLED)
+		_stop_rogue(e, tick)
+	var main := String(e["kind"]) == IncursionRules.KIND_MAIN
+	var reason := &""
+	if hit_target and (main or bool(e.get("blocking", false))):
+		reason = MatchResult.REASON_INCURSION_IMPACT
+	elif main:
+		reason = MatchResult.REASON_REPELLED
+	_check_core_termination(reason)
 
 
-func _stop_invader(tick: int) -> void:
-	var o := state.orbit_of_body(IncursionRules.invader_planet_id(state))
+## Captura: o errante chega devagar ao alvo e passa a orbitá-lo como lua; o alvo extrai recursos
+## dele e ganha pontos. O intruso principal capturado está fora da guerra.
+func _incursion_capture(e: Dictionary, tick: int) -> void:
+	var pid := StringName(e["planet"])
+	var tid := StringName(e["target"])
+	var inv := state.get_planet(pid)
+	var target := state.get_planet(tid)
+	var o := state.orbit_of_body(pid)
+	var off := state.body_position(pid, tick) - state.body_position(tid, tick)
+	o.orbit_model = OrbitState.MODEL_CIRCULAR
+	o.parent_body_id = tid
+	o.semi_major_axis_uw = maxf(off.length(), (inv.radius_uw + target.radius_uw) * 1.6)
+	o.period_ticks = IncursionRules.CAPTURE_ORBIT_ROUNDS * IncursionRules.ticks_per_round(state)
+	o.epoch_tick = tick
+	o.mean_anomaly_at_epoch_rad = off.angle()
+	o.impulses = []
+	o.decay_t0 = -1
+	e["status"] = IncursionRules.STATUS_CAPTURED
+	e["other"] = String(tid)
+	e["end_round"] = state.round_number
+	e["end_tick"] = tick
+	var owner := state.owner_participant_of_planet(tid)
+	if owner != null:
+		var m := target.wallet.credit(EconomyRules.METAL, IncursionRules.CAPTURE_METAL)
+		var c := target.wallet.credit(EconomyRules.CRYSTAL, IncursionRules.CAPTURE_CRYSTAL)
+		owner.add_score(ScoreRules.MILITARY, IncursionRules.SCORE_CAPTURED)
+		e["reward"] = {"metal": m, "crystal": c}
+	_rebuild_simulator()
+	var invader := StringName(e["invader"]) if not String(e["invader"]).is_empty() else pid
+	_emit(&"incursion.captured", invader, tid, {"planet": String(pid), "kind": String(e["kind"]),
+		"round": state.round_number, "reward": e.get("reward", {})}, tick - 1, 1.0)
+	_playback.impacts.append({"tick": tick, "position": state.body_position(pid, tick), "body_id": pid,
+		"projectile_id": &"", "damage": 0, "kind": "capture"})
+	if String(e["kind"]) == IncursionRules.KIND_MAIN:
+		var part := state.get_participant(StringName(e["invader"]))
+		if part != null and not part.is_eliminated:
+			part.is_eliminated = true
+			_emit(&"faction.eliminated", part.entity_id, part.faction_id, {"reason": "captured"})
+		_after_main_resolved(MatchResult.REASON_REPELLED)
+
+
+## Saiu da região depois de repelido: deixa de existir para a física e para a vista.
+func _rogue_lost(e: Dictionary, tick: int) -> void:
+	var pid := StringName(e["planet"])
+	var p := state.get_planet(pid)
+	_stop_rogue(e, tick)
+	e["status"] = IncursionRules.STATUS_LOST
+	e["end_round"] = state.round_number
+	e["end_tick"] = tick
+	if String(e["kind"]) != IncursionRules.KIND_MAIN:
+		p.combat.core = 0
+		p.combat.shield = 0
+		simulator.set_body(pid, 0.0, 0.0)
+	_emit(&"incursion.lost", pid, &"", {"planet": String(pid), "kind": String(e["kind"])}, tick - 1, 1.0)
+
+
+func _stop_rogue(e: Dictionary, tick: int) -> void:
+	var o := state.orbit_of_body(StringName(e.get("planet", "")))
+	if o == null or not o.is_incursion():
+		return
 	o.add_impulse(tick - 1, -OrbitalModel.track_velocity(o, tick, 0.5))
 	simulator.invalidate_frames()
 
 
+func _stop_invader(tick: int) -> void:
+	_stop_rogue(state.incursion, tick)
+
+
 func _end_incursion(status: String, other_id: StringName, tick: int) -> void:
-	var inc := state.incursion
-	inc["status"] = status
-	inc["other"] = String(other_id)
-	inc["end_round"] = state.round_number
-	inc["end_tick"] = tick
+	_end_entry(state.incursion, status, other_id, tick)
+
+
+func _end_entry(e: Dictionary, status: String, other_id: StringName, tick: int) -> void:
+	if e.is_empty():
+		return
+	e["status"] = status
+	e["other"] = String(other_id)
+	e["end_round"] = state.round_number
+	e["end_tick"] = tick
 	if status != IncursionRules.STATUS_REPELLED:
-		_stop_invader(tick)
-	_emit(StringName("incursion." + status), StringName(inc["invader"]), other_id, {"round": state.round_number})
+		_stop_rogue(e, tick)
+	var actor := StringName(e["invader"]) if not String(e["invader"]).is_empty() else StringName(e["planet"])
+	_emit(StringName("incursion." + status), actor, other_id, {"round": state.round_number,
+		"planet": String(e["planet"]), "kind": String(e.get("kind", "main"))})
 
 
-## Fim de turno: poços gravitacionais e lentes puxam/empurram o intruso; se ele já passou do alvo
-## sem tocar, foi repelido.
+## Núcleo de um errante zerado pelas armas: ele se estilhaça (os estilhaços seguem a rota).
+func _check_rogue_destroyed(tick: int) -> void:
+	for e in state.incursions.duplicate():
+		if not IncursionRules.is_tracking(e):
+			continue
+		var p := state.get_planet(StringName(e["planet"]))
+		if p == null or p.combat.core > 0:
+			continue
+		var o := state.orbit_of_body(p.entity_id)
+		var pos := state.body_position(p.entity_id, tick)
+		var vel := OrbitalModel.track_velocity(o, tick) if o.is_incursion() else Vector2.ZERO
+		var aimed := IncursionRules.entry_active(e)
+		if aimed:
+			_end_entry(e, IncursionRules.STATUS_DESTROYED, &"", tick)
+		else:
+			e["status"] = IncursionRules.STATUS_DESTROYED
+			_stop_rogue(e, tick)
+		if String(e["kind"]) != IncursionRules.KIND_FRAGMENT:
+			_fragment_rogue(e, p, pos, vel, tick, aimed)
+
+
+## Estilhaços: pedaços leves que saem do corpo destruído com a mesma velocidade, abrindo em leque.
+## Se o errante ainda vinha para o alvo, eles seguem vindo (com dano parcial no choque).
+func _fragment_rogue(e: Dictionary, p: PlanetState, pos: Vector2, vel: Vector2, tick: int, aimed: bool) -> void:
+	if vel.length_squared() < 0.0001:
+		return
+	var dir := vel.normalized()
+	var perp := Vector2(-dir.y, dir.x)
+	var n := IncursionRules.FRAGMENT_COUNT
+	var ids := []
+	var target := state.get_planet(StringName(e["target"]))
+	for i in n:
+		var k := float(i) - float(n - 1) / 2.0
+		var dv := perp * (k * IncursionRules.FRAGMENT_SPREAD_UW_S) - dir * (absf(k) * 2.0)
+		var fe := IncursionRules.spawn_rogue(state, catalog, scenario, {"kind": IncursionRules.KIND_FRAGMENT,
+			"target": e["target"], "p0": pos - state.star.position_uw + perp * (k * p.radius_uw * 1.4), "v": vel + dv,
+			"t0": tick, "eta_tick": int(e["eta_tick"]), "mass_um": p.mass_um * IncursionRules.FRAGMENT_MASS_K,
+			"radius_uw": p.radius_uw * IncursionRules.FRAGMENT_RADIUS_K,
+			"core": int(round(float(p.combat.core_max) * 0.15)), "definition_id": String(p.definition_id),
+			"impact_frac": IncursionRules.FRAGMENT_IMPACT_FRAC, "blocking": bool(e.get("blocking", false)), "thrusters": 0})
+		fe["parent"] = String(p.entity_id)
+		if target == null or target.combat.core <= 0 or not aimed:
+			fe["status"] = IncursionRules.STATUS_REPELLED
+		ids.append(fe["planet"])
+	e["fragments"] = ids
+	_rebuild_simulator()
+	_emit(&"incursion.fragmented", StringName(e["planet"]), &"", {"planet": String(e["planet"]), "fragments": ids}, tick - 1, 1.0)
+
+
+## Propulsores do errante: a cada poucas rodadas corrigem a rota de volta para o alvo.
+func _rogue_thrust(e: Dictionary, now: int) -> void:
+	var next := int(e.get("thrust_next_round", -1))
+	if next < 0 or state.round_number < next:
+		return
+	e["thrust_next_round"] = state.round_number + IncursionRules.THRUST_EVERY_ROUNDS
+	var pid := StringName(e["planet"])
+	var p := state.get_planet(pid)
+	var total := 0.0
+	var n := 0
+	for st in p.operational_structures():
+		var sd := catalog.structure(st.definition_id)
+		if sd != null and sd.thruster_dv_uw_s > 0.0:
+			total += sd.thruster_dv_uw_s
+			n += 1
+	if total <= 0.0:
+		return
+	var f := IncursionRules.forecast(state, e)
+	if f.is_empty() or int(f["rounds_left"]) < 2:
+		return
+	var tpr := IncursionRules.ticks_per_round(state)
+	var t_aim := maxi(int(f["min_tick"]), now + 2 * tpr)
+	var o := state.orbit_of_body(pid)
+	var pos := state.body_position(pid, now)
+	var want := (state.body_position(StringName(e["target"]), t_aim) - pos) / (float(t_aim - now) * SimConstants.DT)
+	var dv := want - OrbitalModel.track_velocity(o, now)
+	if dv.length() > total:
+		dv = dv.normalized() * total
+	if dv.length() < 0.05:
+		return
+	o.add_impulse(now - 1, dv)
+	simulator.invalidate_frames()
+	_emit(&"incursion.thrust", pid, StringName(e["target"]), {"planet": String(pid), "dv": CanonicalJson.vec_to_array(dv),
+		"thrusters": n, "kind": String(e["kind"])})
+
+
+## Fim de turno: poços gravitacionais e lentes puxam/empurram os errantes, os propulsores corrigem
+## a rota; quem já passou do alvo sem tocar foi repelido.
 func _incursion_end_of_turn() -> void:
-	var pid := IncursionRules.invader_planet_id(state)
-	var inv := state.get_planet(pid)
 	var now := state.simulation_tick
+	for e in state.incursions.duplicate():
+		if state.is_finished():
+			return
+		if not IncursionRules.entry_active(e):
+			continue
+		var pid := StringName(e["planet"])
+		var inv := state.get_planet(pid)
+		if inv == null or inv.combat.core <= 0:
+			continue
+		var tid := StringName(e["target"])
+		var target := state.get_planet(tid)
+		if target == null or target.combat.core <= 0:
+			_end_entry(e, IncursionRules.STATUS_TARGET_LOST, tid, now)
+			continue
+		_field_pull(e, inv, now)
+		_rogue_thrust(e, now)
+		var f := IncursionRules.forecast(state, e)
+		if f.is_empty() or not bool(f["receding"]) or bool(f["collision"]):
+			continue
+		_end_entry(e, IncursionRules.STATUS_REPELLED, &"", now)
+		var owner := state.owner_participant_of_planet(tid)
+		var main := String(e["kind"]) == IncursionRules.KIND_MAIN
+		if owner != null and String(e["kind"]) != IncursionRules.KIND_FRAGMENT:
+			@warning_ignore("integer_division")
+			owner.add_score(ScoreRules.MILITARY, IncursionRules.SCORE_REPELLED if main else IncursionRules.SCORE_REPELLED / 2)
+		if main:
+			var invader := state.get_participant(StringName(e["invader"]))
+			invader.is_eliminated = true
+			_emit(&"faction.eliminated", invader.entity_id, invader.faction_id, {"reason": "repelled"})
+			_after_main_resolved(MatchResult.REASON_REPELLED)
+	_resume_deferred_end()
+
+
+func _field_pull(e: Dictionary, inv: PlanetState, now: int) -> void:
+	var pid := inv.entity_id
 	var pos := state.body_position(pid, now)
 	var g := scenario.gravitational_constant
 	var acc := Vector2.ZERO
@@ -2265,24 +2527,39 @@ func _incursion_end_of_turn() -> void:
 	if dv.length() > 0.0001:
 		state.orbit_of_body(pid).add_impulse(now - 1, dv)
 		simulator.invalidate_frames()
-		state.incursion["deflection_uw_s"] = float(state.incursion["deflection_uw_s"]) + dv.length()
+		e["deflection_uw_s"] = float(e["deflection_uw_s"]) + dv.length()
 		_emit(&"incursion.field_pull", &"", pid, {"dv": CanonicalJson.vec_to_array(dv)})
-	var f := IncursionRules.forecast(state)
-	if bool(f["receding"]) and not bool(f["collision"]):
-		var invader := state.get_participant(StringName(state.incursion["invader"]))
-		_end_incursion(IncursionRules.STATUS_REPELLED, &"", now)
-		invader.is_eliminated = true
-		_emit(&"faction.eliminated", invader.entity_id, invader.faction_id, {"reason": "repelled"})
-		var target := state.owner_participant_of_planet(IncursionRules.target_planet_id(state))
-		if target != null:
-			target.add_score(ScoreRules.MILITARY, IncursionRules.SCORE_REPELLED)
-		var alive: Array[ParticipantState] = []
-		for part in state.participants:
-			if not part.is_eliminated:
-				alive.append(part)
-		if state.ai_coalition:
-			_check_coalition_end(MatchResult.REASON_REPELLED)
-		elif alive.size() == 1:
-			_finish(MatchResult.OUTCOME_VICTORY, alive[0].entity_id, MatchResult.REASON_REPELLED)
-		else:
-			_check_alliance_victory()
+
+
+## O intruso principal saiu da guerra (repelido ou capturado): fecha a partida se só sobrou um,
+## a não ser que ainda haja errantes a caminho do alvo.
+func _after_main_resolved(reason: StringName) -> void:
+	var alive: Array[ParticipantState] = []
+	for part in state.participants:
+		if not part.is_eliminated:
+			alive.append(part)
+	if state.ai_coalition:
+		_check_coalition_end(reason)
+	elif alive.size() == 1:
+		if _defer_end(reason):
+			return
+		_finish(MatchResult.OUTCOME_VICTORY, alive[0].entity_id, reason)
+	else:
+		_check_alliance_victory()
+
+
+## Incursão: com errantes ainda rumo ao alvo, a vitória espera eles se resolverem.
+func _defer_end(reason: StringName) -> bool:
+	if state.incursion.is_empty() or not IncursionRules.blocking_active(state):
+		return false
+	state.incursion["end_deferred"] = String(reason)
+	return true
+
+
+func _resume_deferred_end() -> void:
+	var main := state.incursion
+	if state.is_finished() or main.is_empty() or not main.has("end_deferred") or IncursionRules.blocking_active(state):
+		return
+	var reason := StringName(main["end_deferred"])
+	main.erase("end_deferred")
+	_after_main_resolved(reason)

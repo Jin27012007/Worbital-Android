@@ -49,9 +49,32 @@ const DEFAULT_CLOCK_LIMIT_MS: int = 20 * 60 * 1000
 var match_clock_ms: int = 0
 var clock_limit_ms: int = DEFAULT_CLOCK_LIMIT_MS
 var solar_fury_round: int = -1
-## Modo Incursão (somente primitivos; vazio fora do modo): planet, invader, target, status, rift,
-## eta_tick, deflection_uw_s, end_round, end_tick, other. Ver IncursionRules.
-var incursion: Dictionary = {}
+## Corpos errantes vindos de fendas cósmicas (somente primitivos). Cada entrada: id, kind
+## (main = intruso do modo Incursão, escort = errante extra da Incursão tripla, event = fenda
+## aleatória, fragment = estilhaço), planet, invader (participante; vazio = errante neutro),
+## target, status, rift, eta_tick, deflection_uw_s, end_round, end_tick, other, impact_frac,
+## spawned, blocking, thrust_next_round. Ver IncursionRules.
+var incursions: Array = []
+## Compatibilidade: a entrada principal (o intruso do modo Incursão) ou {}. A leitura devolve a
+## própria entrada (escrever nela altera o estado); atribuir troca/insere a principal.
+var incursion: Dictionary:
+	get:
+		for e in incursions:
+			if String(e.get("kind", "main")) == "main":
+				return e
+		return {}
+	set(value):
+		for i in incursions.size():
+			if String(incursions[i].get("kind", "main")) == "main":
+				if value.is_empty():
+					incursions.remove_at(i)
+				else:
+					incursions[i] = value
+				return
+		if not value.is_empty():
+			if not value.has("kind"):
+				value["kind"] = "main"
+			incursions.insert(0, value)
 ## objective_id -> participant_id de quem cumpriu primeiro.
 var objectives_done: Dictionary = {}
 ## participant_id (String) -> {estatística: int} (somente primitivos).

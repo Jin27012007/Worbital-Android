@@ -25,7 +25,8 @@ var _gov: LineEdit
 var _gov2: LineEdit
 var _gov2_row: Array[Control] = []
 const MODES: Array[StringName] = [&"mode.duel.classic", &"mode.duel.points", &"mode.duel.control", &"mode.free_combat",
-	&"mode.survival", &"mode.economic_domination", &"mode.incursion"]
+	&"mode.survival", &"mode.economic_domination", &"mode.incursion",
+	&"mode.incursion_triple"]
 const DIFFICULTIES: Array[StringName] = [&"ai.profile.trainee", &"ai.profile.standard", &"ai.profile.veteran"]
 
 

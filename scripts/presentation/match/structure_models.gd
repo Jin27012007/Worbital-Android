@@ -448,6 +448,13 @@ static func _shape(k: String, category: StringName, acc: Color) -> Array:
 				o.append(_p(_box(0.3, 0.26, 0.1), METAL, Vector3(cos(a), 0, sin(a)) * 0.34 + Vector3(0, 0.17, 0), Vector3(0, -rad_to_deg(a) + 90.0, 0)))
 			o.append(_p(_cyl(0.16, 0.18, 0.4, 8), DARK, Vector3(0, 0.28, 0)))
 			o.append(_p(_sph(0.09), acc, Vector3(0, 0.52, 0), Vector3.ZERO, 0.8))
+		"rogue_thruster":
+			# Propulsor do errante: tubeira larga com chama azul e anel de estabilização.
+			_pad(o, 0.5)
+			o.append(_p(_cyl(0.2, 0.26, 0.24, 12), DARK, Vector3(0, 0.16, 0)))
+			o.append(_p(_cyl(0.3, 0.14, 0.42, 14), METAL, Vector3(0, 0.48, 0)))
+			o.append(_p(_torus(0.27, 0.33), acc, Vector3(0, 0.36, 0), Vector3.ZERO, 0.6))
+			o.append(_p(_cyl(0.26, 0.0, 0.5, 12), Color(0.45, 0.8, 1.0), Vector3(0, 0.94, 0), Vector3.ZERO, 1.6))
 		_:
 			# Estrutura sem modelo próprio: bloco com a cor da categoria.
 			_pad(o, 0.46)

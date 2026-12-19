@@ -132,10 +132,12 @@ var _moon_host: Dictionary = {}  # lua -> [planeta hospedeiro, afastamento extra
 var _flashes: Array[Dictionary] = []
 ## Incursão: fenda, surgimento do planeta errante, rota prevista e choque.
 const RIFT_SHADER := preload("res://shaders/rift.gdshader")
-var _rift: MeshInstance3D = null
-var _rift_halo: MeshInstance3D = null
-var _rift_open: float = 1.0
-var _emerge: float = 1.0
+## Uma fenda por corpo errante que saiu de fenda (id da entrada -> {node, halo, open}).
+var _rifts: Dictionary = {}
+## Planetas surgindo (fenda ou estilhaço): id -> progresso 0..1 da escala.
+var _emerging: Dictionary = {}
+var _forecasts: Dictionary = {}  # id da entrada -> [chave, previsão]
+var _moon_sig: String = ""
 var _shatter_pending: Dictionary = {}
 ## Explosões planetárias em andamento (núcleo destruído ou choque): o planeta incha, brilha e
 ## treme por `build` segundos e então se despedaça. Enquanto isso fica em `_blast_hold`.
@@ -299,14 +301,7 @@ func _build_sky(arena_seed: int) -> void:
 func _build_static() -> void:
 	var s := session.state
 	var catalog := session.catalog
-	# Luas: como o planeta é desenhado maior, a órbita desenhada da lua cresce o mesmo tanto.
-	_moon_host.clear()
-	for o in s.orbits:
-		var host := s.get_planet(o.parent_body_id)
-		var moon := s.get_minor_body(o.orbiter_body_id)
-		if host != null:
-			var mr: float = moon.radius_uw if moon != null else 6.0
-			_moon_host[o.orbiter_body_id] = [o.parent_body_id, host.radius_uw * (PLANET_VIS_SCALE - 1.0) + mr * (MINOR_VIS_SCALE - 1.0)]
+	_rebuild_moon_hosts()
 	# Estrela: núcleo emissivo, halo e luz pontual.
 	var sdef := catalog.star(s.star.definition_id)
 	_build_sky(s.root_seed + maxi(s.arena_seed, 0) * 31)
@@ -382,6 +377,61 @@ func _build_static() -> void:
 
 	# Planetas
 	for p in s.planets:
+		_build_planet_node(p)
+
+	# Partida começando agora: os planetas errantes saem das fendas.
+	if s.simulation_tick < 30:
+		for e in s.incursions:
+			_emerging[StringName(e["planet"])] = 0.0
+	_build_rift()
+
+	_build_minor_bodies()
+
+
+## Luas: como o planeta é desenhado maior, a órbita desenhada da lua cresce o mesmo tanto (vale
+## também para o errante capturado, que vira lua do alvo).
+func _rebuild_moon_hosts() -> void:
+	var s := session.state
+	_moon_host.clear()
+	var sig := ""
+	for o in s.orbits:
+		var host := s.get_planet(o.parent_body_id)
+		if host == null:
+			continue
+		var moon := s.get_minor_body(o.orbiter_body_id)
+		var as_planet := s.get_planet(o.orbiter_body_id)
+		var extra := host.radius_uw * (PLANET_VIS_SCALE - 1.0)
+		if as_planet != null:
+			extra += as_planet.radius_uw * (PLANET_VIS_SCALE - 1.0)
+		else:
+			extra += (moon.radius_uw if moon != null else 6.0) * (MINOR_VIS_SCALE - 1.0)
+		_moon_host[o.orbiter_body_id] = [o.parent_body_id, extra]
+		sig += String(o.orbiter_body_id) + ";"
+	_moon_sig = sig
+
+
+## Planetas criados durante a partida (fenda aleatória, escoltas, estilhaços) e luas capturadas.
+func _refresh_dynamic_bodies() -> void:
+	var s := session.state
+	for p in s.planets:
+		if not _planet_nodes.has(p.entity_id):
+			_build_planet_node(p)
+			var e := IncursionRules.entry_for_planet(s, p.entity_id)
+			_emerging[p.entity_id] = 0.35 if String(e.get("kind", "")) == IncursionRules.KIND_FRAGMENT else 0.0
+			_sync_craters(p, _planet_nodes[p.entity_id])
+	_build_rift()
+	var sig := ""
+	for o in s.orbits:
+		if s.get_planet(o.parent_body_id) != null:
+			sig += String(o.orbiter_body_id) + ";"
+	if sig != _moon_sig:
+		_rebuild_moon_hosts()
+
+
+func _build_planet_node(p: PlanetState) -> void:
+	var s := session.state
+	var catalog := session.catalog
+	if true:
 		var pdef := catalog.planet(p.definition_id)
 		var root := Node3D.new()
 		add_child(root)
@@ -424,8 +474,10 @@ func _build_static() -> void:
 		_planet_nodes[p.entity_id] = {"root": root, "sphere": sphere, "shield": shield, "shield_mat": shmat,
 			"structs": structs, "sig": "", "craters": craters, "crater_sig": "", "atm": atm_node}
 
-	_build_rift()
 
+func _build_minor_bodies() -> void:
+	var s := session.state
+	var catalog := session.catalog
 	# Corpos menores: luas, asteroides e planetoide.
 	for b in s.minor_bodies:
 		var bdef := catalog.minor_body(b.definition_id)
@@ -521,8 +573,8 @@ func fit_camera() -> void:
 	var full := 640.0
 	for o in session.state.orbits:
 		full = maxf(full, o.semi_major_axis_uw * ORBIT_VIS_SPREAD + 90.0)
-	if not session.state.incursion.is_empty():
-		full = maxf(full, CanonicalJson.array_to_vec(session.state.incursion["rift"]).length() * ORBIT_VIS_SPREAD + 260.0)
+	for e in session.state.incursions:
+		full = maxf(full, CanonicalJson.array_to_vec(e["rift"]).length() * ORBIT_VIS_SPREAD + 260.0)
 	_extent = full * S
 	_fit_dist = _frame_dist(full * S, full * S, HUD_BOTTOM_PX)
 	# Vista inicial: a caixa que contém a estrela e os planetas onde estão agora (não as órbitas
@@ -535,9 +587,11 @@ func fit_camera() -> void:
 		var r := p.radius_uw * PLANET_VIS_SCALE + 40.0
 		lo = Vector2(minf(lo.x, pos.x - r), minf(lo.y, pos.y - r))
 		hi = Vector2(maxf(hi.x, pos.x + r), maxf(hi.y, pos.y + r))
-	if IncursionRules.is_active(session.state):
-		# Incursão: a fenda entra no enquadramento inicial.
-		var rp := _spread(CanonicalJson.array_to_vec(session.state.incursion["rift"]))
+	for e in session.state.incursions:
+		# Incursão: as fendas ativas entram no enquadramento inicial.
+		if not IncursionRules.entry_active(e) or String(e["kind"]) == IncursionRules.KIND_FRAGMENT:
+			continue
+		var rp := _spread(CanonicalJson.array_to_vec(e["rift"]))
 		lo = Vector2(minf(lo.x, rp.x - 380.0), minf(lo.y, rp.y - 380.0))
 		hi = Vector2(maxf(hi.x, rp.x + 380.0), maxf(hi.y, rp.y + 380.0))
 	var half := (hi - lo) * 0.5 * S
@@ -598,6 +652,7 @@ func sync_from_state() -> void:
 	if session == null:
 		return
 	var s := session.state
+	_refresh_dynamic_bodies()
 	_view_tick = float(s.simulation_tick)
 	_crater_pending.clear()
 	var dom := {}
@@ -657,6 +712,11 @@ func _store_bodies(dom: Dictionary) -> void:
 ## Início da animação de um turno: as crateras dos impactos que ainda vão acontecer ficam
 ## escondidas e são escavadas uma a uma, no instante de cada impacto.
 func begin_playback(impacts: Array) -> void:
+	# Estilhaços nascidos neste turno já existem no estado: ganham nó (ocultos até aparecerem).
+	for p in session.state.planets:
+		if not _planet_nodes.has(p.entity_id):
+			_build_planet_node(p)
+			_emerging[p.entity_id] = 0.35
 	_crater_pending.clear()
 	_shatter_pending.clear()
 	_in_playback = true
@@ -939,6 +999,13 @@ func _boom_profile(wid: StringName) -> Dictionary:
 func add_flash(pos: Vector2, damage: int, kind: String = "impact", body_id: StringName = &"", projectile_id: StringName = &"") -> void:
 	if kind == "collision":
 		_collision_flash(pos, body_id, projectile_id)
+		return
+	if kind == "capture":
+		# Captura: clarão suave e frio no errante, sem dano.
+		var cf := {"age": 0.0, "pos": _vis(pos), "damage": 0, "kind": "intercept", "seed": 1.7, "dur": BOOM_TIME * 1.4,
+			"prof": _boom_profile(&"weapon.emp_pulse"), "calm": true}
+		_make_air_boom(cf)
+		_flashes.append(cf)
 		return
 	if kind == "collapse":
 		_start_collapse()
@@ -1438,12 +1505,18 @@ func _process(delta: float) -> void:
 		root.position = w3(_body_pos.get(p.entity_id, Vector2.ZERO))
 		# Engolido pelo buraco negro: encolhe no horizonte e some.
 		var swk := _swallow_scale(p.entity_id)
-		root.visible = swk > 0.0
-		if swk < 1.0:
+		# Ainda não nasceu neste quadro da animação, ou saiu da região: oculto.
+		var gone := not _body_pos.has(p.entity_id) or String(IncursionRules.entry_for_planet(session.state, p.entity_id).get("status", "")) == IncursionRules.STATUS_LOST
+		root.visible = swk > 0.0 and not gone
+		if swk < 1.0 or gone:
 			root.scale = Vector3.ONE * maxf(swk, 0.001)
 			continue
-		if _emerge < 1.0 and IncursionRules.is_invader_planet(session.state, p.entity_id):
-			root.scale = Vector3.ONE * maxf(0.01, ease(_emerge, 0.4))
+		if _emerging.has(p.entity_id):
+			var em := minf(1.0, float(_emerging[p.entity_id]) + delta / 2.6)
+			_emerging[p.entity_id] = em
+			root.scale = Vector3.ONE * maxf(0.01, ease(em, 0.4))
+			if em >= 1.0:
+				_emerging.erase(p.entity_id)
 		elif root.scale != Vector3.ONE and not nodes.has("blast"):
 			root.scale = Vector3.ONE
 		# Tranco do impacto: o planeta recua na direção do golpe e volta oscilando.
@@ -1712,8 +1785,11 @@ func _draw_overlay() -> void:
 		var pn: Dictionary = _planet_nodes.get(p.entity_id, {})
 		if pn.has("frags") or pn.has("blast") or (p.combat.core <= 0 and not _shatter_pending.has(p.entity_id) and int(_crater_pending.get(p.entity_id, 0)) == 0):
 			continue
+		if not _body_pos.has(p.entity_id):
+			continue
 		if p.is_neutral():
-			_overlay.draw_arc(sp, rad_px, 0.0, TAU, 40, Color(0.7, 0.72, 0.8, 0.45), 1.5, true)
+			var rogue := IncursionRules.is_rogue_planet(session.state, p.entity_id)
+			_overlay.draw_arc(sp, rad_px, 0.0, TAU, 40, Color(0.85, 0.5, 1.0, 0.7) if rogue else Color(0.7, 0.72, 0.8, 0.45), 2.0 if rogue else 1.5, true)
 			continue
 		var owner := session.state.owner_participant_of_planet(p.entity_id)
 		var col: Color = _owner_color(owner.entity_id) if owner != null else Color(0.9, 0.95, 1.0)
@@ -2561,88 +2637,99 @@ func _update_black_hole(delta: float) -> void:
 # ---------------------------------------------------------------- Incursão
 
 func _build_rift() -> void:
-	var inc := session.state.incursion
-	if inc.is_empty():
-		return
-	var at := w3(_spread(CanonicalJson.array_to_vec(inc["rift"])), 0.0)
-	_rift = MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(1.0, 1.0)
-	_rift.mesh = q
-	var m := ShaderMaterial.new()
-	m.shader = RIFT_SHADER
-	m.set_shader_parameter("seed", float(session.state.root_seed % 97))
-	m.render_priority = 1
-	_rift.material_override = m
-	_rift.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var inv := session.state.get_planet(IncursionRules.invader_planet_id(session.state))
-	var h := inv.radius_uw * PLANET_VIS_SCALE * S * 6.5
-	_rift.scale = Vector3(h * 0.9, h, 1.0)
-	_rift.position = at
-	add_child(_rift)
-	_rift_halo = MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 1.0
-	sm.height = 2.0
-	sm.radial_segments = 24
-	sm.rings = 12
-	_rift_halo.mesh = sm
-	var hm := ShaderMaterial.new()
-	hm.shader = HALO_SHADER
-	hm.render_priority = -1
-	_rift_halo.material_override = hm
-	_rift_halo.position = at
-	_rift_halo.scale = Vector3.ONE * h * 0.55
-	add_child(_rift_halo)
-	_set_halo(_rift_halo, at, h * 0.55, Color(0.75, 0.4, 1.0), 0.8)
-	# Partida começando agora: o planeta errante sai da fenda.
-	_emerge = 0.0 if session.state.simulation_tick < 30 else 1.0
-	_rift_open = 1.0
+	var s := session.state
+	for e in s.incursions:
+		var id := String(e["id"]) if e.has("id") else String(e["planet"])
+		if _rifts.has(id) or String(e.get("kind", "")) == IncursionRules.KIND_FRAGMENT:
+			continue
+		var at := w3(_spread(CanonicalJson.array_to_vec(e["rift"])), 0.0)
+		var rift := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(1.0, 1.0)
+		rift.mesh = q
+		var m := ShaderMaterial.new()
+		m.shader = RIFT_SHADER
+		m.set_shader_parameter("seed", float((s.root_seed + id.hash()) % 97))
+		m.render_priority = 1
+		rift.material_override = m
+		rift.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var inv := s.get_planet(StringName(e["planet"]))
+		var h := (inv.radius_uw if inv != null else 20.0) * PLANET_VIS_SCALE * S * 6.5
+		rift.scale = Vector3(h * 0.9, h, 1.0)
+		rift.position = at
+		add_child(rift)
+		var halo := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 1.0
+		sm.height = 2.0
+		sm.radial_segments = 24
+		sm.rings = 12
+		halo.mesh = sm
+		var hm := ShaderMaterial.new()
+		hm.shader = HALO_SHADER
+		hm.render_priority = -1
+		halo.material_override = hm
+		halo.position = at
+		halo.scale = Vector3.ONE * h * 0.55
+		add_child(halo)
+		_set_halo(halo, at, h * 0.55, Color(0.75, 0.4, 1.0), 0.8)
+		# Fenda recém-aberta abre do zero (o errante está surgindo); a de um save já aparece aberta.
+		var fresh := _emerging.has(StringName(e["planet"]))
+		_rifts[id] = {"node": rift, "halo": halo, "open": 0.15 if fresh else 1.0, "entry": e, "planet": StringName(e["planet"])}
 
 
 func _update_rift(delta: float) -> void:
-	if _emerge < 1.0:
-		_emerge = minf(1.0, _emerge + delta / 2.6)
-	if _rift == null:
-		return
-	var active := IncursionRules.is_active(session.state)
-	# A fenda abre junto com o surgimento e se fecha quando a incursão termina.
-	var target := minf(1.0, _emerge * 1.6) if active else 0.0
-	_rift_open = move_toward(_rift_open, target, delta * (0.5 if not active else 2.0))
-	if _emerge < 1.0:
-		_rift_open = minf(1.0, 0.15 + _emerge * 1.6)
-	(_rift.material_override as ShaderMaterial).set_shader_parameter("open", _rift_open)
-	_rift.visible = _rift_open > 0.01
-	var pulse := 0.8 + 0.2 * sin(_time * 2.3)
-	_set_halo(_rift_halo, _rift.position, _rift.scale.y * 0.55 * maxf(_rift_open, 0.01), Color(0.75, 0.4, 1.0), 0.85 * _rift_open * pulse)
+	for id in _rifts:
+		var r: Dictionary = _rifts[id]
+		var e: Dictionary = r["entry"]
+		var node: MeshInstance3D = r["node"]
+		var active := IncursionRules.entry_active(e)
+		var em := float(_emerging.get(r["planet"], 1.0))
+		# A fenda abre junto com o surgimento e se fecha quando o errante se resolve.
+		var target := minf(1.0, em * 1.6) if active else 0.0
+		var op := move_toward(float(r["open"]), target, delta * (0.5 if not active else 2.0))
+		if em < 1.0:
+			op = minf(1.0, 0.15 + em * 1.6)
+		r["open"] = op
+		(node.material_override as ShaderMaterial).set_shader_parameter("open", op)
+		node.visible = op > 0.01
+		var pulse := 0.8 + 0.2 * sin(_time * 2.3 + float(id.hash() % 7))
+		_set_halo(r["halo"], node.position, node.scale.y * 0.55 * maxf(op, 0.01), Color(0.75, 0.4, 1.0), 0.85 * op * pulse)
 
 
 ## Rota prevista do intruso até o ponto de maior aproximação: vermelha se ainda vai colidir,
 ## verde se já foi desviada; anel no ponto onde o alvo estará.
 func _draw_incursion_route() -> bool:
-	if _in_playback or not IncursionRules.is_active(session.state):
+	if _in_playback:
 		return false
 	var s := session.state
-	var f := incursion_forecast()
-	if f.is_empty():
-		return false
-	var pid := IncursionRules.invader_planet_id(s)
-	var tid := IncursionRules.target_planet_id(s)
-	var now := s.simulation_tick
-	var meet_t := int(f["contact_tick"]) if bool(f["collision"]) else int(f["min_tick"])
-	var end := maxi(meet_t, now + 60)
-	var hit := bool(f["collision"])
-	var col := Color(1.0, 0.3, 0.35, 0.85) if hit else Color(0.4, 1.0, 0.6, 0.8)
-	var pts := PackedVector3Array()
-	var steps := 48
-	for i in steps + 1:
-		var t := now + int(float(end - now) * float(i) / float(steps))
-		pts.append(w3(_spread(s.body_position(pid, t)), 0.0))
-	_ribbon(_dyn_mesh, pts, 0.06, col, Color(col.r, col.g, col.b, 0.35), true)
-	var meet := _spread(s.body_position(tid, meet_t))
-	var tp := s.get_planet(tid)
-	_ribbon_circle(_dyn_mesh, meet, tp.radius_uw * PLANET_VIS_SCALE + 8.0 + 3.0 * sin(_time * 4.0), 0.03, Color(col.r, col.g, col.b, 0.55))
-	return true
+	var any := false
+	for e in s.incursions:
+		if not IncursionRules.entry_active(e):
+			continue
+		var f := forecast_for(e)
+		if f.is_empty():
+			continue
+		var pid := StringName(e["planet"])
+		var tid := StringName(e["target"])
+		var now := s.simulation_tick
+		var meet_t := int(f["contact_tick"]) if bool(f["collision"]) else int(f["min_tick"])
+		var end := maxi(meet_t, now + 60)
+		var hit := bool(f["collision"])
+		var col := Color(1.0, 0.3, 0.35, 0.85) if hit else Color(0.4, 1.0, 0.6, 0.8)
+		# Estilhaços e errantes menores: traço mais fino.
+		var wd := 0.06 if String(e["kind"]) == IncursionRules.KIND_MAIN else 0.04
+		var pts := PackedVector3Array()
+		var steps := 48
+		for i in steps + 1:
+			var t := now + int(float(end - now) * float(i) / float(steps))
+			pts.append(w3(_spread(s.body_position(pid, t)), 0.0))
+		_ribbon(_dyn_mesh, pts, wd, col, Color(col.r, col.g, col.b, 0.35), true)
+		var meet := _spread(s.body_position(tid, meet_t))
+		var tp := s.get_planet(tid)
+		_ribbon_circle(_dyn_mesh, meet, tp.radius_uw * PLANET_VIS_SCALE + 8.0 + 3.0 * sin(_time * 4.0), 0.03, Color(col.r, col.g, col.b, 0.55))
+		any = true
+	return any
 
 
 ## Choque planetário: os dois planetas se achatam um contra o outro, brilham e explodem juntos,
@@ -2887,11 +2974,22 @@ func _detonate(pid: StringName, nodes: Dictionary, axis: Vector3 = Vector3.ZERO)
 
 ## Previsão da incursão, recalculada só quando o estado muda (a rota é desenhada a cada quadro).
 func incursion_forecast() -> Dictionary:
+	return forecast_for(session.state.incursion)
+
+
+func forecast_for(e: Dictionary) -> Dictionary:
 	var s := session.state
-	if not IncursionRules.is_active(s):
+	if not IncursionRules.entry_active(e):
 		return {}
-	var key := "%d|%d|%d" % [s.state_revision, s.simulation_tick, s.orbit_of_body(IncursionRules.invader_planet_id(s)).impulses.size()]
-	if key != _forecast_key:
-		_forecast_key = key
-		_forecast_cache = IncursionRules.forecast(s)
-	return _forecast_cache
+	var o := s.orbit_of_body(StringName(e["planet"]))
+	var key := "%d|%d|%d" % [s.state_revision, s.simulation_tick, o.impulses.size() if o != null else -1]
+	var id := String(e["planet"])
+	var c: Array = _forecasts.get(id, [])
+	if c.is_empty() or c[0] != key:
+		var f := IncursionRules.forecast(s, e)
+		# Eficiência do empurrão (lateral × frenagem) para o painel, junto da previsão.
+		if not f.is_empty():
+			f["push"] = IncursionRules.push_efficiency(s, e)
+		c = [key, f]
+		_forecasts[id] = c
+	return c[1]

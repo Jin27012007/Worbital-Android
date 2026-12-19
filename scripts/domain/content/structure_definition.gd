@@ -59,6 +59,10 @@ const ABILITIES: Array[StringName] = [ABILITY_BUILD_DISCOUNT, ABILITY_ENERGY_REL
 @export var decoy_charges_per_round: int = 0
 ## Lente gravitacional: massa negativa (UM) presa ao planeta; repele projéteis que passam perto.
 @export var gravity_lens_um: float = 0.0
+## Errantes da fenda: propulsor que corrige a rota rumo ao alvo (UW/s por correção). Não se constrói.
+@export var thruster_dv_uw_s: float = 0.0
+## false: só aparece instalada pelo jogo (propulsores dos errantes), nunca no menu de obras.
+@export var buildable: bool = true
 @export_group("Habilidade")
 @export var ability_kind: StringName
 @export var ability_value: int = 0

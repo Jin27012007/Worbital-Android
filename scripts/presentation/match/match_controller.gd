@@ -1411,6 +1411,25 @@ func _log_event(e: DomainEvent) -> void:
 			_append_log("Cargueiro entregou %d %s" % [int(e.payload["amount"]), Loc.def_name(cat, StringName(e.payload["resource_id"]))])
 		&"body.mine_laid":
 			_append_log("Mina orbital instalada em " + _body_name(e.target_entity_id))
+		&"incursion.rift_opened":
+			var tgt := s_owner_name(e.target_entity_id)
+			_append_log("[color=#c9f]Fenda cósmica: um planeta errante surgiu rumo a %s[/color]" % tgt)
+			hud.toast("Fenda cósmica: errante rumo a %s!" % tgt)
+		&"incursion.thrust":
+			_append_log("[color=#f9a]Propulsores do errante corrigiram a rota (%.1f UW/s)[/color]" % CanonicalJson.array_to_vec(e.payload["dv"]).length())
+		&"incursion.fragmented":
+			_append_log("[color=#fc6]Errante estilhaçado: %d pedaços seguem a rota[/color]" % (e.payload.get("fragments", []) as Array).size())
+			hud.toast("Errante estilhaçado!")
+		&"incursion.captured":
+			var rw: Dictionary = e.payload.get("reward", {})
+			_append_log("[color=#8ef]Errante capturado como lua: +%d Metal, +%d Cristal[/color]" % [int(rw.get("metal", 0)), int(rw.get("crystal", 0))])
+			hud.toast("Errante capturado!")
+		&"incursion.collision":
+			if bool(e.payload.get("partial", false)):
+				_append_log("[color=#f66]Choque de errante em %s: -%d de núcleo[/color]" % [s_owner_name(e.target_entity_id), int(e.payload.get("core_loss", 0))])
+		&"incursion.repelled":
+			if String(e.payload.get("kind", "main")) != IncursionRules.KIND_MAIN:
+				_append_log("[color=#7f9]Errante repelido[/color]")
 		&"dynamic_event.mass_appeared":
 			hud.toast(Loc.def_name(cat, StringName(e.payload["definition_id"])) + ": a prévia de trajetória já mostra o desvio")
 		&"diplomacy.truce_accepted":
@@ -1521,24 +1540,100 @@ func _star_status(me: PlanetState) -> String:
 
 func _incursion_status() -> String:
 	var s := session.state
-	if s.incursion.is_empty():
+	if s.incursions.is_empty():
 		return ""
-	var name := Loc.def_name(session.catalog, s.get_planet(IncursionRules.invader_planet_id(s)).definition_id)
-	match String(s.incursion["status"]):
+	var lines: Array[String] = []
+	var main := s.incursion
+	if not main.is_empty():
+		lines.append(_rogue_line(main, true))
+	var extra := 0
+	for e in s.incursions:
+		if e == main:
+			continue
+		# Errantes menores: só os que ainda vêm (e os recém-resolvidos nesta rodada).
+		if not IncursionRules.entry_active(e) and int(e.get("end_round", -1)) < s.round_number:
+			continue
+		if extra >= 3:
+			break
+		var ln := _rogue_line(e, false)
+		if not ln.is_empty():
+			lines.append(ln)
+			extra += 1
+	return "\n".join(lines)
+
+
+func _rogue_name(e: Dictionary) -> String:
+	var s := session.state
+	match String(e.get("kind", "main")):
+		IncursionRules.KIND_FRAGMENT:
+			return "Estilhaço"
+		IncursionRules.KIND_ESCORT:
+			return "Errante"
+		IncursionRules.KIND_EVENT:
+			return "Errante da fenda"
+	var p := s.get_planet(StringName(e["planet"]))
+	return Loc.def_name(session.catalog, p.definition_id) if p != null else "Intruso"
+
+
+## Uma linha por corpo errante: situação, prazo, quanto falta desviar, melhor direção de
+## empurrão (lateral × frenagem), propulsores e captura.
+func _rogue_line(e: Dictionary, main: bool) -> String:
+	var s := session.state
+	var name := _rogue_name(e)
+	var tp := s.get_planet(StringName(e.get("target", "")))
+	var to := ""
+	if not main and tp != null:
+		to = " → " + s_owner_name(tp.entity_id)
+	match String(e["status"]):
 		IncursionRules.STATUS_REPELLED:
-			return "[color=#7f9][b]%s repelido[/b]: passou longe e segue para fora do sistema.[/color]" % name
+			return "[color=#7f9][b]%s repelido[/b]%s: passou longe e segue para fora do sistema.[/color]" % [name, to]
 		IncursionRules.STATUS_DESTROYED:
-			return "[color=#7f9][b]%s destruído[/b][/color]" % name
+			var n := (e.get("fragments", []) as Array).size()
+			return "[color=#7f9][b]%s destruído[/b]%s[/color]" % [name, (" · %d estilhaços seguem a rota" % n) if n > 0 else ""]
 		IncursionRules.STATUS_CRASHED:
 			return "[color=#7f9][b]%s desviado[/b]: caiu longe do alvo.[/color]" % name
 		IncursionRules.STATUS_IMPACT:
-			return "[color=#f66][b]%s colidiu[/b][/color]" % name
+			return "[color=#f66][b]%s colidiu[/b]%s[/color]" % [name, to]
 		IncursionRules.STATUS_TARGET_LOST:
 			return "[color=#fd6][b]%s parou[/b]: o alvo caiu antes do choque.[/color]" % name
-	var f := view.incursion_forecast()
+		IncursionRules.STATUS_CAPTURED:
+			return "[color=#8ef][b]%s capturado[/b]: agora é lua do alvo.[/color]" % name
+		IncursionRules.STATUS_LOST:
+			return "[color=#889]%s saiu do sistema[/color]" % name
+	var f := view.forecast_for(e)
+	if f.is_empty():
+		return ""
+	var tail := ""
+	var push: Dictionary = f.get("push", {})
+	var p := s.get_planet(StringName(e["planet"]))
+	var thr := 0
+	for st in p.operational_structures():
+		if st.definition_id == IncursionRules.THRUSTER_ID:
+			thr += 1
 	if bool(f["collision"]):
 		var need := maxf(0.0, -float(f["clearance_uw"]))
 		var when := maxi(1, int(f["rounds_left"]))
-		return "[color=#f77][b]FENDA: %s em rota de colisão[/b] · impacto em %d rodada%s · falta desviar %.0f UW[/color]" % [
-			name, when, "" if when == 1 else "s", need]
-	return "[color=#fd6][b]FENDA: %s desviado[/b] · passa a %.0f UW do contato (mantenha a rota livre)[/color]" % [name, float(f["clearance_uw"])]
+		if main and not push.is_empty():
+			var ratio := float(push["ratio"])
+			tail += (" · empurrão lateral rende %.1f× a frenagem" % ratio) if ratio >= 1.0 else (" · frear rende %.1f× o empurrão lateral" % (1.0 / maxf(ratio, 0.01)))
+		if thr > 0:
+			tail += " · %d propulsor%s (correção na rodada %d)" % [thr, "" if thr == 1 else "es", int(e.get("thrust_next_round", 0))]
+		var cap := IncursionRules.capture_speed(e)
+		if main and cap > 0.0:
+			tail += " · captura abaixo de %.0f UW/s (agora %.0f)" % [cap, float(f["rel_speed_uw_s"])]
+		if not main:
+			return "[color=#f9a]%s%s · choque em %d rodada%s · falta desviar %.0f UW%s[/color]" % [name, to, when, "" if when == 1 else "s", need, tail]
+		return "[color=#f77][b]FENDA: %s em rota de colisão[/b] · impacto em %d rodada%s · falta desviar %.0f UW%s[/color]" % [
+			name, when, "" if when == 1 else "s", need, tail]
+	if thr > 0:
+		tail = " · %d propulsor%s ainda pode%s corrigir a rota" % [thr, "" if thr == 1 else "es", "" if thr == 1 else "m"]
+	return "[color=#fd6][b]%s desviado[/b]%s · passa a %.0f UW do contato%s[/color]" % [name, to, float(f["clearance_uw"]), tail]
+
+
+## Nome de quem governa um planeta (ou o nome do planeta, se for neutro).
+func s_owner_name(planet_id: StringName) -> String:
+	var owner := session.state.owner_participant_of_planet(planet_id)
+	if owner != null:
+		return _who(owner.entity_id)
+	var p := session.state.get_planet(planet_id)
+	return Loc.def_name(session.catalog, p.definition_id) if p != null else "?"
