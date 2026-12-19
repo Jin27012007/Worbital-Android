@@ -216,6 +216,68 @@ static func _shape(k: String, category: StringName, acc: Color) -> Array:
 			o.append(_p(_cyl(0.4, 0.06, 0.16, 18), METAL, Vector3(0, 0.44, 0)))
 			o.append(_p(_cyl(0.015, 0.015, 0.3, 6), DARK, Vector3(0, 0.62, 0)))
 			o.append(_p(_sph(0.06), Color(0.5, 0.95, 1.0), Vector3(0, 0.78, 0), Vector3.ZERO, 1.0))
+		"railgun_mount":
+			# Dois trilhos longos paralelos com bobinas acesas.
+			_pad(o, 0.48)
+			o.append(_p(_box(0.3, 0.14, 0.3), METAL, Vector3(0, 0.12, 0)))
+			for z in [-0.07, 0.07]:
+				o.append(_p(_box(0.9, 0.05, 0.04), METAL, Vector3(0.18, 0.4, z), Vector3(0, 0, 25)))
+			for i in 3:
+				var t := 0.15 + 0.25 * float(i)
+				o.append(_p(_box(0.06, 0.12, 0.22), acc, Vector3(t * 0.9 * cos(deg_to_rad(25.0)) - 0.12, 0.25 + t * 0.9 * sin(deg_to_rad(25.0)), 0), Vector3(0, 0, 25), 0.9))
+		"thermobaric_launcher":
+			# Caixa de tubos largos e curtos, apontados para cima.
+			_pad(o, 0.48)
+			o.append(_p(_box(0.5, 0.22, 0.4), DARK, Vector3(0, 0.16, 0)))
+			for x in [-0.12, 0.12]:
+				for z in [-0.1, 0.1]:
+					o.append(_p(_cyl(0.085, 0.085, 0.36, 10), METAL, Vector3(x, 0.42, z), Vector3(0, 0, -15)))
+					o.append(_p(_cyl(0.06, 0.06, 0.02, 10), Color(1.0, 0.55, 0.15), Vector3(x + 0.05, 0.6, z), Vector3(0, 0, -15), 0.9))
+		"cruise_missile_silo":
+			# Silo largo com tampa aberta e o míssil de cruzeiro em pé.
+			_pad(o, 0.5)
+			o.append(_p(_cyl(0.26, 0.28, 0.24, 14), DARK, Vector3(0, 0.14, 0)))
+			o.append(_p(_box(0.3, 0.03, 0.28), METAL, Vector3(-0.26, 0.4, 0), Vector3(0, 0, 70)))
+			o.append(_p(_cyl(0.07, 0.07, 0.6, 10), METAL, Vector3(0, 0.5, 0)))
+			o.append(_p(_cyl(0.07, 0.0, 0.16, 10), acc, Vector3(0, 0.88, 0), Vector3.ZERO, 0.5))
+			o.append(_p(_box(0.26, 0.02, 0.08), acc, Vector3(0, 0.36, 0)))
+		"antimatter_reactor":
+			# Esfera de contenção entre três anéis, núcleo violeta brilhante.
+			_pad(o, 0.5)
+			o.append(_p(_cyl(0.18, 0.24, 0.2, 14), METAL, Vector3(0, 0.14, 0)))
+			o.append(_p(_sph(0.16), Color(0.85, 0.5, 1.0), Vector3(0, 0.52, 0), Vector3.ZERO, 1.0))
+			o.append(_p(_torus(0.22, 0.27), METAL, Vector3(0, 0.52, 0), Vector3(90, 0, 0)))
+			o.append(_p(_torus(0.22, 0.27), METAL, Vector3(0, 0.52, 0), Vector3(90, 60, 0)))
+			o.append(_p(_torus(0.22, 0.27), DARK, Vector3(0, 0.52, 0)))
+		"kinetic_ram_driver":
+			# Catapulta: braço grosso inclinado com o bloco na ponta.
+			_pad(o, 0.5)
+			o.append(_p(_box(0.42, 0.14, 0.34), DARK, Vector3(0, 0.12, 0)))
+			o.append(_p(_box(0.7, 0.1, 0.14), METAL, Vector3(0.12, 0.36, 0), Vector3(0, 0, 32)))
+			o.append(_p(_box(0.2, 0.18, 0.18), Color(0.8, 0.82, 0.9), Vector3(0.42, 0.56, 0), Vector3(0, 0, 32)))
+			o.append(_p(_box(0.04, 0.2, 0.2), acc, Vector3(0.34, 0.51, 0), Vector3(0, 0, 32), 0.5))
+		"standoff_charge_rack":
+			# Rampa com três cargas cilíndricas amarelas e listra de perigo.
+			_pad(o, 0.48)
+			o.append(_p(_box(0.6, 0.05, 0.36), METAL, Vector3(0, 0.26, 0), Vector3(0, 0, 18)))
+			o.append(_p(_box(0.06, 0.24, 0.3), DARK, Vector3(-0.22, 0.14, 0)))
+			for z in [-0.12, 0.0, 0.12]:
+				o.append(_p(_cyl(0.05, 0.05, 0.36, 10), Color(1.0, 0.82, 0.3), Vector3(0.02, 0.34, z), Vector3(0, 0, -72), 0.3))
+		"ablation_laser_array":
+			# Prato côncavo apontado para cima com emissor laranja no foco.
+			_pad(o, 0.46)
+			o.append(_p(_cyl(0.06, 0.08, 0.3, 10), METAL, Vector3(0, 0.2, 0)))
+			o.append(_p(_cyl(0.34, 0.08, 0.12, 18), METAL, Vector3(0, 0.42, 0)))
+			o.append(_p(_cyl(0.02, 0.02, 0.24, 6), DARK, Vector3(0, 0.6, 0)))
+			o.append(_p(_sph(0.06), Color(1.0, 0.6, 0.25), Vector3(0, 0.74, 0), Vector3.ZERO, 1.0))
+		"tug_anchor_launcher":
+			# Âncora de três garras sobre um anel gravitacional verde-água.
+			_pad(o, 0.48)
+			o.append(_p(_torus(0.2, 0.3), Color(0.45, 0.95, 0.8), Vector3(0, 0.14, 0), Vector3.ZERO, 0.8))
+			o.append(_p(_cyl(0.05, 0.05, 0.5, 8), METAL, Vector3(0, 0.38, 0)))
+			for a in [0.0, 120.0, 240.0]:
+				var d := Vector3(cos(deg_to_rad(a)), 0, sin(deg_to_rad(a)))
+				o.append(_p(_cyl(0.03, 0.0, 0.26, 6), METAL, d * 0.1 + Vector3(0, 0.66, 0), Vector3(d.z * 50.0, 0, -d.x * 50.0)))
 		"seismic_launcher":
 			_pad(o, 0.5)
 			for a in [45.0, 135.0, 225.0, 315.0]:

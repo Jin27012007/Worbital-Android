@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.weapon.cruise_missile_silo"
+name_key = &"content.structure.cruise_missile_silo.name"
+description_key = &"content.structure.cruise_missile_silo.desc"
+category = &"weapon"
+grants_weapon_id = &"weapon.cruise_missile"
+required_technology_id = &"technology.artillery.cruise_missile_1"
+metal_cost = 70
+energy_cost = 15
+crystal_cost = 12
+required_structure_id = &"structure.radar"
+build_rounds = 2
+integrity = 55
+tags = PackedStringArray("weapon.advanced")

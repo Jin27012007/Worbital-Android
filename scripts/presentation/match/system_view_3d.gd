@@ -60,9 +60,19 @@ const WEAPON_COLORS: Dictionary = {
 	&"weapon.particle_lance": Color(0.7, 1.0, 0.5),
 	&"weapon.emp_pulse": Color(0.45, 0.7, 1.0),
 	&"weapon.seismic_charge": Color(0.8, 0.6, 0.35),
+	&"weapon.railgun": Color(0.55, 0.85, 1.0),
+	&"weapon.thermobaric_rocket": Color(1.0, 0.5, 0.15),
+	&"weapon.cruise_missile": Color(0.95, 0.35, 0.3),
+	&"weapon.antimatter_cannon": Color(0.85, 0.45, 1.0),
+	&"weapon.kinetic_ram": Color(0.75, 0.78, 0.85),
+	&"weapon.standoff_charge": Color(1.0, 0.85, 0.3),
+	&"weapon.ablation_laser": Color(1.0, 0.6, 0.25),
+	&"weapon.tug_anchor": Color(0.45, 0.95, 0.8),
 }
 ## Projéteis maiores para armas pesadas; enxame menor.
 const WEAPON_SIZES: Dictionary = {&"weapon.heavy_cannon": 0.07, &"weapon.core_piercer": 0.075,
+	&"weapon.cruise_missile": 0.075, &"weapon.antimatter_cannon": 0.09, &"weapon.kinetic_ram": 0.085,
+	&"weapon.tug_anchor": 0.075, &"weapon.standoff_charge": 0.065, &"weapon.railgun": 0.045,
 	&"weapon.gravity_torpedo": 0.09, &"weapon.plasma_cannon": 0.08, &"weapon.micro_missile_swarm": 0.035}
 ## Estruturas na superfície: latitude dos slots e tamanho do modelo (fração do raio do planeta).
 const STRUCT_LAT_DEG := 38.0
@@ -864,6 +874,18 @@ func _boom_profile(wid: StringName) -> Dictionary:
 				"fr_in": Color(1.0, 0.85, 0.3), "bloom": Color(1.0, 0.65, 0.3), "ejecta": 18, "wave": Vector3(0.45, 1.6, 0.9)}, true)
 			if w.contains("piercing"):
 				p.merge({"extra": "pierce", "beam": 1.6, "fr_out": Color(1.0, 0.2, 0.55), "wave": Vector3(0.3, 1.4, 0.7)}, true)
+			elif w.contains("cruise"):
+				# Ogiva pesada: bola de fogo grande e tremor.
+				p.merge({"scale": 1.55, "jolt": 1.7, "ejecta": 26, "beam": 1.2, "wave": Vector3(0.8, 1.8, 1.3)}, true)
+			elif w.contains("thermobaric"):
+				# Nuvem que detona sobre a superfície: esfera larga e baixa, anel que corre pela crosta.
+				p.merge({"scale": 1.35, "body": Color(1.0, 0.62, 0.25), "fr_out": Color(1.0, 0.3, 0.05), "bright": 1.4, "jolt": 1.1,
+					"ejecta": 14, "flare": 1.4, "extra": "quake_ring", "wave": Vector3(0.95, 1.7, 0.9)}, true)
+			elif w.contains("standoff"):
+				# Detonação afastada: clarão amarelo e onda de choque forte, pouca cratera.
+				p.merge({"scale": 1.2, "body": Color(1.0, 0.9, 0.55), "mid": Color(1.0, 1.0, 0.85), "fr_out": Color(1.0, 0.7, 0.2),
+					"bloom": Color(1.0, 0.9, 0.5), "bright": 1.8, "flare": 1.8, "jolt": 1.6, "ejecta": 6, "beam": 0.5,
+					"wave": Vector3(1.4, 2.4, 1.6)}, true)
 		"swarm":
 			p.merge({"scale": 0.36, "body": Color(1.0, 0.72, 0.38), "mid": Color(1.0, 0.92, 0.66), "fr_out": Color(1.0, 0.35, 0.6),
 				"fr_in": Color(1.0, 0.85, 0.3), "bloom": Color(1.0, 0.65, 0.45), "cluster": 5, "jolt": 0.35, "ejecta": 5,
@@ -872,8 +894,26 @@ func _boom_profile(wid: StringName) -> Dictionary:
 			p.merge({"scale": 1.25, "body": Color(0.5, 0.32, 0.95), "mid": Color(0.78, 0.62, 1.0), "core": Color(1.0, 0.95, 1.0),
 				"fr_out": Color(1.0, 0.3, 0.85), "fr_in": Color(0.5, 0.9, 1.0), "bloom": Color(0.6, 0.4, 1.0),
 				"bright": 1.2, "jolt": 0.8, "extra": "implode", "hot": Color(0.85, 0.6, 1.0), "wave": Vector3(0.75, 1.5, 1.0)}, true)
+		"rail":
+			p.merge({"scale": 0.65, "body": Color(0.7, 0.9, 1.0), "mid": Color(0.92, 0.98, 1.0), "fr_out": Color(0.3, 0.6, 1.0),
+				"fr_in": Color(1, 1, 1), "bloom": Color(0.6, 0.85, 1.0), "bright": 1.6, "beam": 2.6, "flare": 1.4, "jolt": 1.0,
+				"ejecta": 18, "extra": "pierce", "hot": Color(0.7, 0.9, 1.0), "wave": Vector3(0.35, 2.0, 0.9)}, true)
+		"antimatter":
+			# Aniquilação: esfera branco-violeta enorme, muito brilho, implosão no fim.
+			p.merge({"scale": 1.45, "body": Color(0.8, 0.5, 1.0), "mid": Color(0.97, 0.9, 1.0), "core": Color(1, 1, 1),
+				"fr_out": Color(0.75, 0.2, 1.0), "fr_in": Color(1.0, 0.9, 1.0), "bloom": Color(0.85, 0.55, 1.0), "bright": 1.9,
+				"flare": 1.6, "beam": 1.6, "jolt": 1.6, "ejecta": 30, "extra": "energy", "hot": Color(0.95, 0.75, 1.0),
+				"wave": Vector3(1.1, 2.2, 1.2)}, true)
+		"ram":
+			p.merge(fire, true)
+			p.merge({"scale": 1.0, "body": Color(0.95, 0.82, 0.62), "jolt": 2.6, "ejecta": 30, "beam": 0.5, "flare": 0.5,
+				"extra": "quake_ring", "wave": Vector3(1.0, 1.6, 1.8)}, true)
+		"anchor":
+			p.merge({"scale": 0.9, "body": Color(0.4, 0.9, 0.78), "mid": Color(0.8, 1.0, 0.95), "fr_out": Color(0.2, 0.6, 1.0),
+				"fr_in": Color(0.6, 1.0, 0.9), "bloom": Color(0.4, 0.95, 0.85), "bright": 1.3, "jolt": 1.8, "ejecta": 12,
+				"extra": "implode", "hot": Color(0.6, 1.0, 0.9), "wave": Vector3(0.7, 1.4, 1.4)}, true)
 		"bolt":
-			var c := Color(0.75, 1.0, 0.5) if w.contains("lance") else Color(0.45, 1.0, 1.0)
+			var c := Color(0.75, 1.0, 0.5) if w.contains("lance") else (Color(1.0, 0.6, 0.25) if w.contains("ablation") else Color(0.45, 1.0, 1.0))
 			p.merge({"scale": 0.7, "body": c, "mid": c.lerp(Color(1, 1, 1), 0.7), "fr_out": c.darkened(0.2), "fr_in": Color(1, 1, 1),
 				"bloom": c, "bright": 2.4, "flare": 2.4, "beam": 1.8, "jolt": 0.3, "ejecta": 10, "extra": "energy", "hot": c.lightened(0.4), "wave": Vector3(0.0, 1.0, 0.0)}, true)
 		"plasma":
@@ -1714,6 +1754,16 @@ func _is_missile(wid: StringName) -> bool:
 
 
 func _proj_kind(w: String) -> String:
+	if w.contains("railgun"):
+		return "rail"
+	if w.contains("antimatter"):
+		return "antimatter"
+	if w.contains("kinetic_ram"):
+		return "ram"
+	if w.contains("tug_anchor"):
+		return "anchor"
+	if w.contains("standoff") or w.contains("thermobaric") or w.contains("cruise"):
+		return "missile"
 	if w.contains("laser") or w.contains("lance"):
 		return "bolt"
 	if w.contains("plasma"):
@@ -1845,12 +1895,51 @@ func _make_projectile(wid: StringName) -> Node3D:
 			_ppart(spin, _cyl(0.46 * u, 0.46 * u, 1.0 * u), col, 0.0, -0.25 * u)
 			_ppart(spin, _cyl(0.48 * u, 0.48 * u, 0.15 * u), col.darkened(0.4), 0.0, 0.25 * u)
 			_ppart(root, _sph(0.3 * u), Color(1.0, 0.7, 0.3), 1.0, -0.85 * u, 0, "flame")
+		"rail":
+			# Dardo fino de metal com anéis de aceleração acesos.
+			_ppart(root, _cyl(0.16 * u, 0.0, 1.2 * u), Color(0.95, 0.97, 1.0), 0.0, 1.5 * u)
+			_ppart(root, _cyl(0.16 * u, 0.16 * u, 2.2 * u), metal, 0.0, 0.0)
+			for i in 3:
+				var rr := TorusMesh.new()
+				rr.inner_radius = 0.17 * u
+				rr.outer_radius = 0.3 * u
+				_ppart(root, rr, col, 1.0, (-0.8 + 0.7 * float(i)) * u, 1)
+		"antimatter":
+			_ppart(root, _sph(0.7 * u), col, 1.0, 0.0, 0, "pulse")
+			_ppart(root, _sph(0.36 * u), Color(1, 1, 1), 1.0, 0.0, 0)
+			var cage := TorusMesh.new()
+			cage.inner_radius = 0.78 * u
+			cage.outer_radius = 0.92 * u
+			_ppart(root, cage, Color(0.3, 0.1, 0.5), 0.0, 0.0, 0, "spin")
+		"ram":
+			# Bloco maciço, chanfrado na frente.
+			var blk := BoxMesh.new()
+			blk.size = Vector3(1.6 * u, 0.9 * u, 0.9 * u)
+			_ppart(root, blk, col, 0.0, 0.0, 0)
+			_ppart(root, _cyl(0.5 * u, 0.2 * u, 0.6 * u), col.lightened(0.25), 0.0, 1.0 * u)
+			var band := BoxMesh.new()
+			band.size = Vector3(0.18 * u, 1.0 * u, 1.0 * u)
+			_ppart(root, band, Color(1.0, 0.75, 0.25), 0.4, -0.4 * u, 0)
+		"anchor":
+			var spin := Node3D.new()
+			spin.name = "spin"
+			root.add_child(spin)
+			_ppart(spin, _cyl(0.4 * u, 0.0, 1.1 * u), metal, 0.0, 0.9 * u)
+			for a in [0.0, 120.0, 240.0]:
+				var hook := _cyl(0.07 * u, 0.07 * u, 0.9 * u)
+				var mi := _ppart(spin, hook, col, 0.8, 0.0)
+				mi.rotation = Vector3(deg_to_rad(a), 0.0, deg_to_rad(60.0))
+				mi.position += Vector3(0.0, cos(deg_to_rad(a)), sin(deg_to_rad(a))) * 0.3 * u
+			var ring := TorusMesh.new()
+			ring.inner_radius = 0.35 * u
+			ring.outer_radius = 0.5 * u
+			_ppart(root, ring, col, 1.0, -0.3 * u, 1, "pulse")
 		"spike":
 			_ppart(root, _cyl(0.3 * u, 0.0, 2.6 * u), Color(0.97, 0.98, 1.0), 0.0, 1.3 * u)
 			_ppart(root, _cyl(0.3 * u, 0.3 * u, 0.8 * u), col.darkened(0.3), 0.0, -0.4 * u)
 			_ppart(root, _sph(0.26 * u), Color(0.8, 0.95, 1.0), 1.0, -0.85 * u, 0, "flame")
 	# Projéteis de energia ganham um halo 3D de brilho (os de metal não brilham).
-	if kind in ["bolt", "plasma", "emp", "torpedo"]:
+	if kind in ["bolt", "plasma", "emp", "torpedo", "antimatter", "anchor", "rail"]:
 		var halo := _halo_part(root)
 		halo.name = "halo"
 		(halo.material_override as ShaderMaterial).shader = HALO_DEPTH_SHADER

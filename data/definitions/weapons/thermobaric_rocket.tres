@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.thermobaric_rocket"
+name_key = &"content.weapon.thermobaric_rocket.name"
+description_key = &"content.weapon.thermobaric_rocket.desc"
+weapon_class = &"rocket"
+damage_type = &"explosive"
+dispersion_deg = 1.6
+base_damage = 32
+energy_cost = 8
+metal_cost = 9
+min_speed_uw_s = 50.0
+max_speed_uw_s = 170.0
+projectile_lifetime_ticks = 900
+thrust_accel_uw_s2 = 35.0
+thrust_ticks = 70
+interceptable = true
+drag_factor = 0.7
+structure_share_pct = 40
+splash_pct = 40
+splash_radius_slots = 2
+proximity_fuse_uw = 28.0

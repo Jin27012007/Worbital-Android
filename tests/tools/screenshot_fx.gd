@@ -15,13 +15,19 @@ const WEAPONS := [&"weapon.kinetic_cannon", &"weapon.heavy_cannon", &"weapon.fra
 	&"weapon.guided_missile", &"weapon.piercing_missile", &"weapon.micro_missile_swarm", &"weapon.gravity_torpedo",
 	&"weapon.pulse_laser", &"weapon.particle_lance", &"weapon.plasma_cannon", &"weapon.emp_pulse", &"weapon.seismic_charge",
 	&"weapon.core_piercer", &"weapon.unguided_rocket"]
+## Segundo argumento "novas": usa só as armas novas (combate e Incursão).
+const NEW_WEAPONS := [&"weapon.railgun", &"weapon.thermobaric_rocket", &"weapon.cruise_missile", &"weapon.antimatter_cannon",
+	&"weapon.kinetic_ram", &"weapon.standoff_charge", &"weapon.ablation_laser", &"weapon.tug_anchor"]
 var _impact_px := Vector2.ZERO
+var _weapons: Array = WEAPONS
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty():
 		_out = args[0]
+	if args.size() > 1 and args[1] == "novas":
+		_weapons = NEW_WEAPONS
 	DirAccess.make_dir_recursive_absolute(_out)
 
 
@@ -60,7 +66,7 @@ func _process(_delta: float) -> bool:
 				else:
 					_save_crop("fx_w%02d" % (_phase - SURF_AGES.size()))
 				_phase += 1
-				if _phase >= SURF_AGES.size() + WEAPONS.size():
+				if _phase >= SURF_AGES.size() + _weapons.size():
 					return true
 				_stage_surface()
 				_t0 = _frames
@@ -90,7 +96,7 @@ func _stage_surface() -> void:
 	var wid: StringName = &"weapon.heavy_cannon"
 	var frac := -1.0
 	if _phase >= SURF_AGES.size():
-		wid = WEAPONS[_phase - SURF_AGES.size()]
+		wid = _weapons[_phase - SURF_AGES.size()]
 		frac = float(OS.get_environment("FX_FRAC")) if OS.has_environment("FX_FRAC") else 0.26
 	(_view.get("playback_weapons") as Dictionary)[&"fx_test"] = wid
 	var dmg := int(session.catalog.weapon(wid).base_damage) if session.catalog.weapon(wid) != null else 40
@@ -133,7 +139,7 @@ func _stage_fx() -> void:
 	var ws := [&"weapon.kinetic_cannon", &"weapon.heavy_cannon", &"weapon.fragmentation_cannon", &"weapon.orbital_mortar",
 		&"weapon.guided_missile", &"weapon.unguided_rocket", &"weapon.micro_missile_swarm", &"weapon.gravity_torpedo",
 		&"weapon.pulse_laser", &"weapon.plasma_cannon", &"weapon.emp_pulse", &"weapon.seismic_charge", &"weapon.core_piercer",
-		&"weapon.particle_lance", &"weapon.piercing_missile"]
+		&"weapon.particle_lance", &"weapon.piercing_missile"] if _weapons == WEAPONS else NEW_WEAPONS
 	var specs := []
 	for i in ws.size():
 		var col := i % 3

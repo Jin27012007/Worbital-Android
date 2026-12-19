@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="TechnologyDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/technology_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"technology.industry.kinetic_ram_1"
+name_key = &"content.technology.kinetic_ram_1.name"
+description_key = &"content.technology.kinetic_ram_1.desc"
+branch = &"industry"
+tier = 1
+data_cost = 18
+energy_start_cost = 6
+max_data_per_round = 8
+effect_kind = &"unlock.structure"
+effect_target_id = &"structure.weapon.kinetic_ram_driver"

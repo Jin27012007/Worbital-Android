@@ -26,6 +26,8 @@ const VICTORY_KINDS: Array[StringName] = [VICTORY_CORE, VICTORY_POINTS, VICTORY_
 @export var economy_target: int = 0
 ## Incursão: rodadas até o planeta errante chegar ao alvo pela rota nominal.
 @export var incursion_eta_rounds: int = 0
+## Incursão: tecnologias que o planeta alvo já começa sabendo (o prazo é curto demais para pesquisar do zero).
+@export var target_starting_technology_ids: PackedStringArray = PackedStringArray()
 
 ## Limite de rodadas tratado como "sem limite" na interface.
 const UNLIMITED_ROUNDS: int = 999
@@ -44,6 +46,9 @@ func _validate_specific(r: ValidationResult, c: ContentCatalog, p: String) -> vo
 		r.add_error(&"ERR_OUT_OF_RANGE", p + ".incursion_eta_rounds")
 	if max_rounds < 0 or control_rounds_to_win < 1:
 		r.add_error(&"ERR_OUT_OF_RANGE", p + ".limits")
+	for tid in target_starting_technology_ids:
+		if not c.has_definition_of(StringName(tid), TechnologyDefinition):
+			r.add_error(&"ERR_BROKEN_REFERENCE", p + ".target_starting_technology_ids", tid)
 	for oid in objective_ids:
 		if not c.has_definition_of(StringName(oid), ObjectiveDefinition):
 			r.add_error(&"ERR_BROKEN_REFERENCE", p + ".objective_ids", oid)

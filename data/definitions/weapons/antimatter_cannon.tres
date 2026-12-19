@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.antimatter_cannon"
+name_key = &"content.weapon.antimatter_cannon.name"
+description_key = &"content.weapon.antimatter_cannon.desc"
+weapon_class = &"energy"
+damage_type = &"energy"
+dispersion_deg = 0.25
+base_damage = 90
+energy_cost = 45
+metal_cost = 0
+min_speed_uw_s = 320.0
+max_speed_uw_s = 380.0
+projectile_lifetime_ticks = 420
+cooldown_rounds = 3
+gravity_scale = 0.0
+drag_factor = 0.0
+shield_bypass_pct = 30
+splash_pct = 25
+max_active_projectiles_per_owner = 1

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.standoff_charge"
+name_key = &"content.weapon.standoff_charge.name"
+description_key = &"content.weapon.standoff_charge.desc"
+weapon_class = &"rocket"
+damage_type = &"explosive"
+dispersion_deg = 1.2
+base_damage = 24
+energy_cost = 14
+metal_cost = 16
+min_speed_uw_s = 45.0
+max_speed_uw_s = 160.0
+projectile_lifetime_ticks = 1000
+thrust_accel_uw_s2 = 30.0
+thrust_ticks = 80
+cooldown_rounds = 2
+interceptable = true
+drag_factor = 0.6
+splash_pct = 30
+splash_radius_slots = 2
+proximity_fuse_uw = 45.0
+deflection_factor = 4.5

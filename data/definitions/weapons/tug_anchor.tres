@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.tug_anchor"
+name_key = &"content.weapon.tug_anchor.name"
+description_key = &"content.weapon.tug_anchor.desc"
+weapon_class = &"gravitic"
+damage_type = &"kinetic"
+dispersion_deg = 0.7
+base_damage = 16
+energy_cost = 18
+metal_cost = 6
+min_speed_uw_s = 70.0
+max_speed_uw_s = 220.0
+projectile_lifetime_ticks = 1000
+cooldown_rounds = 2
+gravity_scale = 1.2
+drag_factor = 0.8
+deflection_factor = 5.0
+max_active_projectiles_per_owner = 2

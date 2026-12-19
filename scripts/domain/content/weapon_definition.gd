@@ -54,6 +54,10 @@ const DAMAGE_TYPES: Array[StringName] = [&"kinetic", &"explosive", &"energy", &"
 ## gravitacional com esta massa (UM), ativo a partir da rodada seguinte por `gravity_well_rounds`.
 @export var gravity_well_um: float = 0.0
 @export var gravity_well_rounds: int = 0
+## Incursão: empurrão no planeta errante por ponto de dano (multiplicador). -1 = o do tipo de dano
+## (cinético 1, explosivo 1,2, sísmico 1,5, térmico/energia 0,35, EMP 0), triplicado nas armas gravíticas.
+## Armas de desvio (aríete, carga de empuxo, laser de ablação) têm o próprio valor.
+@export var deflection_factor: float = -1.0
 @export_group("Salva")
 ## Projéteis por disparo (enxame). Cada um tem o dano base; espalhados em leque de `salvo_spread_deg`.
 @export var projectiles_per_shot: int = 1
@@ -69,6 +73,18 @@ func expected_namespace() -> String:
 
 func speed_for_power(power: float) -> float:
 	return lerpf(min_speed_uw_s, max_speed_uw_s, clampf(power, 0.0, 1.0))
+
+
+const DEFLECTION_BY_TYPE: Dictionary = {&"kinetic": 1.0, &"explosive": 1.2, &"seismic": 1.5, &"thermal": 0.35,
+	&"energy": 0.35, &"electromagnetic": 0.0}
+
+
+## Multiplicador de empurrão na Incursão (ver `deflection_factor`).
+func deflection_strength() -> float:
+	if deflection_factor >= 0.0:
+		return deflection_factor
+	var k := float(DEFLECTION_BY_TYPE.get(damage_type, 1.0))
+	return k * 3.0 if weapon_class == &"gravitic" else k
 
 
 func is_guided() -> bool:
@@ -113,6 +129,8 @@ func _validate_specific(r: ValidationResult, c: ContentCatalog, p: String) -> vo
 	if splash_radius_slots < 0 or splash_radius_slots > 3 or emp_rounds < 0 or emp_rounds > 2:
 		r.add_error(&"ERR_OUT_OF_RANGE", p + ".impact")
 	r.check_non_negative(proximity_fuse_uw, p + ".proximity_fuse_uw")
+	if deflection_factor != -1.0:
+		r.check_range(deflection_factor, 0.0, 6.0, p + ".deflection_factor")
 	if projectiles_per_shot < 1 or projectiles_per_shot > 8 or projectiles_per_shot > max_active_projectiles_per_owner:
 		r.add_error(&"ERR_OUT_OF_RANGE", p + ".projectiles_per_shot")
 	r.check_range(salvo_spread_deg, 0.0, 20.0, p + ".salvo_spread_deg")

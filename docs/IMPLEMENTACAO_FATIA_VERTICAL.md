@@ -1032,6 +1032,27 @@ Resultado (2 jogadores, software): quadro ocioso ~170 ms → ~97 ms; mirando ~16
 - **Tela de carregamento** (`scenes/menus/loading_screen.tscn`): escaramuça, missão e *Continuar* passam por ela. Ela monta a sessão, carrega a cena da partida e a instancia por baixo de uma CanvasLayer alta, enquanto os planetas voxel são esculpidos. Depois troca a cena atual e some num fade. Mostra o modo, o nome do governo, uma barra por etapa e dicas que se alternam.
 - Verificação visual: `tests/tools/screenshot_menu_flow.gd` (menu → preparação da Incursão → carregamento → partida).
 
+### 10.17 Armas novas: combate e Incursão
+
+Oito armas, cada uma com estrutura, tecnologia, modelo 3D, projétil e explosão próprios (`system_view_3d._boom_profile`).
+
+| Arma | Estrutura · tecnologia | Papel |
+|---|---|---|
+| Canhão de trilho | Plataforma de trilho · Aceleradores de massa I (artilharia, tier 3) | Balístico mais rápido do jogo (260–520 UW/s), gravidade 0,35, 20% ignora o escudo; 36 de dano, recarga 1 |
+| Foguete termobárico | Lançador termobárico · Ogivas termobáricas I (tier 3) | Espoleta a 28 UW; 40% nas estruturas a até 2 setores; 32 de dano |
+| Míssil de cruzeiro | Silo de cruzeiro · Mísseis de cruzeiro I (tier 4) | Guiado pesado (guiagem 1,3 rad/s, voo longo), 58 de dano, interceptável, recarga 2 |
+| Canhão de antimatéria | Reator de antimatéria · Contenção de antimatéria I (energia, tier 4) | Maior salva do jogo: 90 de dano em linha reta, 30% ignora o escudo; 45 de Energia, recarga 3 |
+| Aríete cinético | Catapulta de aríetes · Impactadores cinéticos I (indústria, tier 1) | Desvio 4×, 22 de dano, sem recarga |
+| Carga de empuxo | Rampa de cargas de empuxo · Cargas de empuxo I (tier 2) | Detona a 45 UW da superfície; desvio 4,5×; 24 de dano em área |
+| Laser de ablação | Matriz de ablação · Ablação a laser I (energia, tier 2) | Feixe sem Metal; desvio 3,2×; 14 de dano |
+| Âncora gravitacional | Lançador de âncoras · Reboque gravitacional I (tier 3, depois da ablação) | Gravítica; desvio 5× (o maior); 16 de dano |
+
+- **Fator de desvio** (`WeaponDefinition.deflection_factor`): multiplica o empurrão no planeta errante por ponto de dano. Com -1 (padrão), vale o comportamento anterior: o fator vem do tipo de dano do projétil e é triplicado nas armas gravíticas. As armas de desvio causam pouco dano, então no combate padrão são secundárias.
+- **Incursão:** o alvo começa com *Impactadores cinéticos I* (`MatchModeDefinition.target_starting_technology_ids`) e pode construir o aríete desde a 1ª rodada.
+- **IA:** como alvo da Incursão, avalia armas pelo dano × fator de desvio (ordem de disparo, construção e troca). Também prioriza pesquisar as tecnologias de desvio, e construir a primeira arma de desvio vale tanto quanto atirar.
+- Simulação de 12 partidas IA × IA (`tests/tools/incursion_sim.gd`): planeta errante repelido em 5 → 7; desvio médio de 17,6 → 27 UW/s.
+- Testes: `tests/unit/test_new_weapons.gd`. Capturas: `tests/tools/screenshot_fx.gd -- <dir> novas`.
+
 ## 11. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).

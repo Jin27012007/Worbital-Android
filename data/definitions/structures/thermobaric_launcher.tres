@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.weapon.thermobaric_launcher"
+name_key = &"content.structure.thermobaric_launcher.name"
+description_key = &"content.structure.thermobaric_launcher.desc"
+category = &"weapon"
+grants_weapon_id = &"weapon.thermobaric_rocket"
+required_technology_id = &"technology.artillery.thermobaric_1"
+metal_cost = 50
+energy_cost = 10
+crystal_cost = 4
+required_structure_id = &"structure.workshop"
+build_rounds = 1
+integrity = 45
+tags = PackedStringArray("weapon.advanced")

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.railgun"
+name_key = &"content.weapon.railgun.name"
+description_key = &"content.weapon.railgun.desc"
+weapon_class = &"ballistic"
+damage_type = &"kinetic"
+dispersion_deg = 0.3
+base_damage = 36
+energy_cost = 18
+metal_cost = 6
+min_speed_uw_s = 260.0
+max_speed_uw_s = 520.0
+projectile_lifetime_ticks = 500
+cooldown_rounds = 1
+gravity_scale = 0.35
+drag_factor = 0.4
+shield_bypass_pct = 20
+max_active_projectiles_per_owner = 2

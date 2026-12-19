@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.weapon.antimatter_reactor"
+name_key = &"content.structure.antimatter_reactor.name"
+description_key = &"content.structure.antimatter_reactor.desc"
+category = &"weapon"
+grants_weapon_id = &"weapon.antimatter_cannon"
+required_technology_id = &"technology.energy.antimatter_1"
+metal_cost = 80
+energy_cost = 30
+crystal_cost = 22
+build_rounds = 3
+integrity = 40
+tags = PackedStringArray("weapon.advanced")

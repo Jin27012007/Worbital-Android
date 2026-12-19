@@ -190,6 +190,10 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 	var mdef := catalog.mode(s.mode_id)
 	if mdef.incursion_eta_rounds > 0:
 		IncursionRules.setup(s, catalog, scenario, mdef.incursion_eta_rounds)
+		var target := s.get_planet(IncursionRules.target_planet_id(s))
+		for tid in mdef.target_starting_technology_ids:
+			if target != null and not target.research.has_completed(StringName(tid)):
+				target.research.completed.append(StringName(tid))
 	s.rng_states["scenario_layout"] = rng.state
 	var events_rng := RandomNumberGenerator.new()
 	events_rng.seed = hash("dynamic_events:%d" % root_seed)

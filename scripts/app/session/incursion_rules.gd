@@ -171,14 +171,16 @@ static func forecast(state: MatchState) -> Dictionary:
 
 
 ## Desvio de um impacto (UW/s): empurra na direção do projétil. Cinético e explosivo empurram mais;
-## energia quase nada; o canhão repulsor (classe gravítica) triplica.
+## energia quase nada; o canhão repulsor (classe gravítica) triplica; armas de desvio usam `deflection_factor`.
 static func impact_delta_v(catalog: ContentCatalog, planet: PlanetState, proj: ProjectileState, proj_velocity: Vector2) -> Vector2:
 	if proj_velocity.length_squared() < 0.0001:
 		return Vector2.ZERO
-	var k := {&"kinetic": 1.0, &"explosive": 1.2, &"seismic": 1.5, &"thermal": 0.35, &"energy": 0.35,
-		&"electromagnetic": 0.0}.get(proj.damage_type, 1.0) as float
 	var wdef := catalog.weapon(proj.weapon_definition_id)
-	if wdef != null and wdef.weapon_class == &"gravitic":
+	# O tipo de dano do projétil (a munição pode trocá-lo); armas de desvio têm o próprio fator.
+	var k := float(WeaponDefinition.DEFLECTION_BY_TYPE.get(proj.damage_type, 1.0))
+	if wdef != null and wdef.deflection_factor >= 0.0:
+		k = wdef.deflection_factor
+	elif wdef != null and wdef.weapon_class == &"gravitic":
 		k *= 3.0
 	var mass_k := REFERENCE_MASS_UM / maxf(planet.mass_um, 1.0)
 	return proj_velocity.normalized() * (float(proj.damage) * DEFLECT_PER_DAMAGE * k * mass_k)

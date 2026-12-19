@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/weapon_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"weapon.kinetic_ram"
+name_key = &"content.weapon.kinetic_ram.name"
+description_key = &"content.weapon.kinetic_ram.desc"
+weapon_class = &"ballistic"
+damage_type = &"kinetic"
+dispersion_deg = 0.5
+base_damage = 22
+energy_cost = 6
+metal_cost = 12
+min_speed_uw_s = 70.0
+max_speed_uw_s = 210.0
+projectile_lifetime_ticks = 1100
+cooldown_rounds = 0
+gravity_scale = 0.9
+drag_factor = 1.0
+deflection_factor = 4.0
+max_active_projectiles_per_owner = 2
