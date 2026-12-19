@@ -11,4 +11,4 @@ category = &"support"
 integrity = 70
 recyclable = false
 buildable = false
-thruster_dv_uw_s = 3.5
+thruster_dv_uw_s = 1.0

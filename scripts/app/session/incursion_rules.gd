@@ -46,7 +46,7 @@ const FORECAST_MIN_HORIZON_TICKS: int = 1800
 const FORECAST_PAST_ETA_TICKS: int = 1200
 const SCORE_REPELLED: int = 120
 
-## Propulsores: estrutura instalada nos errantes que, a cada `THRUST_EVERY_ROUNDS` rodadas,
+## Propulsores (1 UW/s cada; medido em tests/tools/incursion_sim.gd para manter ~5/8 repelidos pela IA): estrutura instalada nos errantes que, a cada `THRUST_EVERY_ROUNDS` rodadas,
 ## corrige a rota de volta para o alvo (até `thruster_dv_uw_s` de cada propulsor operante).
 ## Destruí-los (acertando o slot) é o contrajogo; na última rodada antes do choque não corrigem.
 const THRUSTER_ID: StringName = &"structure.rogue_thruster"

@@ -2449,7 +2449,8 @@ func _rogue_thrust(e: Dictionary, now: int) -> void:
 	if f.is_empty() or int(f["rounds_left"]) < 2:
 		return
 	var tpr := IncursionRules.ticks_per_round(state)
-	var t_aim := maxi(int(f["min_tick"]), now + 2 * tpr)
+	# Mira a chegada combinada (prazo original); se ela já passou, o ponto de maior aproximação.
+	var t_aim := int(e["eta_tick"]) if int(e["eta_tick"]) >= now + 2 * tpr else maxi(int(f["min_tick"]), now + 2 * tpr)
 	var o := state.orbit_of_body(pid)
 	var pos := state.body_position(pid, now)
 	var want := (state.body_position(StringName(e["target"]), t_aim) - pos) / (float(t_aim - now) * SimConstants.DT)
