@@ -84,3 +84,20 @@ func test_seed_does_not_regenerate_on_load() -> void:
 	check(out.ok(), "load")
 	if out.ok():
 		check_eq(out.session.state.planets[0].combat.core, 33, "dano preservado; nada regenerado")
+
+
+func test_government_name_cleaned_applied_and_saved() -> void:
+	check_eq(GovernmentNames.clean("  República   [Austral]\n "), "República (Austral)", "espaços, quebras e colchetes limpos")
+	check(GovernmentNames.clean("x".repeat(80)).length() <= GovernmentNames.MAX_LENGTH, "nome cortado no limite")
+	check(not GovernmentNames.suggest(3).is_empty(), "sugestão sorteada")
+	var session := MatchSession.new_match(catalog, &"scenario.duel.two_planets", 5, BOTH_ARMED,
+		{"government_names": {0: "Liga  [Boreal]", 1: "IA não recebe nome"}})
+	var human := session.state.participants[0]
+	check_eq(human.government_name, "Liga (Boreal)", "nome aplicado ao jogador")
+	check_eq(session.state.participants[1].government_name, "", "IA não recebe nome de governo")
+	var out := SaveService.parse_text(SaveService.serialize(session), catalog)
+	check(out.ok(), "save com nome carrega")
+	if out.ok():
+		check_eq(out.session.state.participants[0].government_name, "Liga (Boreal)", "nome preservado no save")
+	# Sem nome, o estado serializado não ganha a chave (saves antigos e checksums seguem iguais).
+	check(not new_session(5).state.participants[0].to_dict().has("government_name"), "sem chave quando vazio")

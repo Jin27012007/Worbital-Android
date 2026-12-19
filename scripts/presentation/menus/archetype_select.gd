@@ -21,6 +21,9 @@ var _map_hint: Label
 var _enemies: Stepper
 var _planets: Stepper
 var _humans: OptionButton
+var _gov: LineEdit
+var _gov2: LineEdit
+var _gov2_row: Array[Control] = []
 const MODES: Array[StringName] = [&"mode.duel.classic", &"mode.duel.points", &"mode.duel.control", &"mode.free_combat",
 	&"mode.survival", &"mode.economic_domination", &"mode.incursion"]
 const DIFFICULTIES: Array[StringName] = [&"ai.profile.trainee", &"ai.profile.standard", &"ai.profile.veteran"]
@@ -173,6 +176,18 @@ func _ready() -> void:
 	cfg_scroll.add_child(cfg)
 	var cfg_title := UiTheme.title_label("Partida", 22)
 	cfg.add_child(cfg_title)
+	# Nome do governo (lembrado entre partidas), com sugestão sorteada.
+	cfg.add_child(_lbl("Nome do seu governo"))
+	var gov_row := HBoxContainer.new()
+	gov_row.add_theme_constant_override("separation", 8)
+	cfg.add_child(gov_row)
+	_gov = _name_edit(AppState.government_name)
+	gov_row.add_child(_gov)
+	var dice := UiTheme.big_button("Sortear", 52)
+	dice.custom_minimum_size.x = 96
+	dice.add_theme_font_size_override("font_size", 16)
+	dice.pressed.connect(func(): _gov.text = GovernmentNames.suggest(int(Time.get_ticks_usec())))
+	gov_row.add_child(dice)
 
 	var bottom := HBoxContainer.new()
 	root.add_child(bottom)
@@ -217,7 +232,13 @@ func _ready() -> void:
 		_humans = _option(0)
 		_humans.add_item("1 (contra IA)")
 		_humans.add_item("2 no aparelho")
+		_humans.item_selected.connect(func(_i): _on_humans_changed())
 		form.add_child(_humans)
+		var g2l := _lbl("Governo 2")
+		form.add_child(g2l)
+		_gov2 = _name_edit(AppState.government_name_2 if not AppState.government_name_2.is_empty() else GovernmentNames.suggest(7))
+		form.add_child(_gov2)
+		_gov2_row = [g2l, _gov2]
 		# Customização do sistema: quantidade de inimigos e de planetas (todos contra todos).
 		form.add_child(_lbl("Inimigos"))
 		_enemies = _spin(1, ScenarioDefinition.MAX_PARTICIPANTS - 1, 1)
@@ -244,7 +265,17 @@ func _ready() -> void:
 		custom_hint.add_theme_font_size_override("font_size", 13)
 		custom_hint.modulate = Color(1, 1, 1, 0.8)
 		cfg.add_child(custom_hint)
+		# Modo escolhido no menu principal (Controle precisa de mapa com planetoide).
+		var mi := MODES.find(AppState.pending_mode_id)
+		if AppState.pending_mode_id == &"mode.duel.control":
+			_map.select(AppState.SKIRMISH_SCENARIOS.find(&"scenario.duel.belt"))
 		_on_map_changed()
+		if mi >= 0:
+			_mode.select(mi)
+		_humans.select(1 if AppState.pending_humans >= 2 else 0)
+		_on_humans_changed()
+		var mode_name := Loc.t(catalog.mode(MODES[_mode.selected]).name_key)
+		title.text = "Prepare seu planeta · %s" % (mode_name if AppState.pending_humans < 2 else "Jogo local")
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(spacer)
@@ -259,6 +290,23 @@ func _ready() -> void:
 	_select(default_id if _cards.has(default_id) else allowed[0])
 	if _mission != null:
 		_start_btn.text = "Iniciar missão  »"
+
+
+func _name_edit(value: String) -> LineEdit:
+	var e := LineEdit.new()
+	e.text = value
+	e.placeholder_text = GovernmentNames.DEFAULT_NAME
+	e.max_length = GovernmentNames.MAX_LENGTH
+	e.custom_minimum_size = Vector2(0, 52)
+	e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	e.add_theme_font_size_override("font_size", 19)
+	e.select_all_on_focus = true
+	return e
+
+
+func _on_humans_changed() -> void:
+	for c in _gov2_row:
+		c.visible = _humans.selected == 1
 
 
 func _lbl(text: String) -> Label:
@@ -351,6 +399,11 @@ func _select(aid: StringName) -> void:
 
 
 func _on_start() -> void:
+	# O nome do 2º governo só muda quando há dois jogadores; vazio vira uma sugestão.
+	var second := AppState.government_name_2
+	if _gov2 != null and _humans.selected == 1:
+		second = _gov2.text if not GovernmentNames.clean(_gov2.text).is_empty() else GovernmentNames.suggest(7)
+	AppState.set_government_names(_gov.text, second)
 	if _mission != null:
 		AppState.start_mission(_mission, _selected)
 		return

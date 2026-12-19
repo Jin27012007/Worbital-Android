@@ -116,6 +116,9 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 		part.faction_id = faction.entity_id
 		part.home_planet_id = planet.entity_id
 		part.turn_order_index = order
+		var gov_names: Dictionary = options.get("government_names", {})
+		if gov_names.has(order) and not part.is_ai():
+			part.government_name = GovernmentNames.clean(String(gov_names[order]))
 		part.ai_profile_id = setup.ai_profile_id
 		if part.is_ai() and options.has("ai_profile_id"):
 			part.ai_profile_id = StringName(options["ai_profile_id"])

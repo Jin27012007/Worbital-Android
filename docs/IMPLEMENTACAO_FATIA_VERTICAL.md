@@ -1025,6 +1025,13 @@ Medido com `tests/tools/profile_match.gd` (renderizador de compatibilidade, 1280
 
 Resultado (2 jogadores, software): quadro ocioso ~170 ms → ~97 ms; mirando ~160 ms → ~100 ms; turno da IA ~157 ms → ~96 ms.
 
+### 10.16 Menu por modos, nome do governo e tela de carregamento
+
+- **Menu principal:** a campanha e a partida salva ficam à esquerda; à direita, os modos da escaramuça vêm em cartões agrupados: *Combate* (duelo clássico, pontos, combate livre, controle do planetoide), *Desafios* (incursão, sobrevivência, domínio econômico) e *Local* (2 jogadores no aparelho). O cartão abre a preparação com o modo já escolhido (`AppState.go_to_skirmish`). Controle abre no mapa com cinturão, porque exige planetoide.
+- **Nome do governo:** na preparação (escaramuça e briefing de missão), com botão *Sortear* (`GovernmentNames.suggest`). No jogo local há um segundo campo para o 2º jogador. Os nomes ficam em `user://profile.cfg` e entram na partida por `options.government_names` (ordem → nome; IAs não recebem). `ParticipantState.government_name` vai para o save só quando preenchido, então saves antigos seguem válidos. A HUD mostra o nome no painel do planeta, no placar, na troca de vez e no resultado. `GovernmentNames.clean` corta em 28 caracteres e troca colchetes por parênteses (o texto entra em BBCode).
+- **Tela de carregamento** (`scenes/menus/loading_screen.tscn`): escaramuça, missão e *Continuar* passam por ela. Ela monta a sessão, carrega a cena da partida e a instancia por baixo de uma CanvasLayer alta, enquanto os planetas voxel são esculpidos. Depois troca a cena atual e some num fade. Mostra o modo, o nome do governo, uma barra por etapa e dicas que se alternam.
+- Verificação visual: `tests/tools/screenshot_menu_flow.gd` (menu → preparação da Incursão → carregamento → partida).
+
 ## 11. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).

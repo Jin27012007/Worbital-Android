@@ -17,6 +17,8 @@ var ai_state: Dictionary = {}
 var score: Dictionary = {}
 ## Última rodada com informação de sonda sobre o planeta adversário.
 var intel_until_round: int = 0
+## Nome do governo escolhido pela pessoa antes da partida (vazio = nome padrão da interface).
+var government_name: String = ""
 
 
 func score_total() -> int:
@@ -36,11 +38,14 @@ func is_ai() -> bool:
 
 
 func to_dict() -> Dictionary:
-	return {"entity_id": String(entity_id), "participant_kind": String(participant_kind),
+	var d := {"entity_id": String(entity_id), "participant_kind": String(participant_kind),
 		"faction_id": String(faction_id), "home_planet_id": String(home_planet_id),
 		"turn_order_index": turn_order_index, "is_eliminated": is_eliminated,
 		"ai_profile_id": String(ai_profile_id), "ai_state": ai_state.duplicate(true),
 		"score": score.duplicate(), "intel_until_round": intel_until_round}
+	if not government_name.is_empty():
+		d["government_name"] = government_name
+	return d
 
 
 static func from_dict(d: Dictionary) -> ParticipantState:
@@ -57,4 +62,5 @@ static func from_dict(d: Dictionary) -> ParticipantState:
 	for k in sc:
 		p.score[String(k)] = int(sc[k])
 	p.intel_until_round = int(d.get("intel_until_round", 0))
+	p.government_name = String(d.get("government_name", ""))
 	return p

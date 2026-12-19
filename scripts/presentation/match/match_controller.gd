@@ -260,6 +260,8 @@ func _switch_human(part: ParticipantState) -> void:
 
 
 func _player_name(part: ParticipantState) -> String:
+	if not part.government_name.is_empty():
+		return part.government_name
 	return "Jogador %d" % (part.turn_order_index + 1)
 
 
@@ -443,9 +445,12 @@ func _enemy_planet_id() -> StringName:
 
 ## Nome curto de um participante para HUD e placar.
 func _who(pid: StringName) -> String:
+	var s := session.state
+	var part := s.get_participant(pid)
+	if part != null and not part.government_name.is_empty():
+		return part.government_name
 	if pid == _human_id:
 		return "Você"
-	var s := session.state
 	var home := s.home_planet(pid)
 	return Loc.def_name(session.catalog, home.definition_id) if home != null else "IA"
 
@@ -663,6 +668,9 @@ func _refresh_hud() -> void:
 	parts.append("[color=#889]cap. %d[/color]" % me.wallet.capacity)
 	hud.res_label.text = "  ".join(parts)
 	var status: PackedStringArray = [_planet_status(me, "#" + UiTheme.PLAYER_COLOR.to_html(false))]
+	var my_part := s.get_participant(_human_id)
+	if my_part != null and not my_part.government_name.is_empty():
+		status[0] = "[font_size=15][color=#9cf]%s[/color][/font_size]\n%s" % [my_part.government_name.replace("[", "("), status[0]]
 	var foes: PackedStringArray = []
 	# Muitos adversários (até 10 IAs): fichas curtas (nome e núcleo), três por linha.
 	var compact := s.participants.size() > 5
