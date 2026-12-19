@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.exclusive.siege_magazine"
+name_key = &"content.structure.siege_magazine.name"
+description_key = &"content.structure.siege_magazine.desc"
+category = &"support"
+metal_cost = 50
+crystal_cost = 6
+max_per_planet = 1
+exclusive_archetype_id = &"faction.archetype.siege"
+ability_kind = &"ability.overcharge_pct"
+ability_value = 35
+ability_cooldown_rounds = 3
+build_rounds = 1
+integrity = 60

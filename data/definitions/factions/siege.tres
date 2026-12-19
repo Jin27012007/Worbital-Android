@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="FactionArchetype" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/faction_archetype.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"faction.archetype.siege"
+doctrine_id = &"doctrine.siege"
+display_color = Color(0.85, 0.7, 0.45, 1)
+prototype_core = false
+modifiers = {
+"combat.damage_pct": 10,
+"cost.fire_metal_pct": 15,
+"combat.dispersion_pct": 5
+}
+exclusive_structure_id = &"structure.exclusive.siege_magazine"
+signature_technology_ids = PackedStringArray("technology.ballistics.kinetic_artillery_1", "technology.industry.seismic_1")
+starting_structure_ids = PackedStringArray("structure.weapon.kinetic_battery")
+bonus_key = &"content.archetype.siege.bonus"
+limitation_key = &"content.archetype.siege.limitation"
+playstyle_key = &"content.archetype.siege.style"
+counterplay_key = &"content.archetype.siege.counter"
+ai_build_bias = PackedStringArray("structure.basic_mine", "structure.basic_laboratory", "structure.exclusive.siege_magazine", "structure.refinery", "structure.weapon.mortar_emplacement", "structure.weapon.heavy_cannon_battery", "structure.weapon.seismic_launcher")
+ai_research_bias = PackedStringArray("technology.ballistics.kinetic_artillery_1", "technology.artillery.advanced_ordnance_1", "technology.industry.seismic_1", "technology.artillery.railgun_1", "technology.defense.structural_armor_1")
+name_key = &"content.archetype.siege.name"
+description_key = &"content.archetype.siege.desc"

@@ -98,7 +98,7 @@ Esses números ainda precisam ser medidos em aparelho Android de referência. Se
 
 ![Seleção de arquétipo](img/selecao_arquetipo.png)
 
-**Arquétipo antes da partida.** A tela de seleção (`scenes/menus/archetype_select.tscn`) mostra os dados pedidos em CONCEITO_BASE §7.6.3: bônus, limitação, estrutura exclusiva com custo, tecnologias características, estilo e contrajogo. O arquétipo da IA pode ser escolhido ou sorteado pela seed, de forma reproduzível. Os seis arquétipos estão disponíveis. Industrial, Bélica e Fortificada são o núcleo do protótipo; os outros três aparecem como "experimental".
+**Arquétipo antes da partida.** A tela de seleção (`scenes/menus/archetype_select.tscn`) mostra os dados pedidos em CONCEITO_BASE §7.6.3: bônus, limitação, estrutura exclusiva com custo, tecnologias características, estilo e contrajogo. O arquétipo da IA pode ser escolhido ou sorteado pela seed, de forma reproduzível. Os dez arquétipos estão disponíveis (§10.19). Industrial, Bélica e Fortificada são o núcleo do protótipo; os outros sete aparecem como "experimental".
 
 **Nem todos começam armados.** Armas deixaram de ser automáticas: cada `WeaponState` nasce de uma estrutura de arma (`grants_weapon_id`) e some se ela for reciclada.
 
@@ -1065,6 +1065,26 @@ Oito armas, cada uma com estrutura, tecnologia, modelo 3D, projétil e explosão
 - **Vista.** Planetas criados no meio da partida ganham nó na hora (`_refresh_dynamic_bodies`), surgem crescendo da fenda e ficam ocultos nos quadros da animação anteriores ao nascimento. Há uma fenda por errante, rota prevista para cada um (mais fina nos menores) e anel roxo nos errantes neutros. A captura dá um clarão frio, e quem sai da região some.
 - Testes: `tests/unit/test_rogue_bodies.gd` (propulsores, captura, eficiência, fenda aleatória com save, dano e estilhaços de errante neutro, Incursão tripla). Capturas: `tests/tools/screenshot_rogues.gd`. Sonda: `tests/tools/rogue_probe.gd`.
 
+### 10.19 Arquétipos novos: Gravitacional, Corsária, Cristalina e Sitiante
+
+Quatro especializações somam-se às seis documentadas (10 no total; todas marcadas "exp.", fora do núcleo do protótipo). Cada uma tem modificadores (|valor| ≤ 25), uma estrutura exclusiva (1 por planeta, obra de 1 rodada), tecnologias características e vieses de IA.
+
+| Arquétipo | Bônus | Limitação | Começa com | Exclusiva |
+|---|---|---|---|---|
+| Gravitacional | Armas gravíticas e lentes −20% Metal; Energia +5% | Dispersão +10% | Reator (sem arma) | **Lente de maré**: lente gravitacional mais forte (−48 000 contra −36 000) |
+| Corsária | Naves −20% Metal; naves +10% velocidade | Escudo absorve −5% | Canhão cinético | **Doca de pilhagem**: +24 Metal a cada 3 rodadas |
+| Cristalina | Cristal +25%; escudo absorve +5% | Reparo do núcleo −10% | Refinaria (sem arma) | **Ressonador cristalino**: +30 de escudo de uma vez a cada 3 rodadas (não atua na fúria solar) |
+| Sitiante | Dano de todo projétil +10% | Munição +15% Metal; dispersão +5% | Canhão cinético | **Paiol de cerco**: a cada 3 rodadas o próximo disparo (toda a salva) sai com +35% de dano |
+
+- Modificadores novos em `FactionArchetype`: `production.crystal_pct`, `cost.ship_metal_pct`, `cost.gravitic_metal_pct` (estruturas com `gravity_lens_um < 0` ou que concedem arma de classe `gravitic`) e `combat.damage_pct`.
+- Habilidades novas em `StructureDefinition`: `ability.metal_release`, `ability.shield_burst` (manutenção da rodada, eventos `economy.metal_released` e `planet.shield_burst`) e `ability.overcharge_pct` (aplicada em `_make_projectile` e consumida uma vez por comando de disparo).
+- `EconomyRules.ship_costs` recebe catálogo, estado e planeta para aplicar o desconto corsário.
+- O Cristal da refinaria é 2 por rodada; com +20% o arredondamento devolvia 2, então o bônus ficou em +25% (2 → 3).
+- A tela de arquétipo passou a rolar a coluna de cartões e usa cartões mais baixos quando há mais de seis.
+- Modelos 3D próprios para as quatro exclusivas em `StructureModels`.
+- Testes: `tests/unit/test_new_archetypes.gd` (registro e partida válida, os quatro modificadores, as três habilidades e a recarga).
+- Balanceamento (`tests/tools/balance.gd`, conjunto `new`: cada novo × os seis originais, nas duas ordens, 2 sementes; 96 partidas, IA padrão): Corsária 58%, Sitiante 58%, Gravitacional 54%, Cristalina 50%; nenhum confronto acima de 3/4; média de 23,6 rodadas, todas por destruição do núcleo.
+
 ## 11. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).
@@ -1087,5 +1107,5 @@ Oito armas, cada uma com estrutura, tecnologia, modelo 3D, projétil e explosão
 | CONDICOES_DE_VITORIA_E_MODOS | P0, P1, P2 (controle), todos contra todos com até 5 participantes, domínio econômico, sobrevivência contra coalizão e vitória de aliança | P3: guerra de sistemas (vários planetas por lado). P4: vitória diplomática |
 | CAMPANHA_MISSOES_E_NARRATIVA | P0, P1 e P2 (6 missões, escolha exclusiva entre duas rotas finais com epílogos próprios e validação do grafo) | Território e frotas persistentes. P3: facções persistentes |
 | GERACAO_PROCEDURAL_E_SIMULACAO | Arena de um sistema reproduzível | Mapa de vários sistemas com conectividade, distribuição territorial, simulação estratégica agregada, diretor de eventos e missões emergentes |
-| IA_E_FACOES | 3 dificuldades e 6 arquétipos | Personalidades e memória diplomática, IA de frota e planejamento de longo prazo |
+| IA_E_FACOES | 3 dificuldades e 10 arquétipos | Personalidades e memória diplomática, IA de frota e planejamento de longo prazo |
 | Plataforma | **Multijogador local (hotseat)**: 2 jogadores humanos no mesmo aparelho, com tela de passagem entre os turnos |

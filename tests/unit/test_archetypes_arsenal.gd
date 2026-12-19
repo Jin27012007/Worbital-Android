@@ -40,7 +40,7 @@ func test_all_archetypes_build_valid_matches_and_not_all_start_armed() -> void:
 			unarmed += 1
 		else:
 			armed += 1
-	check_eq(catalog.archetype_ids().size(), 6, "seis especializações documentadas")
+	check_eq(catalog.archetype_ids().size(), 10, "dez especializações (seis documentadas + quatro novas)")
 	check(armed > 0 and unarmed > 0, "há arquétipos com e sem arma inicial")
 
 

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="FactionArchetype" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/faction_archetype.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"faction.archetype.corsair"
+doctrine_id = &"doctrine.corsair"
+display_color = Color(0.95, 0.35, 0.65, 1)
+prototype_core = false
+modifiers = {
+"cost.ship_metal_pct": -20,
+"logistics.ship_speed_pct": 10,
+"defense.shield_absorb_pct": -5
+}
+exclusive_structure_id = &"structure.exclusive.plunder_dock"
+signature_technology_ids = PackedStringArray("technology.industry.corvette_hull_1", "technology.energy.ion_drives_1")
+starting_structure_ids = PackedStringArray("structure.weapon.kinetic_battery")
+bonus_key = &"content.archetype.corsair.bonus"
+limitation_key = &"content.archetype.corsair.limitation"
+playstyle_key = &"content.archetype.corsair.style"
+counterplay_key = &"content.archetype.corsair.counter"
+ai_build_bias = PackedStringArray("structure.basic_mine", "structure.orbital_dock", "structure.exclusive.plunder_dock", "structure.basic_reactor", "structure.basic_laboratory", "structure.weapon.rocket_launcher", "structure.weapon.missile_silo")
+ai_research_bias = PackedStringArray("technology.industry.corvette_hull_1", "technology.energy.ion_drives_1", "technology.industry.frigate_hull_1", "technology.ballistics.kinetic_artillery_1", "technology.defense.orbital_mines_1")
+name_key = &"content.archetype.corsair.name"
+description_key = &"content.archetype.corsair.desc"

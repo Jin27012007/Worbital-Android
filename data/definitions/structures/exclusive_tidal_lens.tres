@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.exclusive.tidal_lens"
+name_key = &"content.structure.tidal_lens.name"
+description_key = &"content.structure.tidal_lens.desc"
+category = &"support"
+metal_cost = 50
+crystal_cost = 6
+max_per_planet = 1
+exclusive_archetype_id = &"faction.archetype.gravitic"
+gravity_lens_um = -48000.0
+build_rounds = 1
+integrity = 55

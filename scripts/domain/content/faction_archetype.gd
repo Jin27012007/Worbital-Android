@@ -23,11 +23,16 @@ const MOD_RECYCLE_REFUND: StringName = &"recycle.refund_pct"
 const MOD_REACTOR_DAMAGE: StringName = &"defense.reactor_damage_pct"   # dano recebido por Reatores
 const MOD_SHIP_SPEED: StringName = &"logistics.ship_speed_pct"         # velocidade de naves
 const MOD_DISPERSION_PCT: StringName = &"combat.dispersion_pct"        # dispersão das armas (negativo = mais precisa)
+const MOD_PRODUCTION_CRYSTAL: StringName = &"production.crystal_pct"   # sobre Refinarias
+const MOD_COST_SHIP_METAL: StringName = &"cost.ship_metal_pct"         # cascos de naves
+const MOD_COST_GRAVITIC_METAL: StringName = &"cost.gravitic_metal_pct" # armas gravíticas e lentes gravitacionais
+const MOD_DAMAGE_PCT: StringName = &"combat.damage_pct"                # dano de cada projétil
 const KNOWN_MODIFIERS: Array[StringName] = [
 	MOD_PRODUCTION_METAL, MOD_PRODUCTION_ENERGY, MOD_PRODUCTION_SCIENCE, MOD_COST_WEAPON_METAL, MOD_COST_ADV_WEAPON_METAL,
 	MOD_COST_ECONOMIC_METAL, MOD_COST_DEFENSE_METAL, MOD_COST_RESEARCH_METAL, MOD_FIRE_METAL,
 	MOD_ACTIVE_ENERGY, MOD_SHIELD_ABSORB, MOD_REPAIR, MOD_STORAGE, MOD_RESEARCH_TIER1_COST,
 	MOD_RECYCLE_REFUND, MOD_REACTOR_DAMAGE, MOD_SHIP_SPEED, MOD_DISPERSION_PCT,
+	MOD_PRODUCTION_CRYSTAL, MOD_COST_SHIP_METAL, MOD_COST_GRAVITIC_METAL, MOD_DAMAGE_PCT,
 ]
 ## Limite absoluto de cada modificador (anti-snowball).
 const MAX_ABS_MODIFIER: int = 25

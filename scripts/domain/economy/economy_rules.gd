@@ -81,6 +81,9 @@ static func structure_costs(catalog: ContentCatalog, state: MatchState, planet: 
 			pct += mod(catalog, state, planet, FactionArchetype.MOD_COST_RESEARCH_METAL)
 		StructureDefinition.CATEGORY_DEFENSE:
 			pct += mod(catalog, state, planet, FactionArchetype.MOD_COST_DEFENSE_METAL)
+	if def.gravity_lens_um < 0.0 or (def.is_weapon() and catalog.weapon(def.grants_weapon_id) != null \
+			and catalog.weapon(def.grants_weapon_id).weapon_class == &"gravitic"):
+		pct += mod(catalog, state, planet, FactionArchetype.MOD_COST_GRAVITIC_METAL)
 	var metal := apply_pct(def.metal_cost, pct)
 	var discount := ready_ability(catalog, planet, StructureDefinition.ABILITY_BUILD_DISCOUNT, state.round_number)
 	if discount != null:
@@ -167,6 +170,7 @@ static func production_for(catalog: ContentCatalog, state: MatchState, planet: P
 	by_structures[METAL] = apply_pct(by_structures[METAL], mod(catalog, state, planet, FactionArchetype.MOD_PRODUCTION_METAL))
 	by_structures[ENERGY] = apply_pct(by_structures[ENERGY], mod(catalog, state, planet, FactionArchetype.MOD_PRODUCTION_ENERGY))
 	by_structures[SCIENCE] = apply_pct(by_structures[SCIENCE], mod(catalog, state, planet, FactionArchetype.MOD_PRODUCTION_SCIENCE))
+	by_structures[CRYSTAL] = apply_pct(by_structures[CRYSTAL], mod(catalog, state, planet, FactionArchetype.MOD_PRODUCTION_CRYSTAL))
 	var prod := {
 		ENERGY: scenario.base_energy_per_round + int(by_structures[ENERGY]),
 		METAL: scenario.base_metal_per_round + int(by_structures[METAL]),
@@ -313,8 +317,12 @@ static func fire_costs_with_ammo(catalog: ContentCatalog, state: MatchState, pla
 	return out
 
 
-static func ship_costs(sdef: ShipDefinition) -> Dictionary:
-	var out := {METAL: sdef.metal_cost, ENERGY: sdef.energy_cost}
+## Com o planeta, aplica o modificador de casco do arquétipo (Corsária).
+static func ship_costs(sdef: ShipDefinition, catalog: ContentCatalog = null, state: MatchState = null, planet: PlanetState = null) -> Dictionary:
+	var metal := sdef.metal_cost
+	if catalog != null and planet != null:
+		metal = apply_pct(metal, mod(catalog, state, planet, FactionArchetype.MOD_COST_SHIP_METAL))
+	var out := {METAL: metal, ENERGY: sdef.energy_cost}
 	if sdef.crystal_cost > 0:
 		out[CRYSTAL] = sdef.crystal_cost
 	return out

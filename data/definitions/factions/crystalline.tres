@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="FactionArchetype" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/faction_archetype.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"faction.archetype.crystalline"
+doctrine_id = &"doctrine.crystalline"
+display_color = Color(0.4, 1.0, 0.95, 1)
+prototype_core = false
+modifiers = {
+"production.crystal_pct": 25,
+"defense.shield_absorb_pct": 5,
+"defense.repair_pct": -10
+}
+exclusive_structure_id = &"structure.exclusive.crystal_resonator"
+signature_technology_ids = PackedStringArray("technology.defense.shield_harmonics_1", "technology.energy.particle_lance_1")
+starting_structure_ids = PackedStringArray("structure.refinery")
+bonus_key = &"content.archetype.crystalline.bonus"
+limitation_key = &"content.archetype.crystalline.limitation"
+playstyle_key = &"content.archetype.crystalline.style"
+counterplay_key = &"content.archetype.crystalline.counter"
+ai_build_bias = PackedStringArray("structure.weapon.kinetic_battery", "structure.basic_mine", "structure.exclusive.crystal_resonator", "structure.basic_laboratory", "structure.shield_generator", "structure.weapon.particle_lance_array", "structure.weapon.pulse_laser_array")
+ai_research_bias = PackedStringArray("technology.defense.shield_harmonics_1", "technology.energy.pulse_laser_1", "technology.energy.particle_lance_1", "technology.energy.high_density_reactors_1", "technology.defense.structural_armor_1")
+name_key = &"content.archetype.crystalline.name"
+description_key = &"content.archetype.crystalline.desc"

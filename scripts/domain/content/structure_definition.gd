@@ -17,8 +17,11 @@ const ABILITY_FREE_SHOT_METAL: StringName = &"ability.free_shot_metal"
 const ABILITY_IMPACT_REDUCTION: StringName = &"ability.impact_reduction_pct"
 const ABILITY_INTEL: StringName = &"ability.intel"
 const ABILITY_FREE_RECYCLE: StringName = &"ability.free_recycle"
+const ABILITY_METAL_RELEASE: StringName = &"ability.metal_release"      # +N Metal no fechamento da rodada
+const ABILITY_SHIELD_BURST: StringName = &"ability.shield_burst"        # restaura N de escudo no fechamento
+const ABILITY_OVERCHARGE: StringName = &"ability.overcharge_pct"        # próximo disparo com +N% de dano
 const ABILITIES: Array[StringName] = [ABILITY_BUILD_DISCOUNT, ABILITY_ENERGY_RELEASE, ABILITY_FREE_SHOT_METAL,
-	ABILITY_IMPACT_REDUCTION, ABILITY_INTEL, ABILITY_FREE_RECYCLE]
+	ABILITY_IMPACT_REDUCTION, ABILITY_INTEL, ABILITY_FREE_RECYCLE, ABILITY_METAL_RELEASE, ABILITY_SHIELD_BURST, ABILITY_OVERCHARGE]
 
 @export var category: StringName = CATEGORY_ECONOMIC
 @export_group("Custos")

@@ -448,6 +448,40 @@ static func _shape(k: String, category: StringName, acc: Color) -> Array:
 				o.append(_p(_box(0.3, 0.26, 0.1), METAL, Vector3(cos(a), 0, sin(a)) * 0.34 + Vector3(0, 0.17, 0), Vector3(0, -rad_to_deg(a) + 90.0, 0)))
 			o.append(_p(_cyl(0.16, 0.18, 0.4, 8), DARK, Vector3(0, 0.28, 0)))
 			o.append(_p(_sph(0.09), acc, Vector3(0, 0.52, 0), Vector3.ZERO, 0.8))
+		# ---------------- Exclusivas dos arquétipos novos
+		"tidal_lens":
+			# Lente de maré: dois anéis cruzados sobre um pilar, núcleo violeta.
+			_pad(o, 0.5)
+			o.append(_p(_cyl(0.08, 0.1, 0.36, 8), METAL, Vector3(0, 0.22, 0)))
+			o.append(_p(_torus(0.3, 0.38), Color(0.32, 0.28, 0.55), Vector3(0, 0.66, 0)))
+			o.append(_p(_torus(0.2, 0.26), acc, Vector3(0, 0.66, 0), Vector3(90, 0, 0), 0.9))
+			o.append(_p(_torus(0.2, 0.26), acc, Vector3(0, 0.66, 0), Vector3(0, 0, 90), 0.9))
+			o.append(_p(_sph(0.09), Color(0.78, 0.6, 1.0), Vector3(0, 0.66, 0), Vector3.ZERO, 1.4))
+		"plunder_dock":
+			# Doca de pilhagem: plataforma com guindaste e um casco atracado.
+			_pad(o, 0.52)
+			o.append(_p(_box(0.62, 0.12, 0.34), METAL, Vector3(0, 0.1, 0)))
+			o.append(_p(_cyl(0.035, 0.035, 0.56, 6), DARK, Vector3(-0.24, 0.42, -0.1)))
+			o.append(_p(_box(0.42, 0.04, 0.05), DARK, Vector3(-0.05, 0.7, -0.1)))
+			o.append(_p(_prism(0.16, 0.42, 0.14), Color(0.82, 0.55, 0.3), Vector3(0.08, 0.28, 0.06), Vector3(0, 0, -90)))
+			o.append(_p(_sph(0.045), acc, Vector3(0.16, 0.64, -0.1), Vector3.ZERO, 1.0))
+		"crystal_resonator":
+			# Ressonador cristalino: drusa de prismas cianos em volta de um cristal alto.
+			_pad(o, 0.48)
+			o.append(_p(_cyl(0.08, 0.0, 0.7, 6), Color(0.55, 0.95, 1.0), Vector3(0, 0.42, 0), Vector3.ZERO, 1.1))
+			for i in 5:
+				var a := TAU * float(i) / 5.0
+				var d := Vector3(cos(a), 0, sin(a)) * 0.22
+				o.append(_p(_cyl(0.05, 0.0, 0.34 + 0.06 * float(i % 2), 6), acc, d + Vector3(0, 0.24, 0), Vector3(rad_to_deg(sin(a)) * 0.35, 0, -rad_to_deg(cos(a)) * 0.35), 0.8))
+		"siege_magazine":
+			# Paiol de cerco: casamata blindada com projéteis empilhados.
+			_pad(o, 0.5)
+			o.append(_p(_box(0.56, 0.22, 0.4), DARK, Vector3(0, 0.15, 0)))
+			o.append(_p(_prism(0.6, 0.14, 0.44), METAL, Vector3(0, 0.33, 0)))
+			for i in 3:
+				var x := -0.16 + 0.16 * float(i)
+				o.append(_p(_cyl(0.05, 0.05, 0.22, 8), Color(0.85, 0.7, 0.35), Vector3(x, 0.15, 0.26), Vector3(90, 0, 0)))
+				o.append(_p(_sph(0.05), acc, Vector3(x, 0.15, 0.38), Vector3.ZERO, 0.9))
 		"rogue_thruster":
 			# Propulsor do errante: tubeira larga com chama azul e anel de estabilização.
 			_pad(o, 0.5)

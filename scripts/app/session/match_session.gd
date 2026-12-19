@@ -245,7 +245,7 @@ func launch_block_reason(planet_id: StringName, ship_id: StringName, target_id: 
 		var target_planet := state.get_planet(target_id)
 		if body == null and (target_planet == null or target_planet.entity_id == planet_id):
 			return &"ERR_INVALID_TARGET"
-	if not planet.wallet.can_afford(EconomyRules.ship_costs(sdef)):
+	if not planet.wallet.can_afford(EconomyRules.ship_costs(sdef, catalog, state, planet)):
 		return &"ERR_INSUFFICIENT_RESOURCE"
 	return &""
 
@@ -662,7 +662,7 @@ func _apply(cmd: GameCommand) -> void:
 		GameCommand.LAUNCH_SHIP:
 			var planet := state.get_planet(StringName(p["planet_id"]))
 			var sdef := catalog.ship(StringName(p["ship_definition_id"]))
-			planet.wallet.debit(EconomyRules.ship_costs(sdef))
+			planet.wallet.debit(EconomyRules.ship_costs(sdef, catalog, state, planet))
 			var ship := _make_ship(planet, sdef, StringName(p["target_body_id"]), actor.entity_id)
 			state.ships.append(ship)
 			_emit(&"fleet.launched", planet.entity_id, ship.entity_id, {"definition_id": String(sdef.definition_id),
@@ -702,6 +702,8 @@ func _apply(cmd: GameCommand) -> void:
 					"deviation_rad": deviation,
 					"position_uw": CanonicalJson.vec_to_array(proj.position_uw),
 					"velocity_uw_s": CanonicalJson.vec_to_array(proj.velocity_uw_s)})
+			if EconomyRules.ready_ability(catalog, planet, StructureDefinition.ABILITY_OVERCHARGE, state.round_number) != null:
+				_consume_ability(planet, StructureDefinition.ABILITY_OVERCHARGE)
 		GameCommand.REPAIR:
 			var planet := state.get_planet(StringName(p["planet_id"]))
 			if p.has("structure_id"):
@@ -880,6 +882,13 @@ func _make_projectile(planet_id: StringName, wdef: WeaponDefinition, angle_rad: 
 	proj.spawn_tick = state.simulation_tick
 	proj.lifetime_ticks = wdef.projectile_lifetime_ticks
 	proj.damage = CombatRules.projectile_damage(wdef, planet.research, catalog, ammo)
+	# Doutrina (Sitiante +10%) e Paiol de cerco pronto (sobrecarga do próximo disparo).
+	var dmg_pct := EconomyRules.mod(catalog, state, planet, FactionArchetype.MOD_DAMAGE_PCT)
+	var over := EconomyRules.ready_ability(catalog, planet, StructureDefinition.ABILITY_OVERCHARGE, state.round_number)
+	if over != null:
+		dmg_pct += catalog.structure(over.definition_id).ability_value
+	if dmg_pct != 0:
+		proj.damage = maxi(1, EconomyRules.apply_pct(proj.damage, dmg_pct))
 	if state.is_solar_fury():
 		proj.damage = int(round(float(proj.damage) * solar_fury_damage_mult()))
 	proj.damage_type = CombatRules.damage_type_of(wdef, ammo)
@@ -1494,6 +1503,18 @@ func _round_upkeep() -> void:
 			var amount := planet.wallet.credit(EconomyRules.ENERGY, catalog.structure(bank.definition_id).ability_value)
 			_consume_ability(planet, StructureDefinition.ABILITY_ENERGY_RELEASE)
 			_emit(&"economy.energy_released", planet.entity_id, bank.entity_id, {"amount": amount})
+		# Doca de pilhagem: Metal periódico. Ressonador cristalino: escudo restaurado de uma vez.
+		var dock := EconomyRules.ready_ability(catalog, planet, StructureDefinition.ABILITY_METAL_RELEASE, state.round_number)
+		if dock != null:
+			var got := planet.wallet.credit(EconomyRules.METAL, catalog.structure(dock.definition_id).ability_value)
+			_consume_ability(planet, StructureDefinition.ABILITY_METAL_RELEASE)
+			_emit(&"economy.metal_released", planet.entity_id, dock.entity_id, {"amount": got})
+		var res := EconomyRules.ready_ability(catalog, planet, StructureDefinition.ABILITY_SHIELD_BURST, state.round_number)
+		if res != null and planet.combat.shield < planet.combat.shield_max and not state.is_solar_fury():
+			var add := mini(catalog.structure(res.definition_id).ability_value, planet.combat.shield_max - planet.combat.shield)
+			planet.combat.shield += add
+			_consume_ability(planet, StructureDefinition.ABILITY_SHIELD_BURST)
+			_emit(&"planet.shield_burst", planet.entity_id, res.entity_id, {"amount": add, "shield": planet.combat.shield})
 	# 4. Recarga de escudos (após uma rodada sem dano; consome Energia; bloqueada por vulcanismo ativo).
 	for planet: PlanetState in planets:
 		var c := planet.combat

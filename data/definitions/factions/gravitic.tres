@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="FactionArchetype" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/faction_archetype.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"faction.archetype.gravitic"
+doctrine_id = &"doctrine.gravitic"
+display_color = Color(0.75, 0.45, 1.0, 1)
+prototype_core = false
+modifiers = {
+"cost.gravitic_metal_pct": -20,
+"production.energy_pct": 5,
+"combat.dispersion_pct": 10
+}
+exclusive_structure_id = &"structure.exclusive.tidal_lens"
+signature_technology_ids = PackedStringArray("technology.energy.gravitic_1", "technology.defense.gravity_lens_1")
+starting_structure_ids = PackedStringArray("structure.basic_reactor")
+bonus_key = &"content.archetype.gravitic.bonus"
+limitation_key = &"content.archetype.gravitic.limitation"
+playstyle_key = &"content.archetype.gravitic.style"
+counterplay_key = &"content.archetype.gravitic.counter"
+ai_build_bias = PackedStringArray("structure.weapon.kinetic_battery", "structure.basic_mine", "structure.basic_laboratory", "structure.exclusive.tidal_lens", "structure.refinery", "structure.weapon.repulsor_battery", "structure.weapon.singularity_projector")
+ai_research_bias = PackedStringArray("technology.energy.gravitic_1", "technology.energy.repulsor_1", "technology.defense.gravity_lens_1", "technology.energy.singularity_1", "technology.energy.tug_anchor_1")
+name_key = &"content.archetype.gravitic.name"
+description_key = &"content.archetype.gravitic.desc"

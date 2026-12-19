@@ -108,14 +108,22 @@ func _ready() -> void:
 	body.add_theme_constant_override("separation", 14)
 	root.add_child(body)
 	# Coluna 1: cartões dos arquétipos.
+	# Com muitos arquétipos os cartões ficam mais baixos e a coluna rola.
+	var cards_scroll := ScrollContainer.new()
+	cards_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	cards_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(cards_scroll)
 	var grid := GridContainer.new()
 	grid.columns = 2
-	body.add_child(grid)
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cards_scroll.add_child(grid)
 	var allowed := catalog.archetype_ids() if _mission == null else AppState.get_campaign().allowed_archetypes(catalog, _mission)
+	var card_h := 100.0 if allowed.size() <= 6 else 78.0
+	cards_scroll.custom_minimum_size = Vector2(212 * 2 + 8, 0)
 	for aid in allowed:
 		var a := catalog.faction(aid)
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(212, 100)
+		b.custom_minimum_size = Vector2(212, card_h)
 		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		b.focus_mode = Control.FOCUS_NONE
 		b.toggle_mode = true

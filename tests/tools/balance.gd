@@ -4,12 +4,15 @@ extends SceneTree
 const SIM_TURN_MS: int = 25000
 ## Simulação de balanceamento: partidas IA × IA em lote, uma linha JSON por partida.
 ## Uso: godot --headless --path . -s res://tests/tools/balance.gd -- <saida.jsonl> <shard> <shards> <seeds> [conjunto]
-## Conjuntos: "matrix" (arquétipo × arquétipo no duelo clássico) e "modes" (mapas e modos).
+## Conjuntos: "matrix" (arquétipo × arquétipo no duelo clássico), "new" (arquétipos novos × originais) e "modes" (mapas e modos).
 ## Sementes ímpares da matriz invertem os planetas: quem joga primeiro fica na órbita externa,
 ## separando a vantagem de iniciativa da vantagem de órbita.
 
 const ARCHS: Array[StringName] = [&"faction.archetype.industrial", &"faction.archetype.energetic", &"faction.archetype.belligerent",
 	&"faction.archetype.fortified", &"faction.archetype.scientific", &"faction.archetype.logistics"]
+## Conjunto "new": os arquétipos novos contra os seis originais, nas duas ordens de jogada.
+const NEW_ARCHS: Array[StringName] = [&"faction.archetype.gravitic", &"faction.archetype.corsair",
+	&"faction.archetype.crystalline", &"faction.archetype.siege"]
 const MODE_CONFIGS: Array = [
 	["scenario.duel.two_planets", "mode.duel.classic", -1],
 	["scenario.duel.belt", "mode.duel.classic", -1],
@@ -39,6 +42,12 @@ func _initialize() -> void:
 			for b in ARCHS:
 				for sd in seeds:
 					jobs.append({"scenario": "scenario.duel.two_planets", "mode": "mode.duel.classic", "arena": -1, "a": a, "b": b, "seed": 1000 + sd, "swap": sd % 2 == 1})
+	elif set_name == "new":
+		for a in NEW_ARCHS:
+			for b in ARCHS:
+				for sd in seeds:
+					jobs.append({"scenario": "scenario.duel.two_planets", "mode": "mode.duel.classic", "arena": -1, "a": a, "b": b, "seed": 1000 + sd, "swap": sd % 2 == 1})
+					jobs.append({"scenario": "scenario.duel.two_planets", "mode": "mode.duel.classic", "arena": -1, "a": b, "b": a, "seed": 1000 + sd, "swap": sd % 2 == 1})
 	else:
 		var i := 0
 		for cfg in MODE_CONFIGS:

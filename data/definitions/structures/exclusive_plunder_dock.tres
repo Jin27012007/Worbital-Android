@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="StructureDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/domain/content/structure_definition.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+definition_id = &"structure.exclusive.plunder_dock"
+name_key = &"content.structure.plunder_dock.name"
+description_key = &"content.structure.plunder_dock.desc"
+category = &"economic"
+metal_cost = 45
+crystal_cost = 4
+max_per_planet = 1
+exclusive_archetype_id = &"faction.archetype.corsair"
+ability_kind = &"ability.metal_release"
+ability_value = 24
+ability_cooldown_rounds = 3
+build_rounds = 1
+integrity = 55

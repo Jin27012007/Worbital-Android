@@ -1054,7 +1054,7 @@ func _refresh_fleet(me: PlanetState) -> void:
 		var code := session.launch_block_reason(me.entity_id, shid, target)
 		if code == &"":
 			code = _probe(GameCommand.LAUNCH_SHIP, {"planet_id": String(me.entity_id), "ship_definition_id": String(shid), "target_body_id": String(target)})
-		var detail := "%s · ETA %d rodada(s) · %s" % [_cost_text(EconomyRules.ship_costs(sdef)), session.ship_eta(me.entity_id, shid, target), Loc.t(sdef.description_key)]
+		var detail := "%s · ETA %d rodada(s) · %s" % [_cost_text(EconomyRules.ship_costs(sdef, session.catalog, session.state, me)), session.ship_eta(me.entity_id, shid, target), Loc.t(sdef.description_key)]
 		if code == &"ERR_REQUIREMENT_NOT_MET":
 			btn.disabled = true
 			var need := sdef.required_structure_id if not me.has_structure(sdef.required_structure_id) else sdef.required_technology_id
@@ -1309,6 +1309,10 @@ func _log_event(e: DomainEvent) -> void:
 			_append_log("Estrutura reciclada: %s (+%d Metal)" % [Loc.def_name(cat, StringName(e.payload["definition_id"])), int(e.payload["metal_refund"])])
 		&"structure.ability_used":
 			_append_log("[color=#c9f]Habilidade exclusiva usada[/color]")
+		&"economy.metal_released":
+			_append_log("Doca de pilhagem: +%d Metal" % int(e.payload["amount"]))
+		&"planet.shield_burst":
+			_append_log("[color=#6ff]Ressonador cristalino: +%d de escudo[/color]" % int(e.payload["amount"]))
 		&"economy.energy_released":
 			_append_log("Banco de Capacitores: +%d Energia" % int(e.payload["amount"]))
 		&"dynamic_event.announced":
