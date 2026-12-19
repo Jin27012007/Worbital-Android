@@ -29,14 +29,13 @@ func _ready() -> void:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 14)
 	root.add_child(body)
-	var list_scroll := ScrollContainer.new()
+	var list_scroll := TouchScroll.new()
 	list_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list_scroll.size_flags_stretch_ratio = 1.6
-	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(list_scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list_scroll.add_child(list)
+	list_scroll.set_content(list)
 	for mid in cdef.mission_ids:
 		var m := catalog.mission(StringName(mid))
 		var done: Dictionary = cs.completed.get(String(mid), {})

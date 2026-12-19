@@ -43,6 +43,7 @@ var _selected_slot: int = -1
 
 
 func _ready() -> void:
+	Sfx.music("ambient")
 	session = AppState.session
 	if session == null:
 		session = MatchSession.new_match(AppState.catalog, AppState.DEFAULT_SCENARIO, 1)
@@ -145,6 +146,8 @@ func _enter_next_mode() -> void:
 		_ai_delay = 0.2
 		_think_time = 0.0
 	else:
+		if mode != Mode.INPUT:
+			Sfx.play("turn_start", -6.0, 1.0, 0.0)
 		mode = Mode.INPUT
 		if _hotseat and session.state.active_participant().entity_id != _human_id:
 			_switch_human(session.state.active_participant())
@@ -166,6 +169,7 @@ func _process(delta: float) -> void:
 			_match_ms_frac -= float(whole)
 			session.advance_clock(whole)
 		hud.set_clock(session.state.clock_remaining_ms(), session.state.is_solar_fury(), int(_clock * 2.0) % 2 == 0)
+		Sfx.music("fury" if session.state.is_solar_fury() else "ambient")
 	if _surrender_armed_until > 0.0 and _clock > _surrender_armed_until:
 		_surrender_armed_until = -1.0
 		hud.surrender_btn.text = "Render-se"
@@ -302,6 +306,7 @@ func _after_result(res: CommandResult) -> void:
 	_playback = res.playback
 	for id in _playback.projectile_weapons:
 		view.playback_weapons[id] = _playback.projectile_weapons[id]
+	_play_fire_sounds(res.events)
 	view.begin_playback(_playback.impacts)
 	_pb_time = 0.0
 	_pb_impacts_shown = 0
@@ -334,6 +339,8 @@ func _advance_playback(delta: float) -> void:
 
 
 func _show_impact(imp: Dictionary) -> void:
+	var pid := StringName(imp.get("projectile_id", ""))
+	Sfx.play_impact(String(imp.get("kind", "impact")), String(view.playback_weapons.get(pid, &"")), int(imp.get("damage", 0)))
 	if String(imp.get("kind", "")) == "collision":
 		_result_wait = 4.6
 	view.add_flash(imp["position"], int(imp["damage"]), String(imp.get("kind", "impact")), StringName(imp.get("body_id", "")), StringName(imp.get("projectile_id", "")))
@@ -406,9 +413,12 @@ func _on_sector_selected(index: int) -> void:
 
 
 func _set_aiming(on: bool) -> void:
+	var was := _aiming
 	_aiming = on and mode == Mode.INPUT and not _weapon_id.is_empty()
+	if _aiming != was:
+		Sfx.play("aim_on" if _aiming else "aim_off", -5.0)
 	view.aim_enabled = _aiming
-	hud.aim_mode = _aiming
+	hud.set_aim_mode(_aiming)
 
 
 func _toggle_aim() -> void:
@@ -822,17 +832,19 @@ func _refresh_build(me: PlanetState) -> void:
 			if st.definition_id == sid and not st.is_destroyed():
 				built += 1
 		var title := Loc.def_name(cat, sid) + (" (x%d)" % built if built > 0 else "")
-		var detail := "%s%s · %s" % [_cost_text(session.build_costs(me.entity_id, sid)),
-			" · obra %d rodada(s)" % sdef.build_rounds if sdef.build_rounds > 0 else "", Loc.t(sdef.description_key)]
+		var cost := _cost_text(session.build_costs(me.entity_id, sid))
+		var detail := "%s%s\nOcupa o setor livre seguinte do planeta." % [Loc.t(sdef.description_key),
+			"\nObra: %d rodada(s)." % sdef.build_rounds if sdef.build_rounds > 0 else ""]
+		var reason := ""
 		if code == &"ERR_REQUIREMENT_NOT_MET":
-			detail = _requirement_text(sdef)
-			hud.build_buttons[sid].disabled = true
-			hud.build_buttons[sid].text = "%s\n%s" % [title, detail]
+			reason = _requirement_text(sdef)
 		elif code == &"ERR_LIMIT_REACHED" and slot < 0:
-			hud.build_buttons[sid].disabled = true
-			hud.build_buttons[sid].text = "%s\nsem slot livre (recicle na aba Planeta)" % title
-		else:
-			_set_btn(hud.build_buttons[sid], title, detail, code)
+			reason = "sem setor livre (recicle na aba Planeta)"
+		elif code != &"" and code != &"ERR_WRONG_PHASE":
+			reason = Loc.t(code)
+		elif code == &"ERR_WRONG_PHASE":
+			reason = "espere o seu turno"
+		(hud.build_buttons[sid] as ActionCard).set_info(title, cost, detail, reason)
 
 
 func _requirement_text(sdef: StructureDefinition) -> String:
@@ -862,20 +874,21 @@ func _refresh_research(me: PlanetState) -> void:
 	for tid in hud.research_buttons:
 		var tech := cat.technology(tid)
 		var btn: Button = hud.research_buttons[tid]
-		var title := "%s (nível %d)" % [Loc.def_name(cat, tid), tech.tier]
+		var card := btn as ActionCard
+		var title := "%s · nível %d" % [Loc.def_name(cat, tid), tech.tier]
 		var cost := EconomyRules.research_data_cost(cat, s, me, tech)
+		var desc := Loc.t(tech.description_key)
 		if me.research.has_completed(tid):
-			btn.disabled = true
-			btn.text = title + "\nconcluída"
+			card.set_info(title, "concluída", desc, "", true)
 			continue
 		if me.research.active_technology_id == tid:
-			btn.disabled = true
-			btn.text = "%s\n%s %d/%d Dados" % [title, "pausada" if me.research.paused else "em andamento", me.research.progress, cost]
+			card.set_info(title, "%s %d/%d Dados" % ["pausada" if me.research.paused else "em andamento", me.research.progress, cost], desc, "", true)
 			continue
+		var summary := "%d Dados · início %s" % [cost, _cost_text(EconomyRules.research_start_costs(tech))]
 		if me.research.shelved.has(String(tid)):
-			title += " · guardada %d/%d" % [int(me.research.shelved[String(tid)]), cost]
+			summary = "guardada %d/%d Dados" % [int(me.research.shelved[String(tid)]), cost]
 		var code := _probe(GameCommand.RESEARCH, {"planet_id": String(me.entity_id), "technology_id": String(tid)})
-		var detail := "%s · %d Dados · início %s" % [Loc.t(tech.description_key), cost, _cost_text(EconomyRules.research_start_costs(tech))]
+		var reason := ""
 		if code == &"ERR_REQUIREMENT_NOT_MET":
 			var req: PackedStringArray = []
 			if not me.has_structure(tech.required_structure_id):
@@ -883,10 +896,12 @@ func _refresh_research(me: PlanetState) -> void:
 			for pre in tech.prerequisites:
 				if not me.research.has_completed(StringName(pre)):
 					req.append(Loc.def_name(cat, StringName(pre)))
-			btn.disabled = true
-			btn.text = "%s\nexige: %s" % [title, ", ".join(req)]
-		else:
-			_set_btn(btn, title, detail, code)
+			reason = "exige: " + ", ".join(req)
+		elif code == &"ERR_WRONG_PHASE":
+			reason = "espere o seu turno"
+		elif code != &"":
+			reason = Loc.t(code)
+		card.set_info(title, summary, desc + "\nOs Dados são gastos rodada a rodada; pausar guarda o progresso.", reason)
 
 
 func _refresh_planet_tab(me: PlanetState, enemy: PlanetState) -> void:
@@ -1045,22 +1060,26 @@ func _refresh_fleet(me: PlanetState) -> void:
 	var target := hud.selected_target()
 	for shid in hud.launch_buttons:
 		var sdef := cat.ship(shid)
-		var btn: Button = hud.launch_buttons[shid]
-		var title := "Lançar %s" % Loc.t(sdef.name_key)
+		var card := hud.launch_buttons[shid] as ActionCard
+		var title := Loc.t(sdef.name_key)
+		var desc := Loc.t(sdef.description_key)
 		if mode != Mode.INPUT:
-			btn.disabled = true
-			btn.text = "%s\n%s" % [title, Loc.t(sdef.description_key)]
+			card.set_info(title, "", desc, "espere o seu turno")
 			continue
 		var code := session.launch_block_reason(me.entity_id, shid, target)
 		if code == &"":
 			code = _probe(GameCommand.LAUNCH_SHIP, {"planet_id": String(me.entity_id), "ship_definition_id": String(shid), "target_body_id": String(target)})
-		var detail := "%s · ETA %d rodada(s) · %s" % [_cost_text(EconomyRules.ship_costs(sdef, session.catalog, session.state, me)), session.ship_eta(me.entity_id, shid, target), Loc.t(sdef.description_key)]
+		var summary := "%s · %d rodada(s)" % [_cost_text(EconomyRules.ship_costs(sdef, session.catalog, session.state, me)), session.ship_eta(me.entity_id, shid, target)]
+		var detail := "%s\nDestino: %s (escolha acima)." % [desc, _body_name(target) if not String(target).is_empty() else "nenhum"]
+		var reason := ""
 		if code == &"ERR_REQUIREMENT_NOT_MET":
-			btn.disabled = true
 			var need := sdef.required_structure_id if not me.has_structure(sdef.required_structure_id) else sdef.required_technology_id
-			btn.text = "%s\nexige %s" % [title, Loc.def_name(cat, need)]
-		else:
-			_set_btn(btn, title, detail, code)
+			reason = "exige " + Loc.def_name(cat, need)
+		elif code == &"ERR_WRONG_PHASE":
+			reason = "espere o seu turno"
+		elif code != &"":
+			reason = Loc.t(code)
+		card.set_info(title, summary, detail, reason)
 	var tl: PackedStringArray = []
 	for ship in s.ships:
 		var mine := ship.owner_participant_id == _human_id
@@ -1281,7 +1300,45 @@ func _command_label(type: StringName, payload: Dictionary) -> String:
 	return String(type)
 
 
+## Sons dos eventos do domínio (os do disparo tocam na reprodução, junto com o visual).
+const EVENT_SOUNDS: Dictionary = {
+	&"construction.started": ["build_start", -6.0], &"construction.completed": ["build_done", -6.0],
+	&"research.completed": ["research_done", -5.0], &"research.started": ["ui_confirm", -8.0],
+	&"construction.recycled": ["coins", -6.0], &"economy.metal_released": ["coins", -6.0],
+	&"economy.energy_released": ["energy_up", -6.0], &"planet.shield_burst": ["shield_up", -6.0],
+	&"planet.core_repaired": ["shield_up", -6.0], &"structure.repaired": ["build_done", -8.0],
+	&"fleet.launched": ["ship_launch", -5.0], &"fleet.ship_destroyed": ["hit_medium", -6.0],
+	&"dynamic_event.announced": ["alert", -6.0], &"dynamic_event.started": ["alert", -4.0],
+	&"star.solar_fury_started": ["solar_fury", -1.0], &"incursion.rift_opened": ["rift_open", -3.0],
+	&"diplomacy.proposed": ["alert", -8.0], &"diplomacy.alliance_formed": ["research_done", -6.0],
+	&"diplomacy.truce_accepted": ["build_done", -6.0], &"diplomacy.war_declared": ["ui_error", -4.0],
+	&"objective.completed": ["research_done", -5.0], &"body.claimed": ["build_done", -7.0],
+}
+
+
+func _event_sound(e: DomainEvent) -> void:
+	var snd: Array = EVENT_SOUNDS.get(e.event_type, [])
+	if not snd.is_empty():
+		Sfx.play(String(snd[0]), float(snd[1]))
+
+
+## Disparo: o som da arma (com salva) no início da reprodução.
+func _play_fire_sounds(events: Array) -> void:
+	var by_weapon: Dictionary = {}
+	for e in events:
+		if (e as DomainEvent).event_type == &"projectile.spawned":
+			var wid := String((e as DomainEvent).payload.get("weapon_definition_id", ""))
+			by_weapon[wid] = int(by_weapon.get(wid, 0)) + 1
+	var i := 0
+	for wid in by_weapon:
+		Sfx.play_later(Sfx.fire_sound(wid), 0.12 * float(i), -2.0)
+		for k in range(1, mini(int(by_weapon[wid]), 4)):
+			Sfx.play_later(Sfx.fire_sound(wid), 0.12 * float(i) + 0.07 * float(k), -7.0, 1.0 + 0.05 * float(k))
+		i += 1
+
+
 func _log_event(e: DomainEvent) -> void:
+	_event_sound(e)
 	var cat := session.catalog
 	match e.event_type:
 		&"projectile.impact_resolved":
@@ -1469,6 +1526,8 @@ func _show_result() -> void:
 		return
 	_result_shown = true
 	var r := session.state.result
+	Sfx.music("")
+	Sfx.play("victory" if (r.is_winner(_human_id) or _hotseat) and r.outcome != MatchResult.OUTCOME_DRAW else "defeat", -2.0, 1.0, 0.0)
 	var text := ""
 	if r.outcome == MatchResult.OUTCOME_DRAW:
 		text = "EMPATE"

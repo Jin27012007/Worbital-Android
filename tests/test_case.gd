@@ -5,6 +5,8 @@ extends RefCounted
 var failures: Array[String] = []
 var current_test: String = ""
 var catalog: ContentCatalog
+## Árvore do executor (testes de interface precisam da Viewport raiz).
+var tree: SceneTree
 
 
 func check(cond: bool, msg: String) -> void:

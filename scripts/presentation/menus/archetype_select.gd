@@ -109,14 +109,13 @@ func _ready() -> void:
 	root.add_child(body)
 	# Coluna 1: cartões dos arquétipos.
 	# Com muitos arquétipos os cartões ficam mais baixos e a coluna rola.
-	var cards_scroll := ScrollContainer.new()
-	cards_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	cards_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var cards_scroll := TouchScroll.new()
+	cards_scroll.size_flags_horizontal = Control.SIZE_FILL
 	body.add_child(cards_scroll)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	cards_scroll.add_child(grid)
+	cards_scroll.set_content(grid)
 	var allowed := catalog.archetype_ids() if _mission == null else AppState.get_campaign().allowed_archetypes(catalog, _mission)
 	var card_h := 100.0 if allowed.size() <= 6 else 78.0
 	cards_scroll.custom_minimum_size = Vector2(212 * 2 + 8, 0)
@@ -159,8 +158,7 @@ func _ready() -> void:
 	detail_panel.theme_type_variation = UiTheme.V_CARD
 	detail_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(detail_panel)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var scroll := TouchScroll.new()
 	detail_panel.add_child(scroll)
 	_detail = RichTextLabel.new()
 	_detail.bbcode_enabled = true
@@ -170,19 +168,18 @@ func _ready() -> void:
 	_detail.add_theme_font_size_override("normal_font_size", 16)
 	_detail.add_theme_font_size_override("bold_font_size", 16)
 	_detail.add_theme_constant_override("line_separation", 3)
-	scroll.add_child(_detail)
+	scroll.set_content(_detail)
 
 	# Coluna 3: configuração da partida.
 	var cfg_panel := PanelContainer.new()
 	cfg_panel.theme_type_variation = UiTheme.V_CARD
 	cfg_panel.custom_minimum_size.x = 372
 	body.add_child(cfg_panel)
-	var cfg_scroll := ScrollContainer.new()
-	cfg_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var cfg_scroll := TouchScroll.new()
 	cfg_panel.add_child(cfg_scroll)
 	var cfg := VBoxContainer.new()
 	cfg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cfg_scroll.add_child(cfg)
+	cfg_scroll.set_content(cfg)
 	var cfg_title := UiTheme.title_label("Partida", 22)
 	cfg.add_child(cfg_title)
 	# Nome do governo (lembrado entre partidas), com sugestão sorteada.

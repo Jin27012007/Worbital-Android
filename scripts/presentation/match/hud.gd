@@ -108,7 +108,25 @@ var _toast_time: float = 0.0
 var _repeat_slider: HSlider = null
 var _repeat_step: float = 0.0
 var _repeat_wait: float = 0.0
-const RIGHT_W: int = 378
+const RIGHT_W: int = 392
+## Altura da doca fixa (MIRAR + reparar/passar).
+const DOCK_H: int = 150
+const SHEET_W: int = 340
+const TAB_TITLES: PackedStringArray = ["Ações", "Construir", "Pesquisa", "Planeta", "Frota", "Placar"]
+var dock_panel: PanelContainer
+var page_scroll: TouchScroll
+var drawer_btn: Button
+var drawer_open: bool = true
+## Gaveta recolhida automaticamente pela mira (reabre ao sair dela).
+var _drawer_auto_closed: bool = false
+## Ficha do cartão tocado: título, texto, confirmar e fechar.
+var sheet_panel: PanelContainer
+var sheet_title: Label
+var sheet_body: RichTextLabel
+var sheet_confirm: Button
+var sheet_card: ActionCard = null
+## Qualquer toque no painel (o som de interface usa).
+signal ui_tapped
 const AIM_W: int = 640              # largura do painel de mira (canto inferior esquerdo)
 const LOG_W: int = 400
 var log_panel: PanelContainer
@@ -163,7 +181,19 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	menu_btn.pressed.connect(func(): menu_requested.emit())
 	top.add_child(menu_btn)
 
-	# Painel direito: estado + abas (Ações, Construir, Pesquisa, Planeta)
+	# Painel direito, feito para o polegar: uma gaveta (estado, abas e conteúdo rolável por
+	# toque) e, embaixo, a doca fixa com MIRAR, reparar e passar. A gaveta recolhe para liberar
+	# a vista; ao mirar ela recolhe sozinha.
+	dock_panel = PanelContainer.new()
+	dock_panel.anchor_left = 1.0
+	dock_panel.anchor_right = 1.0
+	dock_panel.anchor_top = 1.0
+	dock_panel.anchor_bottom = 1.0
+	dock_panel.offset_left = -RIGHT_W - 6
+	dock_panel.offset_right = -6
+	dock_panel.offset_top = -DOCK_H - 6
+	dock_panel.offset_bottom = -6
+	add_child(dock_panel)
 	right_panel = PanelContainer.new()
 	right_panel.anchor_left = 1.0
 	right_panel.anchor_right = 1.0
@@ -172,73 +202,84 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	right_panel.offset_left = -RIGHT_W - 6
 	right_panel.offset_right = -6
 	right_panel.offset_top = 58
-	right_panel.offset_bottom = -6
+	right_panel.offset_bottom = -DOCK_H - 12
 	add_child(right_panel)
 	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 6)
 	right_panel.add_child(outer)
 	status_label = RichTextLabel.new()
 	status_label.bbcode_enabled = true
 	status_label.fit_content = true
 	status_label.scroll_active = false
-	status_label.add_theme_font_size_override("normal_font_size", 15)
-	status_label.add_theme_font_size_override("bold_font_size", 15)
-	status_label.add_theme_constant_override("line_separation", 2)
+	status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status_label.add_theme_font_size_override("normal_font_size", 14)
+	status_label.add_theme_font_size_override("bold_font_size", 14)
+	status_label.add_theme_constant_override("line_separation", 1)
 	outer.add_child(status_label)
 	var tabs := GridContainer.new()
 	tabs.columns = 3
 	tabs.add_theme_constant_override("h_separation", 6)
 	tabs.add_theme_constant_override("v_separation", 6)
 	outer.add_child(tabs)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	outer.add_child(scroll)
+	page_scroll = TouchScroll.new()
+	page_scroll.tapped.connect(func(_c): ui_tapped.emit())
+	outer.add_child(page_scroll)
 	var stack := VBoxContainer.new()
-	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(stack)
-	for title in ["Ações", "Construir", "Pesquisa", "Planeta", "Frota", "Placar"]:
-		var tb := UiTheme.styled_button(title, UiTheme.V_TAB, 44)
+	stack.add_theme_constant_override("separation", 6)
+	page_scroll.set_content(stack)
+	for title in TAB_TITLES:
+		var tb := UiTheme.styled_button(title, UiTheme.V_TAB, 50)
 		tb.add_theme_font_size_override("font_size", 16)
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tb.toggle_mode = true
 		var idx := tab_buttons.size()
 		tb.pressed.connect(func(): show_tab(idx))
+		tb.set_meta("sfx", "ui_tab")
 		tabs.add_child(tb)
 		tab_buttons.append(tb)
 		var page := VBoxContainer.new()
 		page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		page.add_theme_constant_override("separation", 6)
 		stack.add_child(page)
 		pages.append(page)
 	actions_box = pages[0]
+	_build_sheet(self)
 
-	# Ações: o que se usa todo turno fica no topo (DISPARAR, reparar, passar); depois munição e arsenal.
-	# Rodapé fixo do painel (sempre visível, em qualquer aba, perto do polegar direito):
-	# DISPARAR em destaque e, abaixo, reparar e passar o turno.
+	# Doca: MIRAR em destaque e, abaixo, reparar e passar o turno.
 	var footer := VBoxContainer.new()
 	footer.add_theme_constant_override("separation", 8)
-	outer.add_child(footer)
-	var sep := HSeparator.new()
-	sep.add_theme_stylebox_override("separator", _line_style())
-	footer.add_child(sep)
-	fire_btn = UiTheme.styled_button("MIRAR", UiTheme.V_PRIMARY, 74)
-	fire_btn.add_theme_font_size_override("font_size", 20)
+	dock_panel.add_child(footer)
+	fire_btn = UiTheme.styled_button("MIRAR", UiTheme.V_PRIMARY, 68)
+	fire_btn.add_theme_font_size_override("font_size", 19)
 	fire_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	fire_btn.pressed.connect(func(): aim_toggle_requested.emit())
+	fire_btn.set_meta("sfx", "")  # mira liga/desliga com som próprio
 	footer.add_child(fire_btn)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	footer.add_child(row)
-	repair_btn = UiTheme.big_button("Reparar núcleo", 56)
+	repair_btn = UiTheme.big_button("Reparar núcleo", 58)
 	repair_btn.add_theme_font_size_override("font_size", 15)
 	repair_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	repair_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	repair_btn.pressed.connect(func(): repair_requested.emit())
 	row.add_child(repair_btn)
-	pass_btn = UiTheme.big_button("Passar turno", 56)
+	pass_btn = UiTheme.big_button("Passar turno", 58)
 	pass_btn.add_theme_font_size_override("font_size", 17)
 	pass_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pass_btn.pressed.connect(func(): pass_requested.emit())
 	row.add_child(pass_btn)
+	# Alça da gaveta: recolhe/abre o painel (fica na borda esquerda dele).
+	drawer_btn = UiTheme.styled_button("»", UiTheme.V_GHOST, 64)
+	drawer_btn.add_theme_font_size_override("font_size", 26)
+	drawer_btn.anchor_left = 1.0
+	drawer_btn.anchor_right = 1.0
+	drawer_btn.offset_top = 64
+	drawer_btn.offset_bottom = 64 + 64
+	drawer_btn.pressed.connect(func(): set_drawer_open(not drawer_open))
+	drawer_btn.set_meta("sfx", "ui_tab")
+	add_child(drawer_btn)
+	_place_drawer_btn()
 	# Minimapa do planeta em pizza: um setor por slot; o setor tocado escolhe a arma do disparo.
 	actions_box.add_child(_section("Setores do planeta"))
 	minimap = PlanetMinimap.new()
@@ -276,12 +317,13 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 		if ids.is_empty():
 			continue
 		pages[1].add_child(_section(Loc.t("category." + String(cat_id))))
+		var grid := _card_grid(pages[1])
 		for sid in ids:
-			var b := UiTheme.list_button(Loc.def_name(catalog, sid), 60)
+			var b := _card(Loc.def_name(catalog, sid), "Construir", UiTheme.ACCENT)
 			var captured := sid
-			b.pressed.connect(func(): build_requested.emit(captured))
+			b.set_meta("confirm", func(): build_requested.emit(captured))
 			build_buttons[sid] = b
-			pages[1].add_child(b)
+			grid.add_child(b)
 
 	# Pesquisa: projeto atual (pausável), depois por ramo e nível
 	research_status_label = _rich(14)
@@ -299,12 +341,13 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 			continue
 		ids.sort_custom(func(a, b): return catalog.technology(a).tier < catalog.technology(b).tier)
 		pages[2].add_child(_section(Loc.t("branch." + String(branch))))
+		var grid := _card_grid(pages[2])
 		for tid in ids:
-			var b := UiTheme.list_button(Loc.def_name(catalog, tid), 60)
+			var b := _card(Loc.def_name(catalog, tid), "Pesquisar", Color(0.7, 0.55, 1.0))
 			var captured := tid
-			b.pressed.connect(func(): research_requested.emit(captured))
+			b.set_meta("confirm", func(): research_requested.emit(captured))
 			research_buttons[tid] = b
-			pages[2].add_child(b)
+			grid.add_child(b)
 
 	# Planeta: doutrina, estruturas instaladas (reciclar) e informação do adversário
 	pages[3].add_child(_section("Ficha planetária"))
@@ -332,12 +375,13 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	pages[4].add_child(target_option)
 	fleet_box = VBoxContainer.new()
 	pages[4].add_child(fleet_box)
+	var fgrid := _card_grid(fleet_box)
 	for shid in catalog.ids_of(ShipDefinition):
-		var b := UiTheme.list_button(Loc.def_name(catalog, shid), 60)
+		var b := _card(Loc.def_name(catalog, shid), "Lançar", Color(0.5, 1.0, 0.6))
 		var captured := shid
-		b.pressed.connect(func(): _emit_launch(captured))
+		b.set_meta("confirm", func(): _emit_launch(captured))
 		launch_buttons[shid] = b
-		fleet_box.add_child(b)
+		fgrid.add_child(b)
 	pages[4].add_child(_section("Em trânsito"))
 	transit_label = _rich(14)
 	pages[4].add_child(transit_label)
@@ -598,14 +642,12 @@ func build(catalog: ContentCatalog, player_archetype_id: StringName) -> void:
 	result_label.theme_type_variation = UiTheme.V_TITLE
 	result_label.add_theme_font_size_override("font_size", 30)
 	rb.add_child(result_label)
-	var rscroll := ScrollContainer.new()
+	var rscroll := TouchScroll.new()
 	rscroll.custom_minimum_size = Vector2(0, 200)
-	rscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	rscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	rb.add_child(rscroll)
 	result_detail = _rich(15)
 	result_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rscroll.add_child(result_detail)
+	rscroll.set_content(result_detail)
 	result_campaign_btn = UiTheme.styled_button("Voltar à campanha", UiTheme.V_PRIMARY, 60)
 	result_campaign_btn.pressed.connect(func(): campaign_requested.emit())
 	result_campaign_btn.visible = false
@@ -682,6 +724,167 @@ func show_tab(idx: int) -> void:
 	for i in pages.size():
 		pages[i].visible = i == idx
 		tab_buttons[i].button_pressed = i == idx
+	current_tab = idx
+	close_sheet()
+	if page_scroll != null:
+		page_scroll.scroll_to(0.0)
+	if not drawer_open:
+		set_drawer_open(true)
+
+
+var current_tab: int = 0
+
+
+# ---------------------------------------------------------------- Cartões e ficha
+
+func _card_grid(parent: Control) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 6)
+	g.add_theme_constant_override("v_separation", 6)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(g)
+	return g
+
+
+func _card(title: String, verb: String, accent: Color) -> ActionCard:
+	var c := ActionCard.new()
+	c.theme_type_variation = UiTheme.V_LIST
+	c.verb = verb
+	c.accent = accent
+	c.set_info(title, "", "", "")
+	c.pressed.connect(func(): open_sheet(c))
+	c.set_meta("sfx", "ui_open")
+	c.changed.connect(func(): if sheet_card == c: _render_sheet())
+	return c
+
+
+func _build_sheet(parent: Control) -> void:
+	sheet_panel = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.09, 0.17, 0.98)
+	sb.border_color = UiTheme.ACCENT
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(16)
+	sb.set_content_margin_all(14)
+	sb.shadow_color = Color(0, 0, 0, 0.45)
+	sb.shadow_size = 16
+	sheet_panel.add_theme_stylebox_override("panel", sb)
+	sheet_panel.visible = false
+	# Ao lado da gaveta, sobre a vista: a lista de cartões continua inteira à vista.
+	sheet_panel.anchor_left = 1.0
+	sheet_panel.anchor_right = 1.0
+	sheet_panel.anchor_top = 1.0
+	sheet_panel.anchor_bottom = 1.0
+	sheet_panel.offset_right = -RIGHT_W - 12
+	sheet_panel.offset_left = -RIGHT_W - 12 - SHEET_W
+	sheet_panel.offset_bottom = -6
+	sheet_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	parent.add_child(sheet_panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	sheet_panel.add_child(v)
+	var head := HBoxContainer.new()
+	v.add_child(head)
+	sheet_title = Label.new()
+	sheet_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sheet_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sheet_title.add_theme_font_size_override("font_size", 18)
+	sheet_title.add_theme_color_override("font_color", UiTheme.ACCENT)
+	head.add_child(sheet_title)
+	var close := UiTheme.styled_button("Fechar", UiTheme.V_GHOST, 48)
+	close.custom_minimum_size.x = 96
+	close.add_theme_font_size_override("font_size", 15)
+	close.pressed.connect(close_sheet)
+	close.set_meta("sfx", "ui_close")
+	head.add_child(close)
+	sheet_body = _rich(14)
+	sheet_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(sheet_body)
+	sheet_confirm = UiTheme.styled_button("Confirmar", UiTheme.V_PRIMARY, 60)
+	sheet_confirm.add_theme_font_size_override("font_size", 18)
+	sheet_confirm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sheet_confirm.pressed.connect(_confirm_sheet)
+	sheet_confirm.set_meta("sfx", "")  # o resultado da ação tem som próprio
+	v.add_child(sheet_confirm)
+
+
+## Abre a ficha do cartão (ou fecha, se for o mesmo cartão já aberto).
+func open_sheet(card: ActionCard) -> void:
+	if sheet_card == card and sheet_panel.visible:
+		close_sheet()
+		return
+	sheet_card = card
+	sheet_panel.visible = true
+	_render_sheet()
+	# O cartão continua à vista acima da ficha.
+	page_scroll.ensure_visible.call_deferred(card)
+
+
+func close_sheet() -> void:
+	if sheet_panel == null:
+		return
+	sheet_panel.visible = false
+	sheet_card = null
+
+
+func _render_sheet() -> void:
+	var c := sheet_card
+	if c == null or not is_instance_valid(c):
+		close_sheet()
+		return
+	sheet_title.text = c.title
+	var lines: PackedStringArray = []
+	if not c.summary.is_empty():
+		lines.append("[b]%s[/b]" % c.summary)
+	if not c.detail.is_empty():
+		lines.append(c.detail)
+	if not c.reason.is_empty() and not c.done:
+		lines.append("[color=#ff9a80]%s[/color]" % c.reason)
+	sheet_body.text = "\n".join(lines)
+	sheet_confirm.visible = not c.done
+	sheet_confirm.disabled = not c.enabled()
+	sheet_confirm.text = c.verb if c.enabled() else "%s · indisponível" % c.verb
+
+
+func _confirm_sheet() -> void:
+	var c := sheet_card
+	if c == null or not c.enabled():
+		return
+	close_sheet()
+	var cb: Variant = c.get_meta("confirm", null)
+	if cb is Callable:
+		(cb as Callable).call()
+
+
+# ---------------------------------------------------------------- Gaveta
+
+func set_drawer_open(open: bool) -> void:
+	drawer_open = open
+	if not open:
+		close_sheet()
+	_drawer_auto_closed = false
+	right_panel.visible = open
+	_place_drawer_btn()
+
+
+## A mira recolhe a gaveta (a vista fica livre) e a devolve ao sair, se foi ela quem recolheu.
+func set_aim_mode(on: bool) -> void:
+	aim_mode = on
+	if on and drawer_open:
+		set_drawer_open(false)
+		_drawer_auto_closed = true
+	elif not on and _drawer_auto_closed:
+		set_drawer_open(true)
+
+
+func _place_drawer_btn() -> void:
+	if drawer_btn == null:
+		return
+	drawer_btn.text = "»" if drawer_open else "«"
+	var right := -RIGHT_W - 12 if drawer_open else -6
+	drawer_btn.offset_right = right
+	drawer_btn.offset_left = right - 58
 
 
 func _rich(size: int) -> RichTextLabel:
@@ -781,13 +984,15 @@ func set_aim(angle_rad: float, power: float) -> void:
 func blocks_point(p: Vector2) -> bool:
 	if handoff_panel.visible:
 		return true
-	for c in [top_panel, right_panel, bottom_panel, result_panel, skip_btn, speed_btn, proposal_panel]:
+	for c in [top_panel, right_panel, dock_panel, drawer_btn, sheet_panel, bottom_panel, result_panel, skip_btn, speed_btn, proposal_panel]:
 		if (c as Control).visible and (c as Control).get_global_rect().has_point(p):
 			return true
 	return false
 
 
 func toast(text: String) -> void:
+	if text.begins_with("Ação recusada"):
+		Sfx.play("ui_error", -4.0)
 	toast_label.text = text
 	_toast_time = 2.5
 

@@ -1085,6 +1085,41 @@ Quatro especializações somam-se às seis documentadas (10 no total; todas marc
 - Testes: `tests/unit/test_new_archetypes.gd` (registro e partida válida, os quatro modificadores, as três habilidades e a recarga).
 - Balanceamento (`tests/tools/balance.gd`, conjunto `new`: cada novo × os seis originais, nas duas ordens, 2 sementes; 96 partidas, IA padrão): Corsária 58%, Sitiante 58%, Gravitacional 54%, Cristalina 50%; nenhum confronto acima de 3/4; média de 23,6 rodadas, todas por destruição do núcleo.
 
+### 10.20 Painel lateral pensado para toque e sonoplastia
+
+**Causa do problema no toque.** No `ScrollContainer` do Godot 4.5, cada `Button` usa `MOUSE_FILTER_STOP`: o dedo que pousa num botão nunca arrasta a lista, e o evento para ali. Como quase toda a aba era feita de botões, a lista não rolava no celular. As dicas (tooltips) com custo e requisitos também não aparecem por toque.
+
+**`TouchScroll`** (`scripts/presentation/common/touch_scroll.gd`) substitui o `ScrollContainer` no painel lateral, no resultado da partida, na escolha de arquétipo e na campanha:
+- O próprio contêiner recebe todos os eventos. Os descendentes ficam com `MOUSE_FILTER_IGNORE`; campos de texto, sliders e barras de rolagem continuam com a sua entrada.
+- O arrasto começa depois de 12 px e tem inércia. Um toque sem arrasto procura o botão mais interno sob o dedo e aciona-o (OptionButton abre o menu; toggles invertem).
+- O Godot entrega o mesmo gesto duas vezes (toque real e mouse emulado). A primeira fonte a pressionar ganha, então cada toque dispara uma vez.
+- O minimapa do planeta aceita toques através de `touch_tap()`.
+
+**Painel de ações.**
+- Construções, pesquisas e lançamentos viraram cartões grandes (`ActionCard`) em duas colunas. Cada cartão mostra o custo ou, quando não dá para usar, o motivo (requisito, setor ocupado, "espere o seu turno"). Abas de 50 px de altura em grade 3×2.
+- Tocar num cartão abre uma ficha de detalhes ao lado do painel, com descrição completa e um botão de confirmar. Assim o toque nunca constrói por engano e a informação das tooltips fica legível.
+- O painel recolhe com o botão "»/«" e recolhe sozinho no modo de mira. MIRAR, Reparar e Passar turno ficam numa doca fixa no canto inferior.
+
+**Sonoplastia.** `tools/gen_audio.py` sintetiza (numpy) 47 sons em `assets/audio/` (22 050 Hz mono, importados em QOA):
+- interface;
+- disparos por classe de arma;
+- impactos por tipo e tamanho;
+- eventos (obra, pesquisa, fúria solar, colapso, colisão, fenda, vitória e derrota);
+- duas músicas em laço (ambiente e fúria).
+
+Para gerar de novo: `python3 tools/gen_audio.py`.
+
+O autoload `Sfx` (`scripts/app/sfx.gd`) faz o seguinte:
+- mantém um pool de 14 vozes;
+- dá a cada botão um clique automático, que pode ser trocado pela meta `sfx`;
+- faz crossfade das músicas;
+- guarda o modo de som (tudo, só efeitos, mudo) em `user://settings.cfg`, alternado pelo botão "Som" do menu principal.
+
+**Testes.**
+- `test_touch_scroll.gd` envia eventos reais de toque e arrasto pela viewport.
+- `test_audio.gd` confere que todo som referenciado existe e carrega.
+- O executor de testes agora roda no primeiro quadro, com a árvore pronta.
+
 ## 11. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).

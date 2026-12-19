@@ -156,6 +156,9 @@ func sector_at(p: Vector2) -> int:
 
 
 func _gui_input(event: InputEvent) -> void:
+	# Toque e mouse chegam em dobro (um emulado a partir do outro): só o evento real conta.
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
 	var pos := Vector2.INF
 	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
 		pos = (event as InputEventScreenTouch).position
@@ -163,7 +166,14 @@ func _gui_input(event: InputEvent) -> void:
 		pos = (event as InputEventMouseButton).position
 	if pos == Vector2.INF:
 		return
-	var i := sector_at(pos)
-	if i >= 0:
+	if touch_tap(pos):
 		accept_event()
-		sector_selected.emit(i)
+
+
+## Toque num ponto (coordenadas locais): seleciona o setor sob ele. Usado também pelo TouchScroll.
+func touch_tap(pos: Vector2) -> bool:
+	var i := sector_at(pos)
+	if i < 0:
+		return false
+	sector_selected.emit(i)
+	return true

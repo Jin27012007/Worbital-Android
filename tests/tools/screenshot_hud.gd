@@ -52,17 +52,23 @@ func _process(_delta: float) -> bool:
 func _prepare(hud: Node, step: int) -> void:
 	if step < TABS.size():
 		hud.call("show_tab", step)
+		# Construir e Pesquisa: com a ficha do primeiro cartão aberta.
+		if step == 1 or step == 2:
+			var cards: Dictionary = hud.get("build_buttons" if step == 1 else "research_buttons")
+			hud.call("open_sheet", cards.values()[0 if step == 1 else 1])
 	elif step == TABS.size():
 		(hud.get("proposal_label") as Label).text = "Umbra propõe uma aliança: vocês param de se atacar e, se só restarem aliados, vencem juntos. Responder não gasta seu turno."
 		(hud.get("proposal_panel") as Control).visible = true
 		hud.call("show_tab", 0)
 	elif step == TABS.size() + 1:
 		(hud.get("proposal_panel") as Control).visible = false
+		hud.call("set_drawer_open", false)
 		(hud.get("skip_btn") as Control).visible = true
 		(hud.get("speed_btn") as Control).visible = true
 		(hud.get("thinking_label") as Label).text = "Umbra está mirando…"
 		(hud.get("thinking_label") as Control).visible = true
 	elif step == TABS.size() + 2:
+		hud.call("set_drawer_open", true)
 		(hud.get("skip_btn") as Control).visible = false
 		(hud.get("speed_btn") as Control).visible = false
 		(hud.get("thinking_label") as Control).visible = false

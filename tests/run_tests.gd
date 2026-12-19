@@ -22,11 +22,24 @@ const SUITES: Array[String] = [
 	"res://tests/unit/test_incursion.gd",
 	"res://tests/unit/test_rogue_bodies.gd",
 	"res://tests/unit/test_new_archetypes.gd",
+	"res://tests/unit/test_touch_scroll.gd",
+	"res://tests/unit/test_audio.gd",
 	"res://tests/unit/test_black_hole.gd",
 ]
 
 
-func _init() -> void:
+var _ran: bool = false
+
+
+## Roda no primeiro quadro: a Viewport raiz já está na árvore (testes de interface e toque).
+func _process(_delta: float) -> bool:
+	if not _ran:
+		_ran = true
+		_run_all()
+	return false
+
+
+func _run_all() -> void:
 	var catalog := ContentCatalog.new()
 	var cres := catalog.load_manifest("res://data/catalogs/content_manifest.tres")
 	var total := 0
@@ -44,6 +57,7 @@ func _init() -> void:
 			continue
 		var suite: TestCase = load(path).new()
 		suite.catalog = catalog
+		suite.tree = self
 		var methods := []
 		for m in suite.get_method_list():
 			if String(m["name"]).begins_with("test_"):

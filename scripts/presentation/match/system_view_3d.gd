@@ -2773,6 +2773,7 @@ func _collision_flash(pos: Vector2, other_id: StringName, invader_id: StringName
 ## achatamento na direção `axis`), e então o núcleo detona: clarão, onda de choque em anel e
 ## casca esférica, bola de fogo, blocos grandes da crosta e uma chuva de destroços.
 func start_planet_blast(pid: StringName, build: float = BLAST_BUILD, axis: Vector3 = Vector3.ZERO) -> void:
+	Sfx.play_later("planet_destroyed", maxf(build - 0.4, 0.0), 0.0)
 	if not _planet_nodes.has(pid):
 		return
 	for b in _blasts:

@@ -26,6 +26,7 @@ var _status: Label
 
 
 func _ready() -> void:
+	Sfx.music("ambient")
 	theme = UiTheme.build()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(UiTheme.backdrop(3.0))
@@ -74,6 +75,12 @@ func _ready() -> void:
 		cont_btn.text = "Nenhuma partida salva"
 	cont_btn.pressed.connect(_on_continue)
 	saved.add_child(cont_btn)
+	# Som: tudo / só efeitos / mudo (lembrado entre sessões).
+	var snd := UiTheme.big_button(Sfx.mode_name(), 56)
+	snd.add_theme_font_size_override("font_size", 17)
+	snd.theme_type_variation = UiTheme.V_GHOST
+	snd.pressed.connect(func(): Sfx.cycle_mode(); snd.text = Sfx.mode_name())
+	saved.add_child(snd)
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_status.text = AppState.last_message
