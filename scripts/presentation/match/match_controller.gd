@@ -716,11 +716,9 @@ func _refresh_minimap(me: PlanetState) -> void:
 	for i in me.build_slots:
 		var st := _structure_at_slot(me, i)
 		if st == null:
-			sectors.append({"short": "+", "kind": "empty"})
+			sectors.append({"kind": "empty"})
 			continue
 		var sdef := cat.structure(st.definition_id)
-		var name := Loc.def_name(cat, st.definition_id)
-		var short := name.split(" ")[0].left(7)
 		var kind := "ok"
 		match st.condition():
 			StructureState.CONDITION_BUILDING: kind = "building"
@@ -728,7 +726,7 @@ func _refresh_minimap(me: PlanetState) -> void:
 			StructureState.CONDITION_CRITICAL: kind = "critical"
 			StructureState.CONDITION_DESTROYED: kind = "destroyed"
 		var w := _weapon_at_slot(me, i)
-		sectors.append({"short": "×" if kind == "destroyed" else short, "kind": kind,
+		sectors.append({"kind": kind,
 			"color": hud.minimap.CATEGORY_COLORS.get(sdef.category, Color(0.6, 0.65, 0.75)),
 			"weapon": w != null, "ready": w != null and s.round_number >= w.ready_round})
 	hud.minimap.sectors = sectors

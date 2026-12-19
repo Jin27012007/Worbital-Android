@@ -58,6 +58,9 @@ const WEAPON_COLORS: Dictionary = {
 ## Projéteis maiores para armas pesadas; enxame menor.
 const WEAPON_SIZES: Dictionary = {&"weapon.heavy_cannon": 0.07, &"weapon.core_piercer": 0.075,
 	&"weapon.gravity_torpedo": 0.09, &"weapon.plasma_cannon": 0.08, &"weapon.micro_missile_swarm": 0.035}
+## Estruturas na superfície: latitude dos slots e tamanho do modelo (fração do raio do planeta).
+const STRUCT_LAT_DEG := 38.0
+const STRUCT_SCALE := 0.38
 const CATEGORY_COLORS: Dictionary = {
 	&"economic": Color(1.0, 0.82, 0.35),
 	&"research": Color(0.7, 0.55, 1.0),
@@ -637,52 +640,18 @@ func _sync_structures() -> void:
 		for c in holder.get_children():
 			c.queue_free()
 		var r := p.radius_uw * PLANET_VIS_SCALE * S
+		# Um modelo 3D por arma e por função (StructureModels), na latitude 38° do slot: aparece na
+		# vista ¾ e dentro do setor correspondente do minimapa (que olha o planeta de cima).
+		var lat := deg_to_rad(STRUCT_LAT_DEG)
 		for st in p.structures:
 			var def := session.catalog.structure(st.definition_id)
 			var lon := TAU * float(st.slot_index) / float(maxi(p.build_slots, 1))
-			var lat := deg_to_rad(35.0 if st.slot_index % 2 == 0 else 10.0)
 			var n := Vector3(cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon))
-			var mi := MeshInstance3D.new()
-			var col: Color = CATEGORY_COLORS.get(def.category, Color.WHITE)
-			var cond := st.condition()
-			if cond == StructureState.CONDITION_DESTROYED:
-				var rubble := BoxMesh.new()
-				rubble.size = Vector3(0.07, 0.02, 0.06)
-				mi.mesh = rubble
-				col = Color(0.25, 0.22, 0.2)
-			elif def.is_weapon():
-				var cyl := CylinderMesh.new()
-				cyl.top_radius = 0.018
-				cyl.bottom_radius = 0.03
-				cyl.height = 0.12
-				mi.mesh = cyl
-			elif def.is_interceptor():
-				var sph := SphereMesh.new()
-				sph.radius = 0.035
-				sph.height = 0.07
-				mi.mesh = sph
-			else:
-				var box := BoxMesh.new()
-				box.size = Vector3(0.06, 0.05, 0.06)
-				mi.mesh = box
-			var m := StandardMaterial3D.new()
-			match cond:
-				StructureState.CONDITION_BUILDING:
-					col = Color(col.r, col.g, col.b, 0.35)
-					m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				StructureState.CONDITION_DAMAGED:
-					col = col.lerp(Color(1.0, 0.55, 0.2), 0.45)
-				StructureState.CONDITION_CRITICAL:
-					col = col.lerp(Color(1.0, 0.15, 0.1), 0.7)
-			m.albedo_color = col
-			m.emission_enabled = cond != StructureState.CONDITION_DESTROYED
-			m.emission = Color(col.r, col.g, col.b)
-			m.emission_energy_multiplier = 0.6
-			mi.material_override = m
-			holder.add_child(mi)
-			mi.position = n * (r + 0.02)
-			mi.look_at_from_position(mi.position, mi.position + n, Vector3.UP if absf(n.y) < 0.99 else Vector3.FORWARD)
-			mi.rotate_object_local(Vector3.RIGHT, -PI * 0.5)
+			var out_dir := Vector3(sin(lat) * cos(lon), -cos(lat), sin(lat) * sin(lon))  # para o equador
+			var side := out_dir.cross(n)
+			var model := StructureModels.build(st.definition_id, def.category, st.condition())
+			model.transform = Transform3D(Basis(out_dir, n, side).scaled(Vector3.ONE * r * STRUCT_SCALE), n * r * 0.97)
+			holder.add_child(model)
 
 
 ## Crateras: manchas escuras no referencial do planeta (giram com ele).

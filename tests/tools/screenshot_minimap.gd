@@ -41,7 +41,8 @@ func _process(_delta: float) -> bool:
 					{0: &"faction.archetype.belligerent", 1: &"faction.archetype.energetic"}, {"participants": 2, "arena_seed": 915})
 				# Algumas estruturas a mais para o minimapa mostrar categorias diferentes.
 				var me := s.state.home_planet(s.state.participants[0].entity_id)
-				for sid in [&"structure.basic_mine", &"structure.basic_laboratory", &"structure.point_defense"]:
+				for sid in [&"structure.basic_mine", &"structure.basic_laboratory", &"structure.point_defense",
+						&"structure.weapon.missile_silo", &"structure.basic_reactor", &"structure.radar"]:
 					s.install_structure(me, app.catalog.structure(sid), me.free_slot_index())
 				app.session = s
 				app.campaign_session = false
@@ -53,6 +54,16 @@ func _process(_delta: float) -> bool:
 				_t0 = _frames
 				_stage = 2
 		2:
+			if k == 20:
+				# Close do seu planeta na vista ¾: os modelos 3D das estruturas.
+				var v: Node = _c.get("view")
+				var me: PlanetState = (_c.get("session") as MatchSession).state.home_planet((_c.get("session") as MatchSession).state.participants[0].entity_id)
+				var bp: Vector2 = (v.get("_body_pos") as Dictionary)[me.entity_id]
+				v.set("_target", Vector3(bp.x * 0.01, 0, bp.y * 0.01))
+				v.set("_dist", float(v.get("_home_dist")) * 0.11)
+				v.call("_update_camera")
+			if k == 28:
+				_shot("mm_00_estruturas_3d")
 			if k == 30:
 				_shot("mm_01_setores")
 				_c.call("_on_sector_selected", 6)

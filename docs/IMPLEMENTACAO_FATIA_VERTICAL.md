@@ -933,7 +933,7 @@ O golpe final é detectado no `add_flash` do impacto que zera o núcleo: a últi
 - Uma câmera ortográfica num `SubViewport` olha o planeta de cima, no mesmo mundo 3D da vista. Aparecem crateras, impactos, explosões e a seta de mira.
 - A câmera gira junto com o planeta, então os setores ficam parados na tela.
 - O disco é dividido em pizza, um setor por slot. Todos os planetas passaram de 6 para **8 slots**.
-- Cada setor tem uma faixa externa na cor da categoria da estrutura (economia, pesquisa, suporte, defesa, arma), com o nome curto. Um setor livre mostra "+" e uma estrutura destruída, "×". Uma arma pronta ganha um ponto brilhante.
+- Cada setor tem uma faixa externa na cor da categoria da estrutura (economia, pesquisa, suporte, defesa, arma); a estrutura se reconhece pelo modelo 3D (10.12). Um setor livre mostra "+" e uma estrutura destruída, "×". Uma arma pronta ganha um ponto brilhante.
 - O setor `i` cobre o ângulo local `TAU·i/8 ± 22,5°`, o mesmo que o impacto usa para escolher o slot atingido (`PlanetSurface.impact_slot`).
 
 **Setor selecionado.**
@@ -954,6 +954,31 @@ O golpe final é detectado no `add_flash` do impacto que zera o núcleo: a últi
 No **combate livre**, o planeta ganha um slot extra por arma do arsenal completo, então a pizza tem mais setores.
 
 Captura: `tests/tools/screenshot_minimap.gd`. Ela testa o toque duplo injetando os toques; depois deles a partida entra na animação do disparo.
+
+## 10.12 Estruturas em 3D no planeta
+
+![Galeria: as 40 estruturas e, embaixo, os estados obra, avariada, crítica e destruída](img/estruturas_3d.png)
+![No planeta e no minimapa](img/estruturas_planeta.png)
+
+Cada arma e cada função tem um modelo 3D próprio (`scripts/presentation/match/structure_models.gd`), então o minimapa não precisa mais de nomes nos setores.
+- Os modelos são montados com primitivas (cilindros, caixas, domos, anéis e prismas), no mesmo sombreado cartoon dos projéteis, com as partes incandescentes na cor da categoria.
+- **Armas:** torre com um cano (cinético), torre com cano grosso (pesado), três canos (fragmentação), tubo vertical (morteiro), rack de foguetes, silo com dois mísseis, míssil perfurante com aletas, casulo do enxame, berço do torpedo, emissores de laser, lança de partículas com anéis, orbe de plasma, antena parabólica do EMP, perfuratriz sísmica, espigão perfurador de núcleo, anel repulsor e singularidade.
+- **Economia:** torre de mineração com minério, reator, contêineres do depósito e tanques da refinaria.
+- **Pesquisa:** domo do laboratório com antena.
+- **Suporte:** guindaste de reparo, doca, radar, satélite, oficina e as exclusivas: bunker, banco de capacitores, centro logístico, complexo industrial e observatório.
+- **Defesa:** gerador de escudo, defesa de ponto, lançador de iscas, campo de dispersão, lente gravitacional, plataforma orbital, blindagem reativa e bastião.
+
+**Estados.**
+- Em obra: holograma azul brilhante.
+- Avariada: tom alaranjado.
+- Crítica: vermelho e brilho fraco.
+- Destruída: escombros com uma brasa.
+
+**Posição.** Todas ficam na latitude 38°, na longitude do slot (`TAU·slot/N`), apontadas para o equador, com tamanho de 0,38 do raio do planeta. Assim aparecem na vista ¾ e dentro do setor certo do minimapa, que olha de cima.
+
+**Minimapa.** Os setores perderam os textos. A faixa mantém a cor da categoria, um "+" desenhado marca setor livre e um "×", estrutura destruída.
+
+Galeria: `tests/tools/screenshot_structures.gd`.
 
 ## 11. Pendências conhecidas
 

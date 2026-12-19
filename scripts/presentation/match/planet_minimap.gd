@@ -14,11 +14,11 @@ const CATEGORY_COLORS: Dictionary = {
 	&"weapon": Color(1.0, 0.42, 0.36),
 }
 ## Meia altura do enquadramento, em raios do planeta (o anel dos setores fica fora do disco).
-const FRAME_R := 1.5
+const FRAME_R := 1.36
 const RING_IN := 1.04
-const RING_OUT := 1.4
+const RING_OUT := 1.3
 
-## Um por slot: {short, color, kind ("empty", "building", "ok", "damaged", "critical", "destroyed"),
+## Um por slot: {color, kind ("empty", "building", "ok", "damaged", "critical", "destroyed"),
 ## weapon (bool), ready (bool)}.
 var sectors: Array = []
 var selected: int = -1
@@ -142,14 +142,16 @@ func _draw() -> void:
 			var outline := band.duplicate()
 			outline.append(band[0])
 			draw_polyline(outline, Color(1, 1, 1, 0.95), 2.5, true)
-		# Rótulo curto no meio da faixa; arma pronta ganha um ponto brilhante.
+		# Sem texto: a estrutura aparece pelo modelo 3D no próprio planeta. Na faixa, só um sinal
+		# de "livre" (+) ou "destruída" (×).
 		var mid := c + Vector2.from_angle(float(i) * step) * rp * (RING_IN + RING_OUT) * 0.5
-		var txt := String(s.get("short", ""))
-		var font := get_theme_default_font()
-		var fs := 12
-		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var tcol := Color(0.05, 0.06, 0.1) if kind != "empty" and kind != "destroyed" else Color(0.85, 0.9, 1.0, 0.8)
-		draw_string(font, mid + Vector2(-tw * 0.5, fs * 0.36), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tcol)
+		var mk := rp * 0.07
+		if kind == "empty":
+			draw_line(mid - Vector2(mk, 0), mid + Vector2(mk, 0), Color(0.85, 0.9, 1.0, 0.75), 2.0, true)
+			draw_line(mid - Vector2(0, mk), mid + Vector2(0, mk), Color(0.85, 0.9, 1.0, 0.75), 2.0, true)
+		elif kind == "destroyed":
+			draw_line(mid - Vector2(mk, mk), mid + Vector2(mk, mk), Color(0.9, 0.9, 0.9, 0.8), 2.0, true)
+			draw_line(mid - Vector2(mk, -mk), mid + Vector2(mk, -mk), Color(0.9, 0.9, 0.9, 0.8), 2.0, true)
 		if bool(s.get("weapon", false)) and bool(s.get("ready", false)):
 			draw_circle(c + Vector2.from_angle(float(i) * step) * rp * (RING_OUT + 0.0), 4.0, Color(1, 1, 0.8))
 	# Linhas da pizza por cima do planeta.
