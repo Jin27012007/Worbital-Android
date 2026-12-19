@@ -64,6 +64,16 @@ var _mat: ShaderMaterial
 var _sig := ""
 var last_removed: PackedVector3Array = PackedVector3Array()  # pontos removidos na última reconstrução
 var last_removed_layers: PackedByteArray = PackedByteArray()
+## Blocos da malha (CH por eixo): uma cratera só refaz os blocos que toca.
+const CH := 4
+## Profundidade das crateras (antes variava com o núcleo, o que obrigava a refazer tudo).
+const WOUND := 1.45
+var _chunk_pos: Array[PackedVector3Array] = []
+var _chunk_nrm: Array[PackedVector3Array] = []
+var _dirty: Array = []
+var _last_crater: Dictionary = {}
+var _fissure_depth := INF
+var _shattered := false
 
 
 func setup(p_radius: float, pdef: PlanetDefinition, p_seed: int) -> void:
@@ -82,14 +92,18 @@ func setup(p_radius: float, pdef: PlanetDefinition, p_seed: int) -> void:
 	noise.seed = p_seed
 	noise.frequency = 1.4
 	_base.resize(_side * _side * _side)
+	# O relevo só importa perto da superfície: no miolo e fora dela o sinal não muda, então o
+	# ruído (caro) é calculado apenas na casca onde a superfície pode passar.
+	var surf := float(N) - 1.2
 	for x in _side:
 		for y in _side:
 			for z in _side:
 				var c := Vector3(x - N, y - N, z - N)
 				var d := c.length()
-				var dir := c / maxf(d, 0.001)
-				var relief := 0.8 * noise.get_noise_3dv(dir)
-				_base[_idx(x, y, z)] = float(N) - 1.2 + relief - d
+				var v := surf - d
+				if absf(v) < 1.6:
+					v += 0.8 * noise.get_noise_3dv(c / maxf(d, 0.001))
+				_base[_idx(x, y, z)] = v
 	_field = _base.duplicate()
 	_rebuild()
 
@@ -281,67 +295,97 @@ func _idx(x: int, y: int, z: int) -> int:
 	return (x * _side + y) * _side + z
 
 
-## Direção da cratera: longitude vem do domínio (ângulo local); a latitude é decorativa, estável por índice.
-static func crater_dir(angle: float, index: int) -> Vector3:
-	var lat := deg_to_rad(float((index * 37) % 50) - 25.0)
+## Direção da cratera: longitude vem do domínio (ângulo local); a latitude é decorativa e estável
+## (sai do próprio registro da cratera, não da posição na lista, que muda quando a lista gira).
+static func crater_dir(angle: float, key: int) -> Vector3:
+	var lat := deg_to_rad(float(posmod(key * 37, 50)) - 25.0)
 	return Vector3(cos(lat) * cos(angle), sin(lat), cos(lat) * sin(angle))
 
 
-## Reconstrói a malha a partir do dano público. Devolve true se mudou.
+static func _crater_key(c: Dictionary) -> int:
+	return int(round(float(c["angle"]) * 1000.0)) + int(c.get("round", 0)) * 7 + int(c.get("size", 1)) * 13
+
+
+## Aplica o dano público de forma incremental: só as crateras novas são escavadas e só os blocos
+## da malha que elas tocam são refeitos. Devolve true se mudou.
 func apply_damage(craters: Array, core_frac: float, destroyed: bool) -> bool:
 	var sig := "%d|%s|%d|%s" % [craters.size(), str(craters[-1]) if craters.size() > 0 else "", int(core_frac * 20.0), destroyed]
 	if sig == _sig:
 		return false
 	_sig = sig
-	var before := _field
-	_field = _base.duplicate()
-	var wound := 1.0 + 0.9 * (1.0 - clampf(core_frac, 0.0, 1.0))  # crateras mais fundas com o núcleo ferido
-	var scale := float(N) / 12.0
-	var i := 0
-	for c in craters:
-		var dir := crater_dir(float(c["angle"]), i)
-		i += 1
-		var rc := (1.3 + 0.8 * float(c.get("size", 1))) * wound * scale
-		var center := dir * (float(N) - rc * 0.35)
-		_carve_sphere(center, rc)
-	# Núcleo muito ferido: uma fenda profunda a partir da última cratera expõe o manto e o núcleo.
-	if core_frac < 0.4 and not craters.is_empty():
-		var d := crater_dir(float(craters[-1]["angle"]), craters.size() - 1)
-		var depth := lerpf(float(N) * 0.55, float(N) * 0.15, clampf((0.4 - core_frac) / 0.4, 0.0, 1.0))
-		var steps := 8
-		for k in steps + 1:
-			var r := lerpf(float(N), depth, float(k) / float(steps))
-			_carve_sphere(d * r, 2.2 * scale)
-	if destroyed:
-		_shatter()
-	# Pontos que saíram nesta atualização: viram destroços na vista.
+	_mat.set_shader_parameter("heat", 1.0 + 0.6 * (1.0 - clampf(core_frac, 0.0, 1.0)))
 	last_removed = PackedVector3Array()
 	last_removed_layers = PackedByteArray()
-	if before.size() == _field.size():
+	_dirty.clear()
+	# Crateras novas: as que vêm depois da última já escavada (a lista do domínio só cresce no fim
+	# e descarta do começo; uma cratera descartada continua escavada, o que é só visual).
+	var start := 0
+	if not _last_crater.is_empty():
+		for i in range(craters.size() - 1, -1, -1):
+			if _crater_key(craters[i]) == _crater_key(_last_crater) and str(craters[i]) == str(_last_crater):
+				start = i + 1
+				break
+	var scale := float(N) / 12.0
+	for i in range(start, craters.size()):
+		var c: Dictionary = craters[i]
+		var dir := crater_dir(float(c["angle"]), _crater_key(c))
+		var rc := (1.3 + 0.8 * float(c.get("size", 1))) * WOUND * scale
+		_carve_sphere(dir * (float(N) - rc * 0.35), rc)
+	if not craters.is_empty():
+		_last_crater = craters[-1]
+	# Núcleo muito ferido: uma fenda profunda a partir da última cratera expõe o manto e o núcleo.
+	if core_frac < 0.4 and not craters.is_empty():
+		var depth := lerpf(float(N) * 0.55, float(N) * 0.15, clampf((0.4 - core_frac) / 0.4, 0.0, 1.0))
+		if depth < _fissure_depth - 0.5 or start < craters.size():
+			_fissure_depth = minf(_fissure_depth, depth)
+			var d := crater_dir(float(craters[-1]["angle"]), _crater_key(craters[-1]))
+			var steps := 8
+			for k in steps + 1:
+				_carve_sphere(d * lerpf(float(N), depth, float(k) / float(steps)), 2.2 * scale)
+	if destroyed and not _shattered:
+		_shattered = true
+		var before := _field.duplicate()
+		_shatter()
+		# A explosão muda a grade inteira: compara tudo (acontece uma vez).
 		for x in _side:
 			for y in _side:
 				for z in _side:
 					var k := _idx(x, y, z)
 					if before[k] > 0.0 and _field[k] <= 0.0:
-						var c := Vector3(x - N, y - N, z - N)
-						last_removed.append(c * voxel)
-						last_removed_layers.append(_layer_of(c))
-	_mat.set_shader_parameter("heat", 1.0 + 0.6 * (1.0 - clampf(core_frac, 0.0, 1.0)))
-	_rebuild()
+						var cc := Vector3(x - N, y - N, z - N)
+						last_removed.append(cc * voxel)
+						last_removed_layers.append(_layer_of(cc))
+		_dirty.append([Vector3i.ZERO, Vector3i.ONE * (_side - 1)])
+	if _dirty.is_empty():
+		return true
+	_rebuild_dirty()
 	return true
 
 
 ## Cratera: a densidade vira o mínimo entre a atual e a distância à esfera escavada (borda suave).
+## Os pontos que deixam de ter matéria viram destroços na vista.
 func _carve_sphere(center: Vector3, r: float) -> void:
-	var lo := Vector3i(floori(center.x - r - 1.0), floori(center.y - r - 1.0), floori(center.z - r - 1.0))
-	var hi := Vector3i(ceili(center.x + r + 1.0), ceili(center.y + r + 1.0), ceili(center.z + r + 1.0))
-	for x in range(maxi(lo.x, -N), mini(hi.x, N) + 1):
-		for y in range(maxi(lo.y, -N), mini(hi.y, N) + 1):
-			for z in range(maxi(lo.z, -N), mini(hi.z, N) + 1):
-				var k := _idx(x + N, y + N, z + N)
+	var lo := Vector3i(maxi(floori(center.x - r - 1.0), -N), maxi(floori(center.y - r - 1.0), -N), maxi(floori(center.z - r - 1.0), -N))
+	var hi := Vector3i(mini(ceili(center.x + r + 1.0), N), mini(ceili(center.y + r + 1.0), N), mini(ceili(center.z + r + 1.0), N))
+	if lo.x > hi.x or lo.y > hi.y or lo.z > hi.z:
+		return
+	var changed := false
+	for x in range(lo.x, hi.x + 1):
+		for y in range(lo.y, hi.y + 1):
+			var row := _idx(x + N, y + N, 0) + N
+			for z in range(lo.z, hi.z + 1):
+				var k := row + z
 				var f := Vector3(x, y, z).distance_to(center) - r
-				if f < _field[k]:
+				var old := _field[k]
+				if f < old:
 					_field[k] = f
+					changed = true
+					if old > 0.0 and f <= 0.0:
+						var c := Vector3(x, y, z)
+						last_removed.append(c * voxel)
+						last_removed_layers.append(_layer_of(c))
+	if changed:
+		_dirty.append([lo + Vector3i.ONE * N, hi + Vector3i.ONE * N])
 
 
 ## Planeta destruído: o núcleo explode e sobram fragmentos irregulares da crosta e do manto.
@@ -371,77 +415,139 @@ func _layer_of(c: Vector3) -> int:
 	return 3
 
 
-## Marching Cubes sobre o campo: vértices compartilhados por aresta da grade (malha indexada) e
-## normais suaves pela soma das normais das faces vizinhas.
+## Malha completa (montagem inicial): todos os blocos.
 func _rebuild() -> void:
+	_chunk_pos.resize(CH * CH * CH)
+	_chunk_nrm.resize(CH * CH * CH)
+	for ci in CH * CH * CH:
+		_build_chunk(ci)
+	_combine()
+
+
+## Refaz só os blocos cujas células encostam nas regiões alteradas (pontos de grade).
+func _rebuild_dirty() -> void:
+	if _chunk_pos.size() != CH * CH * CH:
+		_rebuild()
+		return
+	var cs := (2 * N) / CH
+	var marked := {}
+	for box in _dirty:
+		var lo: Vector3i = box[0]
+		var hi: Vector3i = box[1]
+		# Uma célula c usa os pontos c..c+1: um ponto p afeta as células p-1 e p.
+		var c0 := Vector3i(clampi((lo.x - 1) / cs, 0, CH - 1), clampi((lo.y - 1) / cs, 0, CH - 1), clampi((lo.z - 1) / cs, 0, CH - 1))
+		var c1 := Vector3i(clampi(hi.x / cs, 0, CH - 1), clampi(hi.y / cs, 0, CH - 1), clampi(hi.z / cs, 0, CH - 1))
+		for x in range(c0.x, c1.x + 1):
+			for y in range(c0.y, c1.y + 1):
+				for z in range(c0.z, c1.z + 1):
+					marked[(x * CH + y) * CH + z] = true
+	for ci in marked:
+		_build_chunk(ci)
+	_combine()
+
+
+## Une os blocos numa malha só (cópia nativa dos vetores, sem índices).
+func _combine() -> void:
 	var verts := PackedVector3Array()
-	var idx := PackedInt32Array()
-	var cache := {}
+	var norms := PackedVector3Array()
+	for ci in _chunk_pos.size():
+		verts.append_array(_chunk_pos[ci])
+		norms.append_array(_chunk_nrm[ci])
+	var am := ArrayMesh.new()
+	if verts.size() > 0:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		arrays[Mesh.ARRAY_NORMAL] = norms
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh = am
+
+
+## Marching Cubes de um bloco de CS³ células. Os vértices saem já repetidos por triângulo; a
+## normal vem do gradiente do campo (suave e igual dos dois lados da divisa entre blocos).
+func _build_chunk(ci: int) -> void:
+	var cs := (2 * N) / CH
+	@warning_ignore("integer_division")
+	var bx := (ci / (CH * CH)) * cs
+	@warning_ignore("integer_division")
+	var by := ((ci / CH) % CH) * cs
+	var bz := (ci % CH) * cs
 	var f := _field
 	var s := _side
 	var s2 := s * s
-	var cell := N * 2
 	var corner_off := PackedInt32Array()
+	var corner_f: Array[Vector3] = []
 	for c in CORNERS:
 		corner_off.append(c.x * s2 + c.y * s + c.z)
+		corner_f.append(Vector3(c))
+	var e_a := PackedInt32Array()
+	var e_b := PackedInt32Array()
+	for ed in EDGES:
+		e_a.append(ed.x)
+		e_b.append(ed.y)
 	var vals := PackedFloat32Array()
 	vals.resize(8)
-	for x in cell:
-		for y in cell:
+	var pos := PackedVector3Array()
+	var nrm := PackedVector3Array()
+	var center_off := Vector3(N, N, N)
+	var last := 2 * N - 1
+	var ep := PackedVector3Array()
+	var en := PackedVector3Array()
+	ep.resize(12)
+	en.resize(12)
+	for x in range(bx, bx + cs):
+		for y in range(by, by + cs):
 			var row := x * s2 + y * s
-			for z in cell:
+			for z in range(bz, bz + cs):
 				var base := row + z
 				var case_i := 0
-				for ci in 8:
-					var v := f[base + corner_off[ci]]
-					vals[ci] = v
+				for k in 8:
+					var v := f[base + corner_off[k]]
+					vals[k] = v
 					if v > 0.0:
-						case_i |= 1 << ci
+						case_i |= 1 << k
 				if case_i == 0 or case_i == 255:
 					continue
 				var tris: Array = TRI_TABLE[case_i]
-				var ids := PackedInt32Array()
+				var cellp := Vector3(x, y, z) - center_off
+				# Célula na borda da grade: sem vizinhos para o gradiente, usa a normal radial.
+				var edge_cell := x == 0 or y == 0 or z == 0 or x == last or y == last or z == last
+				var done := 0
 				for e in tris:
-					var ed: Vector2i = EDGES[e]
-					var pa := base + corner_off[ed.x]
-					var pb := base + corner_off[ed.y]
-					var key := mini(pa, pb) * 4 + (0 if absi(pa - pb) == s2 else (1 if absi(pa - pb) == s else 2))
-					var vi: int = cache.get(key, -1)
-					if vi < 0:
-						var va := vals[ed.x]
-						var vb := vals[ed.y]
-						var t := va / (va - vb)
-						var ca: Vector3i = CORNERS[ed.x]
-						var cb: Vector3i = CORNERS[ed.y]
-						var p := Vector3(x, y, z) + Vector3(ca).lerp(Vector3(cb), t) - Vector3(N, N, N)
-						vi = verts.size()
-						verts.append(p * voxel)
-						cache[key] = vi
-					ids.append(vi)
-				# Tabela anti-horária vista de fora; o Godot usa horário como frente.
-				for q in range(0, ids.size(), 3):
-					idx.append(ids[q])
-					idx.append(ids[q + 2])
-					idx.append(ids[q + 1])
-	var norms := PackedVector3Array()
-	norms.resize(verts.size())
-	for q in range(0, idx.size(), 3):
-		var a := verts[idx[q]]
-		var fnrm := (verts[idx[q + 2]] - a).cross(verts[idx[q + 1]] - a)
-		norms[idx[q]] += fnrm
-		norms[idx[q + 1]] += fnrm
-		norms[idx[q + 2]] += fnrm
-	for q in norms.size():
-		norms[q] = norms[q].normalized()
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = norms
-	arrays[Mesh.ARRAY_INDEX] = idx
-	var am := ArrayMesh.new()
-	if verts.size() > 0:
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	mesh = am
+					if done & (1 << e):
+						continue
+					done |= 1 << e
+					var ia := e_a[e]
+					var ib := e_b[e]
+					var va := vals[ia]
+					var t := va / (va - vals[ib])
+					ep[e] = (cellp + corner_f[ia].lerp(corner_f[ib], t)) * voxel
+					# Gradiente nos dois cantos (diferenças centrais). Os pontos da borda da grade
+					# nunca têm matéria, então os cantos de uma aresta com superfície são internos.
+					if edge_cell:
+						en[e] = ep[e].normalized()
+						continue
+					var pa := base + corner_off[ia]
+					var pb := base + corner_off[ib]
+					var ga := Vector3(f[pa + s2] - f[pa - s2], f[pa + s] - f[pa - s], f[pa + 1] - f[pa - 1])
+					var gb := Vector3(f[pb + s2] - f[pb - s2], f[pb + s] - f[pb - s], f[pb + 1] - f[pb - 1])
+					en[e] = -(ga.lerp(gb, t)).normalized()
+				# Tabela anti-horária vista de fora; o Godot usa horário como frente: 0, 2, 1.
+				var q := 0
+				var n_t := tris.size()
+				while q < n_t:
+					var e0: int = tris[q]
+					var e2: int = tris[q + 2]
+					var e1: int = tris[q + 1]
+					pos.append(ep[e0])
+					pos.append(ep[e2])
+					pos.append(ep[e1])
+					nrm.append(en[e0])
+					nrm.append(en[e2])
+					nrm.append(en[e1])
+					q += 3
+	_chunk_pos[ci] = pos
+	_chunk_nrm[ci] = nrm
 
 
 ## Pontos da grade com matéria.

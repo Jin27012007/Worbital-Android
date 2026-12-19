@@ -28,7 +28,7 @@ void fragment() {
 	rays += pow(vnoise(vec3(a * 6.0, t * 0.15, seed)), 3.0);
 	rays += 0.6 * pow(vnoise(vec3(a * 17.0, t * 0.25 + 4.0, seed)), 4.0);
 	rays *= exp(-x * 3.0) * smoothstep(0.5, 0.3, r) * smoothstep(inner * 0.8, inner * 1.05, r);
-	float wisps = fbm(vec3(uv * 6.0, t * 0.05 + seed)) * exp(-x * 4.0) * 0.5;
+	float wisps = fbm3(vec3(uv * 6.0, t * 0.05 + seed)) * exp(-x * 4.0) * 0.5;
 	float v = halo * 0.9 + rays * (0.9 + 1.2 * fury) + wisps * smoothstep(inner, inner * 1.3, r);
 	vec3 c = glow.rgb * v * (glow.a * 2.4 + 0.3);
 	ALBEDO = c;

@@ -1012,6 +1012,19 @@ A estrela agora é um alvo. Qualquer participante pode bombardeá-la.
 
 Testes: `tests/unit/test_black_hole.gd` (dano, colapso, continuidade e velocidade da espiral, captura e eliminação, save). Capturas: `tests/tools/screenshot_black_hole.gd` e `tests/tools/screenshot_big_match.gd`.
 
+### 10.15 Otimização de desempenho
+
+Medido com `tests/tools/profile_match.gd` (renderizador de compatibilidade, 1280×720) e `tests/tools/bench_cpu.gd` (headless). O ambiente de medição usa renderização por software, então os tempos absolutos são altos; a proporção é o que conta.
+
+- **Planeta voxel incremental:** a malha é dividida em 4×4×4 blocos. Um impacto escava só as crateras novas e reconstrói só os blocos tocados (antes: a grade inteira a cada tiro). As normais saem do gradiente do campo, sem dicionário de vértices. Dano por tiro: ~37 ms → ~9 ms. A latitude de cada cratera vem de um hash da própria cratera, não da posição na lista, então as crateras antigas não mudam de lugar.
+- **Céu pré-renderizado:** o fundo estrelado (fbm em tela cheia) é desenhado uma vez numa SubViewport do tamanho da tela e só é refeito quando muda o tamanho da janela ou o campo de visão. A câmera só translada, então o céu não muda.
+- **Minimapa:** 320 px sem MSAA, atualizado a 30 quadros/s e desligado quando o painel está oculto.
+- **Prévia da mira:** os eventos de arrasto são agrupados, com no máximo uma prévia a cada 45 ms. O HUD completo só é refeito quando a arma ou o modo muda.
+- **Simulador:** os quadros orbitais (posições dos corpos por tick) ficam em cache entre a prévia e o disparo. O cache é invalidado quando uma órbita muda (impulso, colapso da estrela).
+- **Shaders:** o planeta calcula só a camada visível em cada fragmento (a superfície intacta não paga manto e núcleo). As distorções de ruído usam fbm de 3 oitavas no planeta, na estrela, na coroa e no disco do buraco negro. As esferas de escudo e atmosfera e a esfera da estrela têm menos segmentos.
+
+Resultado (2 jogadores, software): quadro ocioso ~170 ms → ~97 ms; mirando ~160 ms → ~100 ms; turno da IA ~157 ms → ~96 ms.
+
 ## 11. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).

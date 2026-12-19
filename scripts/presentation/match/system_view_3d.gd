@@ -150,6 +150,10 @@ var _env: Environment
 var _star_light: OmniLight3D
 var _flare_rings: Array[MeshInstance3D] = []
 var _star_node: MeshInstance3D
+var _sky_vp: SubViewport
+var _sky_cam: Camera3D
+var _sky_rect: TextureRect
+var _sky_key := ""
 ## Buraco negro: horizonte, disco de acreção, redemoinho das órbitas, anel de fótons e onda.
 var _bh: Dictionary = {}
 var _bh_anim: float = -1.0       # -1 = sem animação; >= 0 tempo desde o início do colapso
@@ -249,8 +253,37 @@ func _build_sky(arena_seed: int) -> void:
 	var sky := Sky.new()
 	sky.sky_material = mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
-	_env.sky = sky
-	_env.background_mode = Environment.BG_SKY
+	# Desempenho: o céu é caro (vários ruídos por pixel) e a câmera nunca gira, só desloca e
+	# aproxima, então a imagem do céu na tela não muda. Ele é renderizado uma vez numa textura do
+	# tamanho da tela (de novo só se a janela mudar) e desenhado como fundo, num CanvasLayer.
+	var bake_env := Environment.new()
+	bake_env.background_mode = Environment.BG_SKY
+	bake_env.sky = sky
+	bake_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	bake_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	if _sky_vp == null:
+		_sky_vp = SubViewport.new()
+		_sky_vp.own_world_3d = true
+		_sky_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		add_child(_sky_vp)
+		_sky_cam = Camera3D.new()
+		_sky_vp.add_child(_sky_cam)
+		_sky_cam.current = true
+		var layer := CanvasLayer.new()
+		layer.layer = -50
+		add_child(layer)
+		_sky_rect = TextureRect.new()
+		_sky_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_sky_rect.stretch_mode = TextureRect.STRETCH_SCALE
+		_sky_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_sky_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_sky_rect.texture = _sky_vp.get_texture()
+		layer.add_child(_sky_rect)
+	_sky_cam.environment = bake_env
+	_env.sky = null
+	_env.background_mode = Environment.BG_CANVAS
+	_env.background_canvas_max_layer = -1
+	_sky_key = ""
 
 
 func _build_static() -> void:
@@ -271,8 +304,8 @@ func _build_static() -> void:
 	var sm := SphereMesh.new()
 	sm.radius = _star_r0() * STAR_VIS_SCALE * S
 	sm.height = sm.radius * 2.0
-	sm.radial_segments = 96
-	sm.rings = 48
+	sm.radial_segments = 64
+	sm.rings = 32
 	star.mesh = sm
 	var smat := ShaderMaterial.new()
 	smat.shader = STAR_SHADER
@@ -351,6 +384,8 @@ func _build_static() -> void:
 		var shm := SphereMesh.new()
 		shm.radius = p.radius_uw * PLANET_VIS_SCALE * S + 0.06
 		shm.height = shm.radius * 2.0
+		shm.radial_segments = 32
+		shm.rings = 16
 		shield.mesh = shm
 		var shmat := ShaderMaterial.new()
 		shmat.shader = SHIELD_SHADER
@@ -362,6 +397,8 @@ func _build_static() -> void:
 			var am := SphereMesh.new()
 			am.radius = p.radius_uw * PLANET_VIS_SCALE * (1.0 + PlanetDefinition.ATMOSPHERE_HEIGHT_FRACTION) * S
 			am.height = am.radius * 2.0
+			am.radial_segments = 32
+			am.rings = 16
 			atm.mesh = am
 			var amat := ShaderMaterial.new()
 			amat.shader = ATMOSPHERE_SHADER
@@ -1339,6 +1376,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	if session == null:
 		return
+	_update_sky_bake()
 	_update_solar_fury()
 	_update_black_hole(delta)
 	_update_debris(delta)
@@ -2207,6 +2245,21 @@ func _update_solar_fury() -> void:
 		(r.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.45, 0.15, 0.55 * (1.0 - phase))
 
 
+## Renderiza o céu de novo só quando o tamanho da tela, o campo de visão ou a orientação mudam.
+func _update_sky_bake() -> void:
+	if _sky_vp == null:
+		return
+	var sz := get_viewport().get_visible_rect().size
+	var key := "%d:%d:%.3f:%s" % [int(sz.x), int(sz.y), camera.fov, str(camera.global_basis)]
+	if key == _sky_key:
+		return
+	_sky_key = key
+	_sky_vp.size = Vector2i(maxi(int(sz.x), 2), maxi(int(sz.y), 2))
+	_sky_cam.fov = camera.fov
+	_sky_cam.global_basis = camera.global_basis
+	_sky_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
 # ---------------------------------------------------------------- Estrela destrutível / buraco negro
 
 ## Raio da estrela antes do colapso (a vista da estrela usa sempre o tamanho original).
@@ -2636,7 +2689,10 @@ func _fracture(nodes: Dictionary, vp: VoxelPlanet, axis: Vector3) -> void:
 	var arr := am.surface_get_arrays(0)
 	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
-	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var idx = arr[Mesh.ARRAY_INDEX]
+	if idx == null or (idx as PackedInt32Array).is_empty():
+		# Malha sem índices (um vértice por canto de triângulo).
+		idx = PackedInt32Array(range(verts.size()))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = vp.seed_value * 31 + 5
 	var K := 18

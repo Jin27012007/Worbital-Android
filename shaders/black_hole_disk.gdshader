@@ -38,7 +38,7 @@ void fragment() {
 		arm += wt * pow(0.5 + 0.5 * sin(arms * a + twist * log(r + 0.02) * 2.0 + sp), 2.2);
 		spin += wt * sp;
 	}
-	float grain = fbm(vec3(cos(a + spin * 0.3) * r * 6.0, sin(a + spin * 0.3) * r * 6.0, t * 0.1));
+	float grain = fbm3(vec3(cos(a + spin * 0.3) * r * 6.0, sin(a + spin * 0.3) * r * 6.0, t * 0.1));
 	float body = exp(-x * falloff) * (0.35 + 0.9 * arm) * (0.75 + 0.5 * grain);
 	float rim = exp(-pow((r - ri) / (0.05 + ri * 0.15), 2.0)) * 0.9;
 	float edge = smoothstep(1.0, 0.75, r) * smoothstep(ri * 0.98, ri * 1.08, r);

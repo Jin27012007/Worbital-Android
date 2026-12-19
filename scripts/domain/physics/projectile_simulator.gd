@@ -38,6 +38,9 @@ var _xpos1: PackedVector2Array = PackedVector2Array()
 
 # Cache das posições dos corpos nos subinstantes RK4 de um tick (função pura do tick).
 var _cache_tick: int = -1
+const FRAME_CACHE_MAX := 4096
+var _frame_cache: Dictionary = {}
+var _x_sig := "<none>"
 var _pos0: PackedVector2Array = PackedVector2Array()
 var _posh: PackedVector2Array = PackedVector2Array()
 var _pos1: PackedVector2Array = PackedVector2Array()
@@ -100,12 +103,17 @@ func set_body(id: StringName, gm: float, radius: float) -> void:
 	if radius <= 0.0:
 		_atm_pressure[i] = 0.0
 		_is_planet[i] = 0
-	_cache_tick = -1
+	invalidate_frames()
 
 
 ## Substitui as massas temporárias. `masses`: [{gm, soft_r, p0, v, t0, body?}] em ordem estável.
 ## gm < 0 repele (lente gravitacional); `body` prende a massa à posição de um corpo.
 func set_extra_masses(masses: Array) -> void:
+	# Mesmas massas de antes: as posições guardadas continuam válidas.
+	var sig := str(masses)
+	if sig == _x_sig:
+		return
+	_x_sig = sig
 	_x_gm = PackedFloat64Array()
 	_x_soft = PackedFloat64Array()
 	_x_p0 = PackedVector2Array()
@@ -119,7 +127,7 @@ func set_extra_masses(masses: Array) -> void:
 		_x_p0.append(m["p0"])
 		_x_v.append(m["v"])
 		_x_t0.append(int(m["t0"]))
-	_cache_tick = -1
+	invalidate_frames()
 
 
 func extra_gm(i: int) -> float:
@@ -191,25 +199,61 @@ func acceleration(pos: Vector2, tick: int, frac: float) -> Vector2:
 func _ensure_frame(tick: int) -> void:
 	if tick == _cache_tick:
 		return
+	# As posições dos corpos são função pura do tick: guardadas por tick, para que prévias
+	# repetidas (mira arrastando, busca da IA) não recalculem as órbitas a cada simulação.
+	var hit = _frame_cache.get(tick)
+	if hit != null:
+		_pos0 = hit[0]
+		_posh = hit[1]
+		_pos1 = hit[2]
+		_vel = hit[3]
+		_xpos0 = hit[4]
+		_xposh = hit[5]
+		_xpos1 = hit[6]
+		_cache_tick = tick
+		return
 	var n := body_ids.size()
-	_pos0.resize(n)
-	_posh.resize(n)
-	_pos1.resize(n)
-	_vel.resize(n)
+	var p0 := PackedVector2Array()
+	var ph := PackedVector2Array()
+	var p1 := PackedVector2Array()
+	var vel := PackedVector2Array()
+	p0.resize(n)
+	ph.resize(n)
+	p1.resize(n)
+	vel.resize(n)
 	for i in n:
-		_pos0[i] = body_position(i, tick, 0.0)
-		_posh[i] = body_position(i, tick, 0.5)
-		_pos1[i] = body_position(i, tick, 1.0)
-		_vel[i] = (_pos1[i] - _pos0[i]) / SimConstants.DT
+		p0[i] = body_position(i, tick, 0.0)
+		ph[i] = body_position(i, tick, 0.5)
+		p1[i] = body_position(i, tick, 1.0)
+		vel[i] = (p1[i] - p0[i]) / SimConstants.DT
 	var xn := _x_gm.size()
-	_xpos0.resize(xn)
-	_xposh.resize(xn)
-	_xpos1.resize(xn)
+	var x0 := PackedVector2Array()
+	var xh := PackedVector2Array()
+	var x1 := PackedVector2Array()
+	x0.resize(xn)
+	xh.resize(xn)
+	x1.resize(xn)
 	for i in xn:
-		_xpos0[i] = extra_position(i, tick, 0.0)
-		_xposh[i] = extra_position(i, tick, 0.5)
-		_xpos1[i] = extra_position(i, tick, 1.0)
+		x0[i] = extra_position(i, tick, 0.0)
+		xh[i] = extra_position(i, tick, 0.5)
+		x1[i] = extra_position(i, tick, 1.0)
+	_pos0 = p0
+	_posh = ph
+	_pos1 = p1
+	_vel = vel
+	_xpos0 = x0
+	_xposh = xh
+	_xpos1 = x1
+	if _frame_cache.size() >= FRAME_CACHE_MAX:
+		_frame_cache.clear()
+	_frame_cache[tick] = [p0, ph, p1, vel, x0, xh, x1]
 	_cache_tick = tick
+
+
+## Esquece as posições guardadas (órbita mudou: impulso, colapso, corpo engolido).
+func invalidate_frames() -> void:
+	_frame_cache.clear()
+	_cache_tick = -1
 
 
 ## Mesma fórmula de acceleration(), com posições de corpos já avaliadas no subinstante.

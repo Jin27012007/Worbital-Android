@@ -43,3 +43,13 @@ float ridged(vec3 p) {
 	}
 	return s;
 }
+
+// fbm curto (3 oitavas): para distorções e máscaras grandes, onde as oitavas finas não aparecem.
+float fbm3(vec3 p) {
+	float s = 0.5 * vnoise(p);
+	p = p * 2.03 + vec3(1.7, 9.2, 3.1);
+	s += 0.25 * vnoise(p);
+	p = p * 2.03 + vec3(1.7, 9.2, 3.1);
+	s += 0.125 * vnoise(p);
+	return s * (0.96875 / 0.875);
+}

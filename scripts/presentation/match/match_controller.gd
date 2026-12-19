@@ -169,6 +169,7 @@ func _process(delta: float) -> void:
 	if _surrender_armed_until > 0.0 and _clock > _surrender_armed_until:
 		_surrender_armed_until = -1.0
 		hud.surrender_btn.text = "Render-se"
+	_flush_preview()
 	match mode:
 		Mode.PLAYBACK:
 			_advance_playback(delta)
@@ -426,13 +427,13 @@ func _valid_ammo() -> StringName:
 
 func _on_aim_from_view(angle: float, power: float) -> void:
 	hud.set_aim(angle, power)
-	_refresh_preview()
+	_refresh_aim_preview()
 
 
 func _on_aim_from_slider(angle: float, power: float) -> void:
 	view.aim_angle = angle
 	view.aim_power = power
-	_refresh_preview()
+	_refresh_aim_preview()
 
 
 ## Alvo de referência da mira: o planeta inimigo ativo mais próximo.
@@ -458,7 +459,38 @@ func _ordered_participants() -> Array[ParticipantState]:
 	return out
 
 
+## A prévia é pedida por vários eventos (arrastar a mira gera dezenas por segundo): só marca e
+## calcula no máximo uma vez por quadro, e durante o arraste no máximo a cada PREVIEW_MIN_MS.
+const PREVIEW_MIN_MS := 45
+var _preview_dirty := false
+var _preview_full := false
+var _preview_last_ms := -100000
+
+
 func _refresh_preview() -> void:
+	_preview_dirty = true
+	_preview_full = true
+
+
+## Só a mira mudou: recalcula a prévia sem refazer o resto do painel.
+func _refresh_aim_preview() -> void:
+	_preview_dirty = true
+
+
+func _flush_preview() -> void:
+	if not _preview_dirty:
+		return
+	var now := Time.get_ticks_msec()
+	if not _preview_full and now - _preview_last_ms < PREVIEW_MIN_MS:
+		return
+	var full := _preview_full
+	_preview_dirty = false
+	_preview_full = false
+	_preview_last_ms = now
+	_compute_preview(full)
+
+
+func _compute_preview(full: bool) -> void:
 	if mode != Mode.INPUT or _weapon_id.is_empty():
 		view.preview = null
 		hud.preview_label.text = "Setor sem arma — escolha outro no minimapa." if _weapon_id.is_empty() else ""
@@ -505,7 +537,8 @@ func _refresh_preview() -> void:
 	if wdef.drag_factor > 0.0:
 		txt += " · sofre arrasto atmosférico"
 	hud.preview_label.text = txt
-	_refresh_hud()
+	if full:
+		_refresh_hud()
 
 
 func _fire_payload() -> Dictionary:

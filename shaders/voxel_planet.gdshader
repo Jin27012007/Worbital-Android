@@ -101,10 +101,10 @@ float impacts(vec3 p) {
 float hard(float e, float x) { float w = max(fwidth(x) * 0.75, 0.002); return smoothstep(e - w, e + w, x); }
 
 vec3 crust_color(vec3 sp, vec3 dir, inout vec3 emit) {
-	vec3 q = sp + warp * vec3(fbm(sp * 1.7 + 3.1), fbm(sp * 1.7 + 8.3), fbm(sp * 1.7 + 1.7)) - warp * 0.5;
+	vec3 q = sp + warp * vec3(fbm3(sp * 1.7 + 3.1), fbm3(sp * 1.7 + 8.3), fbm3(sp * 1.7 + 1.7)) - warp * 0.5;
 	float h = fbm(q * cont_scale);
 	float detail = fbm(q * detail_scale);
-	float moist = fbm(sp * cont_scale * 0.7 + 11.0);
+	float moist = fbm3(sp * cont_scale * 0.7 + 11.0);
 	float hh = h + 0.06 * detail;
 	vec3 land = mix(land_a, land_c, hard(0.5, moist));
 	land = mix(land, land_b, hard(0.56, hh));
@@ -142,8 +142,9 @@ vec3 crust_color(vec3 sp, vec3 dir, inout vec3 emit) {
 	if (clouds > 0.0) {
 		vec3 cp = dir * 3.0 + vec3(TIME * 0.01, 0.0, -TIME * 0.006) + vec3(seed * 0.7);
 		float th = 0.73 - clouds * 0.14;
-		float shade = hard(th, fbm(cp + vec3(0.12, 0.0, 0.1) + 0.6 * vec3(fbm(cp * 2.0))));
-		float cl = hard(th, fbm(cp + 0.6 * vec3(fbm(cp * 2.0))));
+		vec3 cw = 0.6 * vec3(fbm3(cp * 2.0));
+		float shade = hard(th, fbm(cp + vec3(0.12, 0.0, 0.1) + cw));
+		float cl = hard(th, fbm(cp + cw));
 		col *= 1.0 - 0.25 * shade * (1.0 - cl);
 		col = mix(col, cloud_color, cl * 0.95);
 	}
@@ -156,26 +157,42 @@ void fragment() {
 	float d = length(opos);
 	float t = TIME;
 	vec3 emit = vec3(0.0);
-	// Camadas por profundidade, com transições suaves.
-	vec3 c_crust = crust_color(sp, dir, emit);
-	// Paredes de cratera e encostas internas: estratos de rocha.
-	float radial = abs(dot(normalize(onrm), dir));
-	float strata = 0.5 + 0.5 * sin(d * 90.0 + fbm(sp * 6.0) * 5.0);
-	vec3 rock = mix(land_b * 0.75, land_b * 0.45 + mantle * 0.3, strata);
-	c_crust = mix(rock, c_crust, smoothstep(0.45, 0.8, radial) * smoothstep(CRUST + 0.02, CRUST + 0.1, d));
-	float n = fbm(sp * 4.0);
-	float vein = ridged(sp * 6.0 + vec3(0.0, t * 0.02, 0.0));
-	vec3 c_mantle = mantle * (0.7 + 0.8 * n);
-	vec3 e_mantle = magma * smoothstep(0.8, 0.96, vein) * (0.9 + 0.35 * sin(t * 2.0 + n * 6.0)) * heat;
-	float flow = fbm(sp * 5.0 + vec3(t * 0.15, 0.0, -t * 0.1));
-	vec3 e_outer = mix(magma, core_outer, flow) * (0.55 + 0.4 * flow) * heat;
-	vec3 e_inner = core_inner * (0.6 + 0.2 * vnoise(sp * 12.0 + t * 0.3)) * heat;
+	// Camadas por profundidade, com transições suaves. Só calcula a camada que aparece neste
+	// fragmento: a superfície intacta (quase tudo na tela) paga apenas a crosta.
 	float w_crust = smoothstep(CRUST - 0.03, CRUST + 0.03, d);
 	float w_mantle = smoothstep(MANTLE - 0.03, MANTLE + 0.03, d) * (1.0 - w_crust);
 	float w_outer = smoothstep(OUTER_CORE - 0.03, OUTER_CORE + 0.03, d) * (1.0 - w_crust - w_mantle);
 	float w_inner = max(1.0 - w_crust - w_mantle - w_outer, 0.0);
-	vec3 albedo = c_crust * w_crust + c_mantle * w_mantle + (core_outer * 0.5) * w_outer + core_inner * 0.6 * w_inner;
-	emit = emit * w_crust + e_mantle * w_mantle + e_outer * w_outer + e_inner * w_inner;
+	vec3 albedo = vec3(0.0);
+	vec3 e_in = vec3(0.0);
+	if (w_crust > 0.0) {
+		vec3 c_crust = crust_color(sp, dir, emit);
+		// Paredes de cratera e encostas internas: estratos de rocha.
+		float radial = abs(dot(normalize(onrm), dir));
+		float wall = smoothstep(0.45, 0.8, radial) * smoothstep(CRUST + 0.02, CRUST + 0.1, d);
+		if (wall < 1.0) {
+			float strata = 0.5 + 0.5 * sin(d * 90.0 + fbm3(sp * 6.0) * 5.0);
+			vec3 rock = mix(land_b * 0.75, land_b * 0.45 + mantle * 0.3, strata);
+			c_crust = mix(rock, c_crust, wall);
+		}
+		albedo += c_crust * w_crust;
+	}
+	if (w_mantle > 0.0) {
+		float n = fbm(sp * 4.0);
+		float vein = ridged(sp * 6.0 + vec3(0.0, t * 0.02, 0.0));
+		albedo += mantle * (0.7 + 0.8 * n) * w_mantle;
+		e_in += magma * smoothstep(0.8, 0.96, vein) * (0.9 + 0.35 * sin(t * 2.0 + n * 6.0)) * heat * w_mantle;
+	}
+	if (w_outer > 0.0) {
+		float flow = fbm(sp * 5.0 + vec3(t * 0.15, 0.0, -t * 0.1));
+		albedo += core_outer * 0.5 * w_outer;
+		e_in += mix(magma, core_outer, flow) * (0.55 + 0.4 * flow) * heat * w_outer;
+	}
+	if (w_inner > 0.0) {
+		albedo += core_inner * 0.6 * w_inner;
+		e_in += core_inner * (0.6 + 0.2 * vnoise(sp * 12.0 + t * 0.3)) * heat * w_inner;
+	}
+	emit = emit * w_crust + e_in;
 	// Luz em bandas (toon): três tons chapados e um brilho recortado do lado da estrela.
 	vec3 L = normalize(light_pos - wpos);
 	float lam = dot(normalize(wnrm), L);

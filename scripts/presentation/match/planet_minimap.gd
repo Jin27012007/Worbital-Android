@@ -27,16 +27,19 @@ var _planet_id: StringName = &""
 var _vp: SubViewport
 var _cam: Camera3D
 var _pulse: float = 0.0
+var _frame: int = 0
 
 
 func _init() -> void:
 	custom_minimum_size = Vector2(0, 232)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_vp = SubViewport.new()
-	_vp.size = Vector2i(512, 512)
+	# Desempenho: a cena 3D é renderizada de novo aqui. Textura menor, sem MSAA, a ~30 quadros
+	# por segundo e parada quando o minimapa não está na tela.
+	_vp.size = Vector2i(320, 320)
 	_vp.transparent_bg = true
-	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_vp.msaa_3d = Viewport.MSAA_2X
+	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_vp.msaa_3d = Viewport.MSAA_DISABLED
 	add_child(_vp)
 	_cam = Camera3D.new()
 	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -67,7 +70,10 @@ func _process(delta: float) -> void:
 	_pulse += delta
 	var sp := _sphere()
 	if sp == null or not is_visible_in_tree():
+		_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
+	_frame += 1
+	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE if _frame % 2 == 0 else SubViewport.UPDATE_DISABLED
 	var vp := sp as VoxelPlanet
 	var r: float = vp.radius if vp != null else 1.0
 	# Câmera acima do polo, presa à rotação do planeta (setores fixos na tela).
@@ -82,7 +88,8 @@ func _process(delta: float) -> void:
 	_cam.size = r * FRAME_R * 2.0
 	_cam.near = r * 1.5
 	_cam.far = r * 7.0
-	queue_redraw()
+	if _frame % 2 == 0:
+		queue_redraw()
 
 
 func _geom() -> Array:

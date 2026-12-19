@@ -1101,6 +1101,7 @@ func _resolve_impact(hit: Dictionary, tick: int) -> void:
 			var dv := IncursionRules.impact_delta_v(catalog, planet, proj, hit.get("velocity", proj.velocity_uw_s))
 			if dv.length_squared() > 0.0:
 				state.orbit_of_body(planet.entity_id).add_impulse(tick, dv)
+				simulator.invalidate_frames()
 				state.incursion["deflection_uw_s"] = float(state.incursion["deflection_uw_s"]) + dv.length()
 				payload["deflection_uw_s"] = snappedf(dv.length(), 0.001)
 		_after_planet_damage(planet, proj.owner_participant_id, int(res["core"]), res["structures"])
@@ -1164,6 +1165,7 @@ func _collapse_star(by: StringName, tick: int) -> void:
 			continue
 		o.decay_t0 = star.collapsed_tick
 		o.decay_ticks = StarCollapseRules.decay_ticks(state, o.semi_major_axis_uw, alive)
+	simulator.invalidate_frames()
 	_emit(&"star.collapsed", by, star.entity_id, {"horizon_uw": snappedf(star.radius_uw, 0.01), "mass_um": star.mass_um}, tick, 1.0)
 	if _playback != null:
 		_playback.impacts.append({"tick": tick, "position": star.position_uw, "body_id": star.entity_id,
@@ -2219,6 +2221,7 @@ func _incursion_collide(other_id: StringName, tick: int, pos: Vector2) -> void:
 func _stop_invader(tick: int) -> void:
 	var o := state.orbit_of_body(IncursionRules.invader_planet_id(state))
 	o.add_impulse(tick - 1, -OrbitalModel.track_velocity(o, tick, 0.5))
+	simulator.invalidate_frames()
 
 
 func _end_incursion(status: String, other_id: StringName, tick: int) -> void:
@@ -2261,6 +2264,7 @@ func _incursion_end_of_turn() -> void:
 	var dv := acc * (float(state.turn_physics_ticks) * SimConstants.DT * IncursionRules.FIELD_PULL_SCALE)
 	if dv.length() > 0.0001:
 		state.orbit_of_body(pid).add_impulse(now - 1, dv)
+		simulator.invalidate_frames()
 		state.incursion["deflection_uw_s"] = float(state.incursion["deflection_uw_s"]) + dv.length()
 		_emit(&"incursion.field_pull", &"", pid, {"dv": CanonicalJson.vec_to_array(dv)})
 	var f := IncursionRules.forecast(state)
