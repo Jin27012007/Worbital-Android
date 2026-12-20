@@ -62,50 +62,20 @@ func test_research_pause_keeps_progress_and_shelves_when_switching() -> void:
 # ---------------------------------------------------------------- Comércio
 
 func test_trade_proposal_transfers_resources_when_accepted() -> void:
+	# Economia de moeda única: trocas de recurso não existem mais.
 	var session := new_session(32)
-	var a := _me(session)
-	var b := _foe(session)
-	_rich(a)
-	_rich(b)
+	_rich(_me(session))
 	var terms := {"kind": "trade", "give_resource": "resource.metal", "give_amount": 40, "get_resource": "resource.crystal", "get_amount": 10}
-	check(session.submit(cmd(session, GameCommand.DIPLO_PROPOSE, terms)).accepted, "proposta aceita pelo validador")
-	check(not session.submit(cmd(session, GameCommand.DIPLO_RESPOND, {"accept": true})).accepted, "quem propôs não responde")
-	session.submit(cmd(session, GameCommand.PASS))
-	var am := a.wallet.get_balance(EconomyRules.METAL)
-	var bc := b.wallet.get_balance(EconomyRules.CRYSTAL)
-	var ai := SimpleAI.decide_free(session, session.state.active_participant().entity_id)
-	check_eq(ai.get("command_type", &""), GameCommand.DIPLO_RESPOND, "IA responde à troca")
-	var r := session.submit(cmd(session, GameCommand.DIPLO_RESPOND, {"accept": true}))
-	check(r.accepted, "resposta aceita")
-	check_eq(a.wallet.get_balance(EconomyRules.METAL), am - 40, "proponente pagou Metal")
-	check_eq(b.wallet.get_balance(EconomyRules.CRYSTAL), bc - 10, "parceiro pagou Cristal")
+	check(not session.submit(cmd(session, GameCommand.DIPLO_PROPOSE, terms)).accepted, "troca recusada com moeda única")
 	check(not session.state.diplomacy.has_pending(), "sem proposta pendente")
-	var bad := {"kind": "trade", "give_resource": "resource.metal", "give_amount": 999, "get_resource": "resource.crystal", "get_amount": 10}
-	check(not session.submit(cmd(session, GameCommand.DIPLO_PROPOSE, bad)).accepted, "acima do limite é recusado")
-
 
 func test_ai_accepts_only_favourable_trades() -> void:
+	# Sem trocas na economia de moeda única: a IA nunca propõe uma.
 	var session := new_session(33)
-	var a := _me(session)
-	var b := _foe(session)
-	_rich(a)
-	_rich(b)
-	session.submit(cmd(session, GameCommand.DIPLO_PROPOSE, {"kind": "trade", "give_resource": "resource.crystal", "give_amount": 20,
-		"get_resource": "resource.metal", "get_amount": 30}))
-	session.submit(cmd(session, GameCommand.PASS))
-	var good := SimpleAI.decide_free(session, session.state.active_participant().entity_id)
-	check(bool(good["payload"]["accept"]), "20 Cristal por 30 Metal: aceita")
-	session.submit(cmd(session, GameCommand.DIPLO_RESPOND, {"accept": false}))
-	session.submit(cmd(session, GameCommand.PASS))
-	_pass_round(session)
-	_pass_round(session)
-	var r := session.submit(cmd(session, GameCommand.DIPLO_PROPOSE, {"kind": "trade", "give_resource": "resource.metal", "give_amount": 10,
-		"get_resource": "resource.crystal", "get_amount": 30}))
-	check(r.accepted, "segunda proposta: %s" % r.error_code)
-	session.submit(cmd(session, GameCommand.PASS))
-	var bad := SimpleAI.decide_free(session, session.state.active_participant().entity_id)
-	check(not bool(bad["payload"]["accept"]), "10 Metal por 30 Cristal: recusa")
-
+	for i in 6:
+		var d := SimpleAI.decide_free(session, session.state.active_participant().entity_id)
+		check(d.is_empty() or String(d.get("payload", {}).get("kind", "")) != "trade", "IA não propõe troca")
+		session.submit(cmd(session, GameCommand.PASS))
 
 # ---------------------------------------------------------------- Contramedidas
 

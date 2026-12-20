@@ -16,6 +16,7 @@ config/icon="res://icon.svg"
 
 AppState="*res://scripts/app/app_state.gd"
 Sfx="*res://scripts/app/sfx.gd"
+Graphics="*res://scripts/app/graphics.gd"
 
 [display]
 

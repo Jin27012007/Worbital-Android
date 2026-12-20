@@ -420,6 +420,9 @@ func _validate_domain(cmd: GameCommand) -> StringName:
 				return &"ERR_REQUIREMENT_NOT_MET"
 			return &""
 		GameCommand.DIPLO_PROPOSE when StringName(p["kind"]) == DiplomacyState.PROPOSAL_TRADE:
+			# Economia de moeda única: não há o que trocar.
+			if ResourceWalletState.UNIFIED:
+				return &"ERR_REQUIREMENT_NOT_MET"
 			return trade_block_reason(actor.entity_id, p)
 		GameCommand.DIPLO_PROPOSE when StringName(p["kind"]) == DiplomacyState.PROPOSAL_ALLIANCE:
 			return alliance_block_reason(actor.entity_id, StringName(p.get("to_participant_id", "")))

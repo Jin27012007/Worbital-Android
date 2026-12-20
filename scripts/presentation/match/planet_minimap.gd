@@ -73,7 +73,11 @@ func _process(delta: float) -> void:
 		_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
 	_frame += 1
-	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE if _frame % 2 == 0 else SubViewport.UPDATE_DISABLED
+	var every := Graphics.minimap_every()
+	var side := Graphics.minimap_size()
+	if _vp.size.x != side:
+		_vp.size = Vector2i(side, side)
+	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE if _frame % every == 0 else SubViewport.UPDATE_DISABLED
 	var vp := sp as VoxelPlanet
 	var r: float = vp.radius if vp != null else 1.0
 	# Câmera acima do polo, presa à rotação do planeta (setores fixos na tela).
@@ -88,7 +92,7 @@ func _process(delta: float) -> void:
 	_cam.size = r * FRAME_R * 2.0
 	_cam.near = r * 1.5
 	_cam.far = r * 7.0
-	if _frame % 2 == 0:
+	if _frame % every == 0:
 		queue_redraw()
 
 

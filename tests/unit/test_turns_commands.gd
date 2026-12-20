@@ -65,7 +65,7 @@ func test_round_upkeep_once_after_both() -> void:
 		if e.event_type == &"economy.production_credited" and e.source_entity_id == s.planets[0].entity_id:
 			produced += 1
 	check_eq(produced, 1, "produção creditada uma vez")
-	check_eq(s.planets[0].wallet.get_balance(EconomyRules.ENERGY), energy0 + session.scenario.base_energy_per_round, "energia creditada")
+	check_eq(s.planets[0].wallet.get_balance(EconomyRules.ENERGY), energy0 + int(ResourceWalletState.fold({EconomyRules.ENERGY: session.scenario.base_energy_per_round, EconomyRules.METAL: session.scenario.base_metal_per_round})[EconomyRules.ENERGY]), "energia creditada")
 
 
 func test_each_accepted_command_consumes_one_turn() -> void:

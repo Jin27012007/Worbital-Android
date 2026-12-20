@@ -380,6 +380,14 @@ func _ensure_weapon_selection() -> void:
 		_selected_slot = _slot_of_weapon(me, pick) if pick != null else 0
 	var w_at := _weapon_at_slot(me, _selected_slot)
 	var new_id: StringName = w_at.entity_id if w_at != null else &""
+	# Setor sem arma (livre ou outra estrutura): a mira continua com a última arma escolhida.
+	if new_id == &"" and not String(_weapon_id).is_empty() and session.state.get_weapon(_weapon_id) != null \
+			and session.state.get_weapon(_weapon_id).planet_id == me.entity_id:
+		return
+	if new_id == &"" and String(_weapon_id).is_empty():
+		var any := session.state.weapons_of_planet(me.entity_id)
+		if not any.is_empty():
+			new_id = any[0].entity_id
 	if new_id != _weapon_id:
 		_ammo_id = &""
 	_weapon_id = new_id
@@ -409,6 +417,7 @@ func _on_sector_selected(index: int) -> void:
 	_ensure_weapon_selection()
 	if _weapon_id.is_empty() and _aiming:
 		_set_aiming(false)
+	_refresh_hud()
 	_refresh_preview()
 
 
@@ -646,11 +655,13 @@ func _probe(type: StringName, payload: Dictionary) -> StringName:
 	return session.check_command(GameCommand.create(session.state, _human_id, type, payload, &"ui_probe"))
 
 
+## Custo na moeda única (Metal e Cristal das regras viram Energia).
 func _cost_text(costs: Dictionary) -> String:
 	var parts: PackedStringArray = []
-	for k in costs:
-		if int(costs[k]) > 0:
-			parts.append("%d %s" % [costs[k], Loc.def_name(session.catalog, k)])
+	var folded := ResourceWalletState.fold(costs)
+	for k in folded:
+		if int(folded[k]) > 0:
+			parts.append("%d %s" % [folded[k], Loc.def_name(session.catalog, k)])
 	return ", ".join(parts) if parts.size() > 0 else "grátis"
 
 
@@ -671,12 +682,9 @@ func _refresh_hud() -> void:
 		who = "Partida encerrada"
 	var limit := "" if session.max_rounds() >= MatchModeDefinition.UNLIMITED_ROUNDS else "/%d" % session.max_rounds()
 	hud.top_label.text = "Rodada %d%s · %s" % [s.round_number, limit, who]
-	var prod := EconomyRules.production_for(cat, s, me, session.scenario)
-	var parts: PackedStringArray = []
-	for rid in EconomyRules.SLICE_RESOURCES:
-		parts.append("[b]%s[/b] %d [color=#7c9](+%d)[/color]" % [Loc.def_name(cat, rid), me.wallet.get_balance(rid), int(prod.get(rid, 0))])
-	parts.append("[color=#889]cap. %d[/color]" % me.wallet.capacity)
-	hud.res_label.text = "  ".join(parts)
+	var prod := ResourceWalletState.fold(EconomyRules.production_for(cat, s, me, session.scenario))
+	hud.res_label.text = "[color=#ffd75e][b]ENERGIA %d[/b][/color][color=#889]/%d[/color]  [color=#8e8]+%d/rodada[/color]" % [
+		me.wallet.get_balance(EconomyRules.ENERGY), me.wallet.capacity, int(prod.get(EconomyRules.ENERGY, 0))]
 	var status: PackedStringArray = [_planet_status(me, "#" + UiTheme.PLAYER_COLOR.to_html(false))]
 	var my_part := s.get_participant(_human_id)
 	if my_part != null and not my_part.government_name.is_empty():
@@ -690,9 +698,9 @@ func _refresh_hud() -> void:
 		var col := "#" + UiTheme.participant_color(s, e.entity_id, _human_id).to_html(false)
 		var hp := s.home_planet(e.entity_id)
 		if compact:
-			var tag := "[color=#889]✕[/color]" if e.is_eliminated else "[color=#f98]%d[/color]" % hp.combat.core
+			var tag := "[color=#889]x[/color]" if e.is_eliminated else "[color=#f98]%d[/color]" % hp.combat.core
 			foes.append("[color=%s][b]%s[/b][/color] %s%s" % [col, Loc.def_name(session.catalog, hp.definition_id), tag,
-				" [color=#6ff]♦[/color]" if s.diplomacy.are_allied(_human_id, e.entity_id) else ""])
+				" [color=#6ff]+[/color]" if s.diplomacy.are_allied(_human_id, e.entity_id) else ""])
 		else:
 			foes.append(_planet_status(hp, col) + (" · [color=#889]eliminado[/color]" if e.is_eliminated else "")
 				+ (" · [color=#6ff]aliado[/color]" if s.diplomacy.are_allied(_human_id, e.entity_id) else ""))
@@ -801,8 +809,10 @@ func _refresh_minimap(me: PlanetState) -> void:
 	hud.minimap.selected = _selected_slot
 	var txt := ""
 	var st_sel := _structure_at_slot(me, _selected_slot)
+	hud.set_sector_mode(st_sel == null)
+	_refresh_sector_actions(me, st_sel)
 	if st_sel == null:
-		txt = "[b]Setor %d · livre[/b]\n[color=#9ab]Construir usa este setor.[/color]" % (_selected_slot + 1)
+		txt = "[b]Setor %d · livre[/b]  [color=#9ab]escolha o que construir aqui[/color]" % (_selected_slot + 1)
 	else:
 		var sdef := cat.structure(st_sel.definition_id)
 		txt = "[b]Setor %d · %s[/b] · %s" % [_selected_slot + 1, Loc.def_name(cat, st_sel.definition_id), Loc.t("condition." + String(st_sel.condition()))]
@@ -812,15 +822,47 @@ func _refresh_minimap(me: PlanetState) -> void:
 			var dmg := CombatRules.projectile_damage(wdef, me.research, cat)
 			var dmg_txt := ("%d×%d" % [wdef.projectiles_per_shot, dmg]) if wdef.projectiles_per_shot > 1 else str(dmg)
 			var ready := s.round_number >= w.ready_round
-			txt += "\n%s dano · %s" % [dmg_txt, "[color=#9f9]pronta[/color]" if ready else "[color=#fc6]recarga até rodada %d[/color]" % w.ready_round]
+			txt += "  ·  %s dano · %s" % [dmg_txt, "[color=#9f9]pronta[/color]" if ready else "[color=#fc6]recarga até rodada %d[/color]" % w.ready_round]
 		else:
 			txt += "\n[color=#9ab]%s[/color]" % Loc.t(sdef.description_key)
 	hud.slot_info.text = txt
 
 
+## Botões da estrutura do setor aberto: reparar (se danificada) e reciclar/cancelar/limpar.
+func _refresh_sector_actions(me: PlanetState, st: StructureState) -> void:
+	for c in hud.sector_actions.get_children():
+		c.queue_free()
+	if st == null:
+		return
+	var s := session.state
+	var cat := session.catalog
+	var sdef := cat.structure(st.definition_id)
+	var id := st.entity_id
+	if st.is_complete() and not st.is_destroyed() and st.integrity < st.integrity_max:
+		var rb := UiTheme.big_button("", 58)
+		rb.add_theme_font_size_override("font_size", 15)
+		rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_set_btn(rb, "Reparar %d/%d" % [st.integrity, st.integrity_max], _cost_text(EconomyRules.structure_repair_costs(sdef)),
+			_probe(GameCommand.REPAIR, {"planet_id": String(me.entity_id), "structure_id": String(id)}))
+		rb.pressed.connect(func(): hud.structure_repair_requested.emit(id))
+		hud.sector_actions.add_child(rb)
+	var refund := EconomyRules.recycle_refund(cat, s, me, sdef, st)
+	var b := UiTheme.big_button("", 58)
+	b.add_theme_font_size_override("font_size", 15)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var verb := "Limpar destroços" if st.is_destroyed() else ("Cancelar obra" if not st.is_complete() else "Reciclar")
+	_set_btn(b, verb, "devolve " + _cost_text(refund), _probe(GameCommand.RECYCLE, {"planet_id": String(me.entity_id), "structure_id": String(id)}))
+	b.pressed.connect(func(): hud.recycle_requested.emit(id))
+	hud.sector_actions.add_child(b)
+
+
 func _refresh_build(me: PlanetState) -> void:
 	var cat := session.catalog
 	var slot := me.free_slot_index()
+	if _selected_slot >= 0 and _selected_slot < me.build_slots and _structure_at_slot(me, _selected_slot) == null:
+		slot = _selected_slot
 	var arch := session.state.archetype_id_of_planet(me.entity_id)
 	for sid in hud.build_buttons:
 		var sdef := cat.structure(sid)
@@ -833,13 +875,18 @@ func _refresh_build(me: PlanetState) -> void:
 				built += 1
 		var title := Loc.def_name(cat, sid) + (" (x%d)" % built if built > 0 else "")
 		var cost := _cost_text(session.build_costs(me.entity_id, sid))
-		var detail := "%s%s\nOcupa o setor livre seguinte do planeta." % [Loc.t(sdef.description_key),
+		var gain := ""
+		if not String(sdef.produces_resource_id).is_empty() and sdef.production_per_round > 0:
+			var g := ResourceWalletState.fold({sdef.produces_resource_id: sdef.production_per_round})
+			gain = ("+%d Energia por rodada.\n" % int(g[EconomyRules.ENERGY])) if g.has(EconomyRules.ENERGY) \
+				else "+%d de pesquisa por rodada.\n" % sdef.production_per_round
+		var detail := gain + "%s%s" % [Loc.t(sdef.description_key),
 			"\nObra: %d rodada(s)." % sdef.build_rounds if sdef.build_rounds > 0 else ""]
 		var reason := ""
 		if code == &"ERR_REQUIREMENT_NOT_MET":
 			reason = _requirement_text(sdef)
 		elif code == &"ERR_LIMIT_REACHED" and slot < 0:
-			reason = "sem setor livre (recicle na aba Planeta)"
+			reason = "sem setor livre (recicle uma estrutura)"
 		elif code != &"" and code != &"ERR_WRONG_PHASE":
 			reason = Loc.t(code)
 		elif code == &"ERR_WRONG_PHASE":
@@ -856,18 +903,23 @@ func _requirement_text(sdef: StructureDefinition) -> String:
 	return "exige: " + ", ".join(req)
 
 
+## Pontos de pesquisa por rodada (laboratórios, postos e sondas).
+func _research_rate(me: PlanetState) -> int:
+	return int(EconomyRules.production_for(session.catalog, session.state, me, session.scenario).get(EconomyRules.SCIENCE, 0))
+
+
 func _refresh_research(me: PlanetState) -> void:
 	var cat := session.catalog
 	var s := session.state
 	var r := me.research
 	if String(r.active_technology_id).is_empty():
-		hud.research_status_label.text = "[color=#889]Nenhuma pesquisa ativa.[/color]"
+		hud.research_status_label.text = "[color=#889]Nenhuma pesquisa ativa.[/color] Ritmo: [b]+%d[/b]/rodada (laboratórios)" % _research_rate(me)
 		hud.research_pause_btn.visible = false
 	else:
 		var tech := cat.technology(r.active_technology_id)
-		hud.research_status_label.text = "%s: [b]%s[/b] %d/%d Dados%s" % ["Pausada" if r.paused else "Pesquisando",
-			Loc.def_name(cat, r.active_technology_id), r.progress, EconomyRules.research_data_cost(cat, s, me, tech),
-			"\n[color=#889]Pausada não gasta Dados; você pode começar outra e retomar esta depois sem novo custo.[/color]" if r.paused else ""]
+		hud.research_status_label.text = "%s: [b]%s[/b] %d/%d · +%d/rodada%s" % ["Pausada" if r.paused else "Pesquisando",
+			Loc.def_name(cat, r.active_technology_id), r.progress, EconomyRules.research_data_cost(cat, s, me, tech), _research_rate(me),
+			"\n[color=#889]Pausada guarda o progresso; você pode começar outra e retomar esta depois sem novo custo.[/color]" if r.paused else ""]
 		hud.research_pause_btn.visible = true
 		_set_btn(hud.research_pause_btn, "Retomar pesquisa" if r.paused else "Pausar pesquisa", "ação livre",
 			_probe(GameCommand.RESEARCH_PAUSE, {"planet_id": String(me.entity_id)}))
@@ -882,11 +934,14 @@ func _refresh_research(me: PlanetState) -> void:
 			card.set_info(title, "concluída", desc, "", true)
 			continue
 		if me.research.active_technology_id == tid:
-			card.set_info(title, "%s %d/%d Dados" % ["pausada" if me.research.paused else "em andamento", me.research.progress, cost], desc, "", true)
+			card.set_info(title, "%s %d/%d" % ["pausada" if me.research.paused else "em andamento", me.research.progress, cost], desc, "", true)
 			continue
-		var summary := "%d Dados · início %s" % [cost, _cost_text(EconomyRules.research_start_costs(tech))]
+		var rate := _research_rate(me)
+		@warning_ignore("integer_division")
+		var summary := ("%s · ~%d rodada(s)" % [_cost_text(EconomyRules.research_start_costs(tech)), (cost + rate - 1) / rate]) if rate > 0 \
+			else "%s · precisa de Laboratório" % _cost_text(EconomyRules.research_start_costs(tech))
 		if me.research.shelved.has(String(tid)):
-			summary = "guardada %d/%d Dados" % [int(me.research.shelved[String(tid)]), cost]
+			summary = "guardada %d/%d" % [int(me.research.shelved[String(tid)]), cost]
 		var code := _probe(GameCommand.RESEARCH, {"planet_id": String(me.entity_id), "technology_id": String(tid)})
 		var reason := ""
 		if code == &"ERR_REQUIREMENT_NOT_MET":
@@ -901,7 +956,7 @@ func _refresh_research(me: PlanetState) -> void:
 			reason = "espere o seu turno"
 		elif code != &"":
 			reason = Loc.t(code)
-		card.set_info(title, summary, desc + "\nOs Dados são gastos rodada a rodada; pausar guarda o progresso.", reason)
+		card.set_info(title, summary, desc + "\nCusta Energia para começar; os laboratórios avançam a pesquisa a cada rodada (%d pontos). Pausar guarda o progresso." % cost, reason)
 
 
 func _refresh_planet_tab(me: PlanetState, enemy: PlanetState) -> void:
@@ -958,7 +1013,7 @@ func _refresh_planet_tab(me: PlanetState, enemy: PlanetState) -> void:
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var verb := "Limpar destroços" if st.is_destroyed() else ("Cancelar obra" if not st.is_complete() else "Reciclar")
 		var code := _probe(GameCommand.RECYCLE, {"planet_id": String(me.entity_id), "structure_id": String(id)})
-		_set_btn(b, verb, "+%d Metal" % int(refund[EconomyRules.METAL]), code)
+		_set_btn(b, verb, "devolve " + _cost_text(refund), code)
 		b.pressed.connect(func(): hud.recycle_requested.emit(id))
 		row.add_child(b)
 	var free_slots := me.build_slots - me.structures.size()
@@ -987,10 +1042,7 @@ func _refresh_planet_tab(me: PlanetState, enemy: PlanetState) -> void:
 		el.append("Estruturas: " + (", ".join(est) if est.size() > 0 else "nenhuma"))
 		el.append("Núcleo %d/%d · Escudo %d/%d" % [enemy.combat.core, enemy.combat.core_max, enemy.combat.shield, enemy.combat.shield_max])
 	if probe_intel or EconomyRules.has_ability(cat, me, StructureDefinition.ABILITY_INTEL):
-		var res: PackedStringArray = []
-		for rid in EconomyRules.SLICE_RESOURCES:
-			res.append("%s %d" % [Loc.def_name(cat, rid), enemy.wallet.get_balance(rid)])
-		el.append("[color=#c9f]Observatório:[/color] " + ", ".join(res))
+		el.append("[color=#c9f]Observatório:[/color] Energia %d" % enemy.wallet.get_balance(EconomyRules.ENERGY))
 		var r := enemy.research
 		el.append("Pesquisa: " + (Loc.def_name(cat, r.active_technology_id) if not String(r.active_technology_id).is_empty() else "nenhuma"))
 	hud.intel_label.text = "\n".join(el)
@@ -1165,7 +1217,7 @@ func _refresh_score(me: PlanetState) -> void:
 		var preset: Dictionary = _with_trade_partner(GameCommand.DIPLO_PROPOSE, Hud.TRADE_PRESETS[i])
 		_set_btn(hud.trade_buttons[i], "Oferecer " + _trade_text(preset), "a IA aceita se valer a pena", _probe(GameCommand.DIPLO_PROPOSE, preset))
 	if s.is_multi():
-		hud.diplomacy_label.text += "\n[color=#889]Comércio: a oferta vai para o inimigo mais próximo.[/color]"
+		pass
 	_refresh_alliances()
 	var incoming := d.has_pending() and d.pending_from != _human_id and mode == Mode.INPUT \
 		and (String(d.pending_to).is_empty() or d.pending_to == _human_id)
@@ -1363,11 +1415,11 @@ func _log_event(e: DomainEvent) -> void:
 		&"research.completed":
 			_append_log("Pesquisa concluída: " + Loc.def_name(cat, StringName(e.payload["technology_id"])))
 		&"construction.recycled":
-			_append_log("Estrutura reciclada: %s (+%d Metal)" % [Loc.def_name(cat, StringName(e.payload["definition_id"])), int(e.payload["metal_refund"])])
+			_append_log("Estrutura reciclada: %s (+%d Energia)" % [Loc.def_name(cat, StringName(e.payload["definition_id"])), int(e.payload["metal_refund"])])
 		&"structure.ability_used":
 			_append_log("[color=#c9f]Habilidade exclusiva usada[/color]")
 		&"economy.metal_released":
-			_append_log("Doca de pilhagem: +%d Metal" % int(e.payload["amount"]))
+			_append_log("Doca de pilhagem: +%d Energia" % int(e.payload["amount"]))
 		&"planet.shield_burst":
 			_append_log("[color=#6ff]Ressonador cristalino: +%d de escudo[/color]" % int(e.payload["amount"]))
 		&"economy.energy_released":
@@ -1393,7 +1445,7 @@ func _log_event(e: DomainEvent) -> void:
 		&"fleet.intel_gathered":
 			_append_log("Sonda: informações do adversário até a rodada %d" % int(e.payload["until_round"]))
 		&"fleet.body_surveyed":
-			_append_log("Sonda: %s pesquisado (+%d Dados)" % [_body_name(e.target_entity_id), int(e.payload["science"])])
+			_append_log("Sonda: %s pesquisado (+%d de pesquisa)" % [_body_name(e.target_entity_id), int(e.payload["science"])])
 		&"fleet.ship_lost":
 			_append_log("Nave perdida: alvo já ocupado")
 		&"fleet.ship_delayed":
@@ -1459,7 +1511,7 @@ func _log_event(e: DomainEvent) -> void:
 				hud.toast("%s engolido pelo buraco negro" % _body_name(e.target_entity_id))
 		&"star.solar_fury_started":
 			var broke := int(e.payload.get("alliances_broken", 0))
-			_append_log("[color=#f84][b]FÚRIA SOLAR[/b]: o relógio acabou. Escudos, antiaéreo, iscas e reparo de núcleo desligados; disparos sem Metal, +%d de Energia por rodada e dano ×1,5 e +0,5 a cada rodada (até ×4)%s[/color]"
+			_append_log("[color=#f84][b]FÚRIA SOLAR[/b]: o relógio acabou. Escudos, antiaéreo, iscas e reparo de núcleo desligados; disparos mais baratos, +%d de Energia por rodada e dano ×1,5 e +0,5 a cada rodada (até ×4)%s[/color]"
 				% [MatchSession.SOLAR_FURY_ENERGY_PER_ROUND, (" · %d aliança(s) desfeita(s)" % broke) if broke > 0 else ""])
 			hud.toast("FÚRIA SOLAR! Defesas desligadas: mata-mata")
 		&"diplomacy.alliance_formed":
@@ -1483,7 +1535,7 @@ func _log_event(e: DomainEvent) -> void:
 			hud.toast("Errante estilhaçado!")
 		&"incursion.captured":
 			var rw: Dictionary = e.payload.get("reward", {})
-			_append_log("[color=#8ef]Errante capturado como lua: +%d Metal, +%d Cristal[/color]" % [int(rw.get("metal", 0)), int(rw.get("crystal", 0))])
+			_append_log("[color=#8ef]Errante capturado como lua: +%d Energia[/color]" % (int(rw.get("metal", 0)) + int(rw.get("crystal", 0)) * 3))
 			hud.toast("Errante capturado!")
 		&"incursion.collision":
 			if bool(e.payload.get("partial", false)):
@@ -1567,8 +1619,8 @@ func _show_result() -> void:
 		lines.append("Objetivos secundários cumpridos: %d" % int(report["secondary"]))
 		for rw in report["rewards"]:
 			match String(rw["kind"]):
-				"metal": lines.append("[color=#9f9]+%d Metal inicial nas próximas missões[/color]" % int(rw["amount"]))
-				"crystal": lines.append("[color=#9f9]+%d Cristal inicial nas próximas missões[/color]" % int(rw["amount"]))
+				"metal": lines.append("[color=#9f9]+%d Energia inicial nas próximas missões[/color]" % int(rw["amount"]))
+				"crystal": lines.append("[color=#9f9]+%d Energia inicial nas próximas missões[/color]" % (int(rw["amount"]) * 3))
 				"technology": lines.append("[color=#9f9]Tecnologia mantida: %s[/color]" % Loc.def_name(session.catalog, StringName(rw["id"])))
 				"capped": lines.append("[color=#889]Bônus da campanha no limite máximo.[/color]")
 		if report["outcome"] != "victory":

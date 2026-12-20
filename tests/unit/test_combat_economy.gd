@@ -35,7 +35,7 @@ func test_shield_recharge_consumes_energy_and_no_core_regen() -> void:
 	session.submit(cmd(session, GameCommand.PASS))
 	check_eq(p.combat.shield, session.scenario.shield_recharge_per_round, "escudo recarregou")
 	check_eq(p.wallet.get_balance(EconomyRules.ENERGY),
-		e0 + session.scenario.base_energy_per_round - session.scenario.shield_recharge_energy_cost, "energia consumida")
+		e0 + session.scenario.base_energy_per_round + session.scenario.base_metal_per_round - session.scenario.shield_recharge_energy_cost, "energia consumida")
 	check_eq(p.combat.core, 50, "núcleo sem regeneração passiva")
 
 
@@ -44,11 +44,11 @@ func test_repair_cost_limit_and_cooldown() -> void:
 	var s := session.state
 	var p := s.home_planet(s.active_participant().entity_id)
 	p.combat.core = p.combat.core_max - 10
-	var m0 := p.wallet.get_balance(EconomyRules.METAL)
+	var m0 := p.wallet.get_balance(EconomyRules.ENERGY)
 	var res := session.submit(cmd(session, GameCommand.REPAIR, {"planet_id": String(p.entity_id)}))
 	check(res.accepted, "reparo aceito")
 	check_eq(p.combat.core, p.combat.core_max, "não ultrapassa máximo")
-	check_eq(p.wallet.get_balance(EconomyRules.METAL), m0 - session.scenario.repair_metal_cost, "metal debitado")
+	check_eq(p.wallet.get_balance(EconomyRules.METAL), m0 - int(ResourceWalletState.fold(CombatRules.repair_costs(session.scenario))[EconomyRules.ENERGY]), "custo do reparo debitado")
 	session.submit(cmd(session, GameCommand.PASS))
 	p.combat.core = 50
 	var r2 := session.submit(cmd(session, GameCommand.REPAIR, {"planet_id": String(p.entity_id)}))
@@ -66,7 +66,7 @@ func test_build_structure_and_production() -> void:
 	var session := new_session()
 	var s := session.state
 	var p := s.home_planet(s.active_participant().entity_id)
-	var m0 := p.wallet.get_balance(EconomyRules.METAL)
+	var m0 := p.wallet.get_balance(EconomyRules.ENERGY)
 	var n0 := p.structures.size()
 	var prod0 := EconomyRules.production_for(catalog, s, p, session.scenario)
 	var cost := session.build_costs(p.entity_id, &"structure.basic_mine")
@@ -77,7 +77,7 @@ func test_build_structure_and_production() -> void:
 	var prod := EconomyRules.production_for(catalog, s, p, session.scenario)
 	check(int(prod[EconomyRules.METAL]) > int(prod0[EconomyRules.METAL]), "mina aumenta a produção")
 	session.submit(cmd(session, GameCommand.PASS))
-	check_eq(p.wallet.get_balance(EconomyRules.METAL), m0 - int(cost[EconomyRules.METAL]) + int(prod[EconomyRules.METAL]), "mina produz")
+	check_eq(p.wallet.get_balance(EconomyRules.ENERGY), m0 - int(ResourceWalletState.fold(cost)[EconomyRules.ENERGY]) + int(ResourceWalletState.fold(prod)[EconomyRules.ENERGY]), "mina produz")
 
 
 func test_build_occupied_slot_rejected() -> void:

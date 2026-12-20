@@ -7,7 +7,7 @@ var _out := "res://docs/img"
 var _frames := 0
 var _controller: Node = null
 var _t0 := -1
-const TABS := ["acoes", "construir", "pesquisa", "planeta", "frota", "placar"]
+const STEPS := ["inicial", "setor_livre", "setor_arma", "pesquisa", "frota", "placar", "planeta", "menu", "proposta", "animacao", "resultado"]
 
 
 func _initialize() -> void:
@@ -49,41 +49,56 @@ func _process(_delta: float) -> bool:
 	return false
 
 
+func _free_slot(ctrl: Node) -> int:
+	var s: MatchSession = ctrl.get("session")
+	var me := s.state.home_planet(ctrl.get("_human_id"))
+	return me.free_slot_index()
+
+
 func _prepare(hud: Node, step: int) -> void:
-	if step < TABS.size():
-		hud.call("show_tab", step)
-		# Construir e Pesquisa: com a ficha do primeiro cartão aberta.
-		if step == 1 or step == 2:
-			var cards: Dictionary = hud.get("build_buttons" if step == 1 else "research_buttons")
-			hud.call("open_sheet", cards.values()[0 if step == 1 else 1])
-	elif step == TABS.size():
-		(hud.get("proposal_label") as Label).text = "Umbra propõe uma aliança: vocês param de se atacar e, se só restarem aliados, vencem juntos. Responder não gasta seu turno."
-		(hud.get("proposal_panel") as Control).visible = true
-		hud.call("show_tab", 0)
-	elif step == TABS.size() + 1:
-		(hud.get("proposal_panel") as Control).visible = false
-		hud.call("set_drawer_open", false)
-		(hud.get("skip_btn") as Control).visible = true
-		(hud.get("speed_btn") as Control).visible = true
-		(hud.get("thinking_label") as Label).text = "Umbra está mirando…"
-		(hud.get("thinking_label") as Control).visible = true
-	elif step == TABS.size() + 2:
-		hud.call("set_drawer_open", true)
-		(hud.get("skip_btn") as Control).visible = false
-		(hud.get("speed_btn") as Control).visible = false
-		(hud.get("thinking_label") as Control).visible = false
-		(hud.get("result_label") as Label).text = "Vitória!"
-		(hud.get("result_detail") as RichTextLabel).text = "Núcleo inimigo destruído na rodada 14.\n[b]Placar[/b]\nTerra Nova 340 · Umbra 210 · Thalassa 120\nDisparos: 12 · acertos: 7\nEstruturas perdidas: 2"
-		(hud.get("result_panel") as Control).visible = true
+	var mm: Control = hud.get("minimap")
+	match STEPS[step]:
+		"setor_livre":
+			mm.emit_signal("sector_selected", _free_slot(_controller))
+			var cards: Dictionary = hud.get("build_buttons")
+			hud.call("open_sheet", cards.values()[0])
+		"setor_arma":
+			mm.emit_signal("sector_selected", 0)
+			if not bool(hud.get("context_open")):
+				hud.call("open_context")
+		"pesquisa":
+			hud.call("close_context")
+			hud.call("show_overlay", "research")
+			var rc: Dictionary = hud.get("research_buttons")
+			hud.call("open_sheet", rc.values()[1])
+		"frota":
+			hud.call("show_overlay", "fleet")
+		"placar":
+			hud.call("show_overlay", "score")
+		"planeta":
+			hud.call("show_overlay", "planet")
+		"menu":
+			hud.call("show_overlay", "menu")
+		"proposta":
+			hud.call("close_overlay")
+			(hud.get("proposal_label") as Label).text = "Umbra propõe uma aliança: vocês param de se atacar e, se só restarem aliados, vencem juntos. Responder não gasta seu turno."
+			(hud.get("proposal_panel") as Control).visible = true
+		"animacao":
+			(hud.get("proposal_panel") as Control).visible = false
+			(hud.get("skip_btn") as Control).visible = true
+			(hud.get("speed_btn") as Control).visible = true
+			(hud.get("thinking_label") as Label).text = "Umbra está mirando…"
+			(hud.get("thinking_label") as Control).visible = true
+		"resultado":
+			(hud.get("skip_btn") as Control).visible = false
+			(hud.get("speed_btn") as Control).visible = false
+			(hud.get("thinking_label") as Control).visible = false
+			(hud.get("result_label") as Label).text = "Vitória!"
+			(hud.get("result_detail") as RichTextLabel).text = "Núcleo inimigo destruído na rodada 14.\n[b]Placar[/b]\nTerra Nova 340 · Umbra 210 · Thalassa 120\nDisparos: 12 · acertos: 7\nEstruturas perdidas: 2"
+			(hud.get("result_panel") as Control).visible = true
 
 
 func _capture(_hud: Node, step: int) -> void:
-	if step < TABS.size():
-		_shot("h_aba_" + TABS[step])
-	elif step == TABS.size():
-		_shot("h_proposta")
-	elif step == TABS.size() + 1:
-		_shot("h_animacao")
-	else:
-		_shot("h_resultado")
+	_shot("h_" + STEPS[step])
+	if step == STEPS.size() - 1:
 		quit()

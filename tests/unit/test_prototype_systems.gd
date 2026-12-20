@@ -188,7 +188,7 @@ func test_structure_repair_and_debris_cleanup() -> void:
 	battery.integrity = 0
 	for w in s.weapons_of_planet(p.entity_id):
 		s.weapons.erase(w)
-	p.wallet.balances[EconomyRules.METAL] = 50  # abaixo da capacidade base (reciclar recalcula a capacidade)
+	p.wallet.balances[EconomyRules.ENERGY] = 50  # abaixo da capacidade base (reciclar recalcula a capacidade)
 	var before := p.wallet.get_balance(EconomyRules.METAL)
 	r = _build(session, &"structure.basic_mine", 0)
 	check_eq(r.error_code, &"ERR_LIMIT_REACHED", "destroços bloqueiam o slot")

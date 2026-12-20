@@ -81,8 +81,7 @@ func _ready() -> void:
 	side.add_child(info)
 	var l: PackedStringArray = []
 	l.append("[b][color=#c9f]Consequências acumuladas[/color][/b]")
-	l.append("Metal inicial: +%d (máx. %d)" % [cs.bonus_metal, cdef.max_bonus_metal])
-	l.append("Cristal inicial: +%d (máx. %d)" % [cs.bonus_crystal, cdef.max_bonus_crystal])
+	l.append("Energia inicial: +%d (máx. %d)" % [cs.bonus_metal + cs.bonus_crystal * 3, cdef.max_bonus_metal + cdef.max_bonus_crystal * 3])
 	var techs: PackedStringArray = []
 	for t in cs.bonus_techs:
 		techs.append(Loc.def_name(catalog, StringName(t)))

@@ -214,12 +214,20 @@ static func shield_recharge_blocked(catalog: ContentCatalog, state: MatchState, 
 	return false
 
 
+## Na economia unificada uma só reserva guarda o que antes eram três: capacidade em dobro.
+const UNIFIED_CAPACITY_MULT: int = 2
+
+
+static func base_capacity(scenario: ScenarioDefinition) -> int:
+	return scenario.storage_capacity * (UNIFIED_CAPACITY_MULT if ResourceWalletState.UNIFIED else 1)
+
+
 static func capacity_for(catalog: ContentCatalog, state: MatchState, planet: PlanetState, scenario: ScenarioDefinition) -> int:
-	var cap := scenario.storage_capacity
+	var cap := base_capacity(scenario)
 	for s in planet.operational_structures():
 		var def := catalog.structure(s.definition_id)
 		if def != null:
-			cap += def.storage_bonus
+			cap += def.storage_bonus * (UNIFIED_CAPACITY_MULT if ResourceWalletState.UNIFIED else 1)
 	return apply_pct(cap, mod(catalog, state, planet, FactionArchetype.MOD_STORAGE))
 
 

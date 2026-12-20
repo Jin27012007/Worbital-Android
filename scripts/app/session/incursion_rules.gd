@@ -241,7 +241,7 @@ static func spawn_rogue(s: MatchState, catalog: ContentCatalog, scenario: Scenar
 	planet.combat.core_max = planet.combat.core
 	planet.wallet.entity_id = s.allocate_entity_id()
 	planet.wallet.holder_entity_id = planet.entity_id
-	planet.wallet.capacity = scenario.storage_capacity
+	planet.wallet.capacity = EconomyRules.base_capacity(scenario)
 	var orbit := OrbitState.new()
 	orbit.entity_id = s.allocate_entity_id()
 	orbit.parent_body_id = s.star.entity_id

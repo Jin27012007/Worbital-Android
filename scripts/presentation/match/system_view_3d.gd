@@ -191,7 +191,9 @@ func _ready() -> void:
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.35, 0.4, 0.6)
 	e.ambient_light_energy = 0.6
-	e.glow_enabled = true
+	# Brilho de pós-processamento só na qualidade alta (caro em GPU de celular).
+	e.glow_enabled = Graphics.glow_enabled()
+	Graphics.changed.connect(func(): e.glow_enabled = Graphics.glow_enabled())
 	e.glow_intensity = 0.9
 	e.glow_bloom = 0.15
 	env.environment = e

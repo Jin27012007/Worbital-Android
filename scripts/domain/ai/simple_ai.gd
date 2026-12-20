@@ -504,13 +504,13 @@ static func decide_free(session: MatchSession, participant_id: StringName) -> Di
 		return {}  # trégua bilateral só existe no duelo
 	# Proposta de comércio quando sobra Metal e falta Cristal.
 	var mywallet := state.home_planet(participant_id).wallet
-	if not d.has_pending() and state.round_number >= d.next_trade_round and mywallet.get_balance(EconomyRules.METAL) > 160 \
+	if not ResourceWalletState.UNIFIED and not d.has_pending() and state.round_number >= d.next_trade_round and mywallet.get_balance(EconomyRules.METAL) > 160 \
 			and mywallet.get_balance(EconomyRules.CRYSTAL) < 6:
 		var trade := {"kind": "trade", "give_resource": String(EconomyRules.METAL), "give_amount": 40,
 			"get_resource": String(EconomyRules.CRYSTAL), "get_amount": 10}
 		if session.check_command(GameCommand.create(state, participant_id, GameCommand.DIPLO_PROPOSE, trade, &"ai_probe")) == &"":
 			return {"command_type": GameCommand.DIPLO_PROPOSE, "payload": trade, "reason": "trocar Metal excedente por Cristal"}
-	if not d.has_pending() and state.round_number >= d.next_trade_round and mywallet.get_balance(EconomyRules.ENERGY) > 150 \
+	if not ResourceWalletState.UNIFIED and not d.has_pending() and state.round_number >= d.next_trade_round and mywallet.get_balance(EconomyRules.ENERGY) > 150 \
 			and mywallet.get_balance(EconomyRules.CRYSTAL) < 8:
 		var etrade := {"kind": "trade", "give_resource": String(EconomyRules.ENERGY), "give_amount": 40,
 			"get_resource": String(EconomyRules.CRYSTAL), "get_amount": 10}

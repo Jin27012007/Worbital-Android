@@ -1120,6 +1120,48 @@ O autoload `Sfx` (`scripts/app/sfx.gd`) faz o seguinte:
 - `test_audio.gd` confere que todo som referenciado existe e carrega.
 - O executor de testes agora roda no primeiro quadro, com a árvore pronta.
 
+### 10.21 Uma moeda só, interface pelo planeta e qualidade gráfica
+
+**Economia de moeda única (Energia).** Energia, Metal e Cristal ao mesmo tempo deixavam a partida complexa demais. Agora tudo custa Energia: construir, atirar, munição, reparar e lançar naves.
+- A unificação está na carteira (`ResourceWalletState.UNIFIED`). Regras e conteúdo continuam declarando Metal e Cristal, mas a carteira converte tudo em Energia: Metal vale 1 e Cristal vale 3 (`FOLD_WEIGHT`). Não foi preciso duplicar regras nem reescrever o conteúdo.
+- Débitos, créditos e checagens de saldo passam pela conversão.
+- Saves antigos e saldos iniciais de cenário são convertidos por `normalize()`.
+- A capacidade de armazenamento dobrou, porque uma reserva guarda o que antes eram três (`EconomyRules.base_capacity`).
+- Minas, refinarias e postos de extração passam a gerar Energia.
+- Os Dados deixaram de ser moeda: são os pontos de pesquisa que os laboratórios geram e que avançam a tecnologia ativa a cada rodada. A pesquisa só custa Energia para começar.
+- Com uma moeda só não há o que trocar: propostas de comércio são recusadas e a IA não as faz mais.
+- Textos de conteúdo, campanha e registro foram reescritos em Energia.
+
+**Interface pelo planeta (sem abas).** O painel lateral de abas saiu. O minimapa em pizza, grande no canto inferior esquerdo, passou a ser o menu:
+- tocar num **setor livre** abre ao lado a lista do que dá para construir ali, filtrada por categoria. Tocar num cartão mostra custo e efeito na ficha; o botão da ficha constrói naquele setor;
+- tocar num **setor ocupado** mostra a estrutura com dano e recarga (armas), munição, Reparar e Reciclar;
+- tocar de novo no mesmo setor, ou no X, fecha o painel;
+- a doca à direita tem MIRAR, Passar turno e Reparar núcleo. Acima dela ficam quatro botões que abrem janelas por cima da vista: Pesquisa, Frota, Placar (com diplomacia e eventos) e Planeta (ficha, doutrina, todas as estruturas e o adversário);
+- Menu (no topo) reúne Continuar, Som, Gráficos, Salvar e sair e Render-se;
+- a mira esconde o painel do setor e mostra o ajuste fino. Abrir um setor sem arma não troca a arma da mira.
+
+**Qualidade gráfica.** As medições (`tests/tools/perf_probe.gd`) mostraram que a CPU está folgada (cerca de 7 ms por quadro sem renderizar) e que o custo é por pixel na GPU. No celular, com `stretch=canvas_items`, o 3D era desenhado na resolução nativa da tela.
+
+O autoload `Graphics` (`scripts/app/graphics.gd`) define três níveis:
+
+| Nível | Altura do 3D | MSAA | Brilho (glow) |
+|---|---|---|---|
+| Alta | até 1080 px | 4× | ligado |
+| Equilibrada | até 720 px | 2× | desligado |
+| Leve | até 540 px | desligado | desligado |
+
+- A HUD continua na resolução nativa.
+- O minimapa redesenha com menos frequência e com textura menor nos níveis mais baixos.
+- O jogo fica limitado a 60 quadros por segundo.
+- O padrão é Equilibrada no celular e na web; o nível fica em `user://settings.cfg`.
+- Numa tela 1080p simulada (renderização por software), o quadro médio foi de 113 ms (Alta) para 70 ms (Equilibrada) e 48 ms (Leve), sem diferença visível entre Alta e Equilibrada.
+
+**Testes.**
+- Os testes de economia agora medem a moeda única.
+- As trocas passam a ser recusadas.
+- O teste da HUD cobre o setor que abre e fecha pelo minimapa, a mira escondendo o painel e as janelas bloqueando a vista.
+- As capturas ficam em `tests/tools/screenshot_hud.gd`.
+
 ## 11. Pendências conhecidas
 
 - Exportar e testar em Android real (desempenho, toque, `rename` do save).

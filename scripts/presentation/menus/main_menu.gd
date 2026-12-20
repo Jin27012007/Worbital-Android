@@ -80,7 +80,18 @@ func _ready() -> void:
 	snd.add_theme_font_size_override("font_size", 17)
 	snd.theme_type_variation = UiTheme.V_GHOST
 	snd.pressed.connect(func(): Sfx.cycle_mode(); snd.text = Sfx.mode_name())
-	saved.add_child(snd)
+	# Som e qualidade gráfica lado a lado (alta / equilibrada / leve).
+	var prefs := HBoxContainer.new()
+	prefs.add_theme_constant_override("separation", 8)
+	saved.add_child(prefs)
+	snd.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	prefs.add_child(snd)
+	var gfx := UiTheme.big_button(Graphics.level_name(), 56)
+	gfx.add_theme_font_size_override("font_size", 17)
+	gfx.theme_type_variation = UiTheme.V_GHOST
+	gfx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gfx.pressed.connect(func(): Graphics.cycle(); gfx.text = Graphics.level_name())
+	prefs.add_child(gfx)
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_status.text = AppState.last_message

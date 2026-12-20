@@ -383,9 +383,7 @@ func _select(aid: StringName) -> void:
 	var catalog := AppState.catalog
 	var a := catalog.faction(aid)
 	var excl := catalog.structure(a.exclusive_structure_id)
-	var excl_cost: PackedStringArray = ["%d Metal" % excl.metal_cost]
-	if excl.crystal_cost > 0:
-		excl_cost.append("%d Cristal" % excl.crystal_cost)
+	var excl_cost: PackedStringArray = ["%d Energia" % int(ResourceWalletState.fold({EconomyRules.METAL: excl.metal_cost, EconomyRules.ENERGY: excl.energy_cost, EconomyRules.CRYSTAL: excl.crystal_cost})[EconomyRules.ENERGY])]
 	var techs: PackedStringArray = []
 	for tid in a.signature_technology_ids:
 		var t := catalog.technology(StringName(tid))

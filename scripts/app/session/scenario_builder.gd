@@ -87,19 +87,20 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 			# Planeta neutro: sem dono, sem escudo e sem economia; obstáculo e fonte de gravidade.
 			planet.combat.shield = 0
 			planet.combat.shield_max = 0
-			planet.wallet.capacity = scenario.storage_capacity
+			planet.wallet.capacity = EconomyRules.base_capacity(scenario)
 			s.planets.append(planet)
 			planet_ids.append(planet.entity_id)
 			s.orbits.append(orbit)
 			system.body_ids.append(planet.entity_id)
 			continue
-		planet.wallet.capacity = scenario.storage_capacity
+		planet.wallet.capacity = EconomyRules.base_capacity(scenario)
 		planet.wallet.balances = {
 			EconomyRules.ENERGY: scenario.starting_energy,
 			EconomyRules.METAL: scenario.starting_metal,
 			EconomyRules.SCIENCE: scenario.starting_science_data,
 			EconomyRules.CRYSTAL: scenario.starting_crystal,
 		}
+		planet.wallet.normalize()
 
 		var faction := FactionState.new()
 		faction.entity_id = s.allocate_entity_id()
@@ -153,8 +154,8 @@ static func build(catalog: ContentCatalog, scenario_id: StringName, root_seed: i
 				install_structure(s, catalog, scenario, planet, sdef, free)
 		# Consequências de campanha (somente para o lado humano, com limite).
 		if not part.is_ai():
-			planet.wallet.balances[EconomyRules.METAL] = int(planet.wallet.balances[EconomyRules.METAL]) + int(options.get("bonus_metal", 0))
-			planet.wallet.balances[EconomyRules.CRYSTAL] = int(planet.wallet.balances[EconomyRules.CRYSTAL]) + int(options.get("bonus_crystal", 0))
+			planet.wallet.credit(EconomyRules.METAL, int(options.get("bonus_metal", 0)))
+			planet.wallet.credit(EconomyRules.CRYSTAL, int(options.get("bonus_crystal", 0)))
 			for tid in options.get("bonus_techs", []):
 				if catalog.technology(StringName(tid)) != null and not planet.research.has_completed(StringName(tid)):
 					planet.research.completed.append(StringName(tid))
